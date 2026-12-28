@@ -29,7 +29,7 @@ const NAV = [
   { to: '/ranking', label: '랭킹', icon: 'trophy' as const },
   { to: '/matches', label: '모집', icon: 'swords' as const },
   { to: '/tournaments', label: '토너먼트', icon: 'bracket' as const },
-  { to: '/members', label: '회원', icon: 'users' as const },
+  { to: '/members', label: '멤버', icon: 'users' as const },
   { to: '/community', label: '커뮤니티', icon: 'chat' as const },
   { to: '/notices', label: '공지', icon: 'megaphone' as const },
   { to: '/me', label: '내 정보', icon: 'user' as const },

@@ -14,7 +14,7 @@ export default function MembersPage() {
   const list = (data || []).filter((u) => !nq || norm(u.riotId).includes(nq) || norm(u.nickname).includes(nq));
   return (
     <div className="stack">
-      <Hero champ="Lux" title="회원" sub={`클랜원 ${data?.length ?? 0}명`} />
+      <Hero champ="Lux" title="멤버" sub={`클랜원 ${data?.length ?? 0}명`} />
       <input className="search" placeholder="라이엇 ID로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
       <Card>
         {list.length ? (
