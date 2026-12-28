@@ -37,7 +37,7 @@ export default function LoginPage() {
       <div className="card">
         <form onSubmit={submit} className="form">
           <label>
-            아이디
+            로그인 아이디
             <input value={loginId} onChange={(e) => setLoginId(e.target.value)} autoComplete="username" autoCapitalize="none" required />
           </label>
           <label>

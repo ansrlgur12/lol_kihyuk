@@ -5,6 +5,8 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, ErrorBox, Loading } from '../components/ui';
+import InfoTip from '../components/InfoTip';
+import TierSelect from '../components/TierSelect';
 import { POSITION_LABEL, POSITIONS, RATING } from '../format';
 
 export default function MyPage() {
@@ -16,6 +18,7 @@ export default function MyPage() {
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [busy, setBusy] = useState(false);
   const [leavePw, setLeavePw] = useState('');
+  const [peak, setPeak] = useState<{ tier: string; rank: string } | null>(null);
 
   async function run(fn: () => Promise<any>, ok: string) {
     setBusy(true);
@@ -71,6 +74,32 @@ export default function MyPage() {
           </div>
           <p className="muted tiny" style={{ margin: 0 }}>이미 팀이 확정된 내전은 확정할 때의 포지션으로 점수를 계산해요.</p>
           <button className="btn primary block" disabled={busy} onClick={() => run(() => patch('/members/me/positions', cur), '포지션을 바꿨어요')}>
+            저장
+          </button>
+        </div>
+      </Card>
+
+      <Card
+        title={
+          <>
+            최고 티어 (직전 3시즌)
+            <InfoTip title="최고 티어">
+              최근 3시즌 동안 솔로 랭크에서 찍었던 <b>가장 높은 티어</b>예요. 지난 시즌 티어는 라이엇 API로 조회할 수 없어서 직접 고쳐요.
+            </InfoTip>
+          </>
+        }
+      >
+        <div className="form">
+          <TierSelect
+            tier={peak?.tier ?? (u.peakTier || 'NONE')}
+            rank={peak?.rank ?? (u.peakRank || 'IV')}
+            onChange={(tier, rank) => setPeak({ tier, rank })}
+          />
+          <button
+            className="btn primary block"
+            disabled={busy || !peak || !peak.tier}
+            onClick={() => peak && run(() => patch('/members/me/peak-tier', { peakTier: peak.tier, peakRank: peak.rank }), '최고 티어를 저장했어요')}
+          >
             저장
           </button>
         </div>

@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RiotApiClient } from '../riot/riot-api.client';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
+import { initialMmrFromTier } from '../domain/mmr';
 import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
@@ -63,7 +64,14 @@ export class AdminController {
     const matches = await this.prisma.match.findMany({ where: { id: { in: lastMatchIds } }, select: { id: true, scheduledAt: true } });
     const when = new Map(matches.map((m) => [m.id.toString(), m.scheduledAt]));
     const lastByUser = new Map(lastPlayed.map((l) => [l.userId.toString(), l._max.matchId ? when.get(l._max.matchId.toString()) : null]));
-    return list.map((u) => ({ ...publicUser(u), loginId: u.loginId, rejectReason: u.rejectReason, lastPlayedAt: lastByUser.get(u.id.toString()) ?? null }));
+    return list.map((u) => ({
+      ...publicUser(u),
+      loginId: u.loginId,
+      rejectReason: u.rejectReason,
+      lastPlayedAt: lastByUser.get(u.id.toString()) ?? null,
+      // 최고 티어로 계산한 초기 점수 (관리자가 승인할 때 참고)
+      peakInitialMmr: u.peakTier ? initialMmrFromTier(u.peakTier, u.peakRank) : null,
+    }));
   }
 
   @Post('users/:id/recheck-tier')

@@ -93,7 +93,10 @@ function Pending({ onChange }: { onChange: () => void }) {
             <div className="row tight" style={{ margin: '6px 0' }}>
               <span className="muted small">아이디 {u.loginId}</span>
               <Pos p={u.mainPosition} /> <Pos p={u.subPosition} dim />
+              <span className="small">현재</span>
               <TierBadge tier={u.soloTier} rank={u.soloRank} lp={u.soloLp} status={u.tierStatus} />
+              <span className="small">· 최고</span>
+              {u.peakTier ? <TierBadge tier={u.peakTier} rank={u.peakRank} /> : <span className="small muted">기록 없음</span>}
               {!u.hasPuuid && <span className="badge warn">계정 미연결</span>}
             </div>
             <div className="field-row" style={{ alignItems: 'center' }}>
@@ -119,7 +122,14 @@ function Pending({ onChange }: { onChange: () => void }) {
                 티어 다시 조회
               </button>
             </div>
-            {u.tierStatus !== 'RANKED' && <div className="muted tiny">언랭·조회 실패는 기본 1000점이에요.</div>}
+            <div className="row tight" style={{ marginTop: 4 }}>
+              <span className="muted tiny">현재 티어 기준 {u.mmr}점{u.tierStatus !== 'RANKED' ? ' (언랭·조회 실패는 1000점)' : ''}</span>
+              {u.peakInitialMmr !== null && u.peakInitialMmr !== undefined && (
+                <button className="expand-btn" style={{ padding: 0 }} onClick={() => setMmr({ ...mmr, [u.id]: String(u.peakInitialMmr) })}>
+                  · 최고 티어 기준 {u.peakInitialMmr}점 적용
+                </button>
+              )}
+            </div>
             <div className="btn-row" style={{ marginTop: 10 }}>
               <button
                 className="btn danger"
@@ -182,6 +192,7 @@ function Members() {
                     <span className="item-sub">
                       {u.loginId} · {STATUS_LABEL[u.status]} · 최근 {u.lastPlayedAt ? dateOnly(u.lastPlayedAt) : '-'}
                       <TierBadge tier={u.soloTier} rank={u.soloRank} status={u.tierStatus} />
+                      {u.peakTier && <span className="tiny">최고 <TierBadge tier={u.peakTier} rank={u.peakRank} /></span>}
                     </span>
                   </div>
                   <div className="item-end">

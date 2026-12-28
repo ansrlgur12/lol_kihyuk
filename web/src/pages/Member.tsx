@@ -26,6 +26,11 @@ export default function MemberPage() {
               {u.role === 'ADMIN' && <span className="badge primary">관리자</span>}
               {u.status !== 'ACTIVE' && <span className="badge">{STATUS_LABEL[u.status]}</span>}
               {r?.summoner && <span className="muted tiny">Lv.{r.summoner.level}</span>}
+              {u.peakTier && (
+                <span className="badge">
+                  최고 <TierBadge tier={u.peakTier} rank={u.peakRank} />
+                </span>
+              )}
             </div>
           </div>
         </div>

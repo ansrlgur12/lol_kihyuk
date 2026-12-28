@@ -8,6 +8,7 @@ import { POSITIONS } from '../domain/positions';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotService } from '../riot/riot.service';
 import { StatsService } from './stats.service';
+import { PeakTierDto, peakTierData } from '../auth/auth.dto';
 
 class PositionsDto {
   @IsIn(POSITIONS)
@@ -104,6 +105,13 @@ export class MembersController {
       data: { userId: user.id, oldNickname: riotIdOf(user), newNickname: `${gameName}#${tagLine}` },
     });
     return { id: r.id.toString(), newNickname: r.newNickname };
+  }
+
+  /** 직전 3시즌 최고 티어는 본인이 직접 고친다 */
+  @Patch('members/me/peak-tier')
+  async peakTier(@CurrentUser() user: User, @Body() dto: PeakTierDto) {
+    const u = await this.prisma.user.update({ where: { id: user.id }, data: peakTierData(dto.peakTier, dto.peakRank) });
+    return selfUser(u);
   }
 
   @Get('members/:id')

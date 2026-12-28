@@ -16,6 +16,8 @@ export function publicUser(u: User) {
     soloTier: u.soloTier,
     soloRank: u.soloRank,
     soloLp: u.soloLp,
+    peakTier: u.peakTier,
+    peakRank: u.peakRank,
     tierStatus: u.tierStatus,
     tierCheckedAt: u.tierCheckedAt,
     status: u.status,

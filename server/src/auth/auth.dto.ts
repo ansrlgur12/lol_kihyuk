@@ -1,4 +1,14 @@
-import { Equals, IsIn, IsString, Length, Matches } from 'class-validator';
+import { Equals, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+
+export const PEAK_TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
+export const DIVISIONS = ['I', 'II', 'III', 'IV'];
+const APEX_TIERS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
+
+/** 최고 티어 입력값을 DB 값으로 */
+export function peakTierData(peakTier: string, peakRank?: string) {
+  if (!peakTier || peakTier === 'NONE') return { peakTier: null, peakRank: null };
+  return { peakTier: peakTier as any, peakRank: APEX_TIERS.includes(peakTier) ? null : ((peakRank || 'IV') as any) };
+}
 import { POSITIONS } from '../domain/positions';
 
 export class RiotLookupDto {
@@ -26,6 +36,14 @@ export class SignupDto {
   @IsIn(POSITIONS)
   subPosition: string;
 
+  /** 직전 3시즌 최고 티어. 기록이 없으면 NONE */
+  @IsIn([...PEAK_TIERS, 'NONE'], { message: '최고 티어를 골라 주세요' })
+  peakTier: string;
+
+  @IsOptional()
+  @IsIn(DIVISIONS)
+  peakRank?: string;
+
   @Equals(true, { message: '이용약관에 동의해 주세요' })
   agreeTerms: boolean;
 
@@ -34,6 +52,15 @@ export class SignupDto {
 
   @Equals(true, { message: '내 내전 기록과 라이엇 정보 공개에 동의해 주세요' })
   agreeRecords: boolean;
+}
+
+export class PeakTierDto {
+  @IsIn([...PEAK_TIERS, 'NONE'], { message: '최고 티어를 골라 주세요' })
+  peakTier: string;
+
+  @IsOptional()
+  @IsIn(DIVISIONS)
+  peakRank?: string;
 }
 
 export class ConsentDto {

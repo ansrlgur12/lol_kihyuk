@@ -7,7 +7,8 @@ import { SimpleRateLimiter } from '../common/rate-limit';
 import { parseRiotId, selfUser } from '../common/serialize';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotService } from '../riot/riot.service';
-import { ChangePasswordDto, ConsentDto, LoginDto, RiotLookupDto, SignupDto, WithdrawDto } from './auth.dto';
+import { DdragonService } from '../riot/ddragon.service';
+import { ChangePasswordDto, ConsentDto, LoginDto, peakTierData, RiotLookupDto, SignupDto, WithdrawDto } from './auth.dto';
 import { CONSENT_VERSION } from '../common/config';
 import { randomBytes } from 'crypto';
 
@@ -24,7 +25,7 @@ function save(req: Request): Promise<void> {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService) {}
+  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly dd: DdragonService) {}
 
   /** 가입 화면에서 라이엇 ID를 미리 조회해 티어와 초기 내전MMR을 보여 준다. */
   @Public()
@@ -35,8 +36,15 @@ export class AuthController {
     const parsed = parseRiotId(dto.riotId);
     if (!parsed) throw new BadRequestException('라이엇 ID는 닉네임#태그 형식으로 적어 주세요');
     const r = await this.riot.lookupTier(parsed.gameName, parsed.tagLine);
+    let profile: { profileIcon: string; level: number } | null = null;
+    if (r.account) {
+      const s = await this.riot.summoner(r.account.puuid).catch(() => null);
+      if (s) profile = { profileIcon: await this.dd.profileIcon(s.profileIconId), level: s.summonerLevel };
+    }
     return {
       exists: r.exists,
+      profileIcon: profile?.profileIcon ?? null,
+      level: profile?.level ?? null,
       riotId: r.account ? `${r.account.gameName}#${r.account.tagLine}` : `${parsed.gameName}#${parsed.tagLine}`,
       tierStatus: r.tierStatus,
       tier: r.tier,
@@ -87,6 +95,7 @@ export class AuthController {
         riotPuuid: look.account?.puuid ?? null,
         mainPosition: dto.mainPosition as Position,
         subPosition: dto.subPosition as Position,
+        ...peakTierData(dto.peakTier, dto.peakRank),
         soloTier: (look.tier as any) ?? null,
         soloRank: (look.rank as any) ?? null,
         soloLp: look.lp,
