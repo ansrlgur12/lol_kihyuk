@@ -120,16 +120,40 @@ function TopBar({ active }: { active: boolean; }) {
   );
 }
 
+/** 모바일 아래 메뉴: 자주 쓰는 4개 + 전체 메뉴(햄버거) */
+const TAB_MAIN = ['/', '/ranking', '/matches', '/community'];
 function TabBar() {
+  const loc = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [loc.pathname]);
+  const inMenu = !NAV.filter((n) => TAB_MAIN.includes(n.to)).some((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)));
   return (
-    <nav className="tabbar">
-      {NAV.map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.end}>
-          <Icon name={n.icon} size={22} />
-          {n.label}
-        </NavLink>
-      ))}
-    </nav>
+    <>
+      {open && (
+        <div className="menu-sheet-back" onClick={() => setOpen(false)}>
+          <nav className="menu-sheet" onClick={(e) => e.stopPropagation()}>
+            {NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} end={n.end} className="menu-tile">
+                <Icon name={n.icon} size={24} />
+                {n.label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      )}
+      <nav className="tabbar">
+        {NAV.filter((n) => TAB_MAIN.includes(n.to)).map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}>
+            <Icon name={n.icon} size={22} />
+            {n.label}
+          </NavLink>
+        ))}
+        <a href="#" className={open || inMenu ? 'active' : ''} onClick={(e) => { e.preventDefault(); setOpen(!open); }} aria-label="전체 메뉴">
+          <Icon name="menu" size={22} />
+          메뉴
+        </a>
+      </nav>
+    </>
   );
 }
 
