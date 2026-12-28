@@ -1,0 +1,75 @@
+export const POSITION_LABEL: Record<string, string> = {
+  TOP: '탑',
+  JUNGLE: '정글',
+  MID: '미드',
+  ADC: '원딜',
+  SUPPORT: '서폿',
+  FILL: '상관없음',
+  UNKNOWN: '기록 없음',
+};
+export const LANES = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
+export const POSITIONS = [...LANES, 'FILL'];
+
+export const TIER_LABEL: Record<string, string> = {
+  IRON: '아이언',
+  BRONZE: '브론즈',
+  SILVER: '실버',
+  GOLD: '골드',
+  PLATINUM: '플래티넘',
+  EMERALD: '에메랄드',
+  DIAMOND: '다이아몬드',
+  MASTER: '마스터',
+  GRANDMASTER: '그랜드마스터',
+  CHALLENGER: '챌린저',
+};
+
+export const STATUS_LABEL: Record<string, string> = {
+  PENDING: '승인 대기',
+  ACTIVE: '활동',
+  SUSPENDED: '정지',
+  REJECTED: '거절',
+  LEFT: '탈퇴',
+  OPEN: '참가 신청 중',
+  LOCKED: '팀 확정',
+  COMPLETED: '완료',
+  CANCELED: '취소',
+};
+
+export function tierText(tier?: string | null, rank?: string | null, lp?: number | null) {
+  if (!tier) return '언랭';
+  const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier);
+  return `${TIER_LABEL[tier] || tier}${apex ? '' : ' ' + (rank || '')}${lp !== undefined && lp !== null ? ` ${lp}LP` : ''}`;
+}
+
+export function dateTime(v: string | number | Date | null | undefined) {
+  if (!v) return '-';
+  const d = new Date(v);
+  return d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+export function dateOnly(v: string | number | Date | null | undefined) {
+  if (!v) return '-';
+  return new Date(v).toLocaleDateString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric' });
+}
+
+export function ago(v: string | number | Date | null | undefined) {
+  if (!v) return '';
+  const s = Math.round((Date.now() - new Date(v).getTime()) / 1000);
+  if (s < 60) return '방금';
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
+  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
+  return `${Math.floor(s / 86400)}일 전`;
+}
+
+export function duration(sec: number) {
+  return `${Math.floor(sec / 60)}분 ${String(sec % 60).padStart(2, '0')}초`;
+}
+
+export function signed(n: number | null | undefined) {
+  if (n === null || n === undefined) return '-';
+  return n > 0 ? `+${n}` : String(n);
+}
+
+export function winRate(w: number, g: number) {
+  return g ? Math.round((w / g) * 100) : 0;
+}

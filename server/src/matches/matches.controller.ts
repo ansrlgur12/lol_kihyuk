@@ -1,0 +1,127 @@
+import { Body, Controller, Get, HttpCode, Logger, Param, Post, Put, Query } from '@nestjs/common';
+import type { User } from '@prisma/client';
+import { AdminOnly, CurrentUser, Public } from '../common/auth';
+import { ApplyResultDto, CreateMatchDto, EditResultDto, TeamsDto } from './matches.dto';
+import { MatchesService } from './matches.service';
+import { ResultsService } from './results.service';
+
+@Controller('matches')
+export class MatchesController {
+  constructor(private readonly matches: MatchesService) {}
+
+  @Get()
+  list(@Query('status') status?: string) {
+    return this.matches.list(status);
+  }
+
+  @Post()
+  create(@Body() dto: CreateMatchDto, @CurrentUser() user: User) {
+    return this.matches.create(dto, user);
+  }
+
+  @Get(':id')
+  detail(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.detail(id, user);
+  }
+
+  @Get(':id/riot')
+  riot(@Param('id') id: string) {
+    return this.matches.riotDetail(id);
+  }
+
+  @Post(':id/join')
+  @HttpCode(200)
+  join(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.join(id, user);
+  }
+
+  @Post(':id/leave')
+  @HttpCode(200)
+  leave(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.leave(id, user);
+  }
+
+  @Post(':id/kick/:userId')
+  @HttpCode(200)
+  kick(@Param('id') id: string, @Param('userId') userId: string, @CurrentUser() user: User) {
+    return this.matches.kick(id, userId, user);
+  }
+
+  @Get(':id/balance')
+  balance(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.balance(id, user);
+  }
+
+  @Put(':id/teams')
+  saveTeams(@Param('id') id: string, @Body() dto: TeamsDto, @CurrentUser() user: User) {
+    return this.matches.saveTeams(id, dto.slots, user);
+  }
+
+  @Post(':id/lock')
+  @HttpCode(200)
+  lock(@Param('id') id: string, @Body() dto: Partial<TeamsDto>, @CurrentUser() user: User) {
+    return this.matches.lock(id, dto?.slots, user);
+  }
+
+  @Post(':id/unlock')
+  @HttpCode(200)
+  unlock(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.unlock(id, user);
+  }
+
+  @Post(':id/code')
+  @HttpCode(200)
+  code(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.reissueCode(id, user);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.cancel(id, user);
+  }
+}
+
+@AdminOnly()
+@Controller('admin/matches')
+export class AdminResultsController {
+  constructor(private readonly results: ResultsService) {}
+
+  /** 결과 불러오기 (새로고침 버튼): 라이엇에서 가져와 미리 보여 준다. 아직 반영하지 않는다. */
+  @Post(':id/result/preview')
+  @HttpCode(200)
+  preview(@Param('id') id: string, @Body() dto: ApplyResultDto) {
+    return this.results.preview(id, dto?.positions);
+  }
+
+  @Post(':id/result/apply')
+  @HttpCode(200)
+  apply(@Param('id') id: string, @Body() dto: ApplyResultDto, @CurrentUser() admin: User) {
+    return this.results.apply(id, dto?.positions, admin);
+  }
+
+  @Put(':id/result')
+  edit(@Param('id') id: string, @Body() dto: EditResultDto, @CurrentUser() admin: User) {
+    return this.results.edit(id, dto.winnerTeam, dto.positions, dto.reason, admin);
+  }
+}
+
+/** 라이엇 대회 서버가 경기 종료를 알려 주는 주소 (RIOT_TOURNAMENT_CALLBACK_URL) */
+@Controller('riot')
+export class TournamentCallbackController {
+  private readonly log = new Logger('TournamentCallback');
+  constructor(private readonly matches: MatchesService) {}
+
+  @Public()
+  @Post('tournament-callback')
+  @HttpCode(200)
+  async callback(@Body() body: any) {
+    // 콜백 내용은 믿지 않고, 어느 코드인지만 본다. 실제 결과는 관리자가 라이엇 API로 다시 가져온다.
+    const code = typeof body?.shortCode === 'string' ? body.shortCode.slice(0, 100) : null;
+    if (code) {
+      const n = await this.matches.markResultReady(code);
+      this.log.log(`경기 종료 알림 ${code} → ${n}건`);
+    }
+    return { ok: true };
+  }
+}

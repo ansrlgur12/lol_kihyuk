@@ -1,0 +1,232 @@
+import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import type { User, UserStatus } from '@prisma/client';
+import { AdminOnly, CurrentUser } from '../common/auth';
+import { config } from '../common/config';
+import { publicUser } from '../common/serialize';
+import { PrismaService } from '../prisma/prisma.service';
+import { RiotApiClient } from '../riot/riot-api.client';
+import { RiotService } from '../riot/riot.service';
+import { TournamentService } from '../riot/tournament.service';
+import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
+
+const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
+
+@AdminOnly()
+@Controller('admin')
+export class AdminController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly riot: RiotService,
+    private readonly api: RiotApiClient,
+    private readonly tournament: TournamentService,
+  ) {}
+
+  private async user(id: string) {
+    const u = await this.prisma.user.findUnique({ where: { id: BigInt(id) } });
+    if (!u) throw new NotFoundException('회원을 찾을 수 없어요');
+    return u;
+  }
+
+  @Get('summary')
+  async summary() {
+    const [pending, nicknameRequests, lockedMatches] = await Promise.all([
+      this.prisma.user.count({ where: { status: 'PENDING' } }),
+      this.prisma.nicknameRequest.count({ where: { status: 'PENDING' } }),
+      this.prisma.match.count({ where: { status: 'LOCKED' } }),
+    ]);
+    return {
+      pending,
+      nicknameRequests,
+      lockedMatches,
+      riot: {
+        keyConfigured: this.api.enabled,
+        tournamentMode: this.tournament.mode,
+        canIssueCodes: this.tournament.canIssueCodes,
+        canFetchResults: this.tournament.canFetchResults,
+        limiter: this.api.limiterUsage(),
+        platform: config.riot.platform,
+      },
+    };
+  }
+
+  // ---------- 가입 승인 ----------
+  @Get('users')
+  async users(@Query('status') status?: string) {
+    const where = status && STATUSES.includes(status as UserStatus) ? { status: status as UserStatus } : {};
+    const list = await this.prisma.user.findMany({ where, orderBy: [{ status: 'asc' }, { createdAt: 'desc' }] });
+    const lastPlayed = await this.prisma.matchParticipant.groupBy({
+      by: ['userId'],
+      where: { match: { status: 'COMPLETED' }, entryStatus: 'JOINED' },
+      _max: { matchId: true },
+    });
+    const lastMatchIds = lastPlayed.map((l) => l._max.matchId).filter((x): x is bigint => x !== null);
+    const matches = await this.prisma.match.findMany({ where: { id: { in: lastMatchIds } }, select: { id: true, scheduledAt: true } });
+    const when = new Map(matches.map((m) => [m.id.toString(), m.scheduledAt]));
+    const lastByUser = new Map(lastPlayed.map((l) => [l.userId.toString(), l._max.matchId ? when.get(l._max.matchId.toString()) : null]));
+    return list.map((u) => ({ ...publicUser(u), loginId: u.loginId, rejectReason: u.rejectReason, lastPlayedAt: lastByUser.get(u.id.toString()) ?? null }));
+  }
+
+  @Post('users/:id/recheck-tier')
+  @HttpCode(200)
+  async recheck(@Param('id') id: string) {
+    const u = await this.user(id);
+    const look = await this.riot.lookupTier(u.riotGameName, u.riotTagLine, true);
+    if (look.exists === false) {
+      await this.prisma.user.update({ where: { id: u.id }, data: { tierStatus: 'FAILED', tierCheckedAt: new Date() } });
+      return { ...look, message: '라이엇 ID를 찾을 수 없어요 (닉네임이 바뀌었을 수 있어요)' };
+    }
+    const data: any = { tierCheckedAt: new Date() };
+    if (look.tierStatus !== 'FAILED') {
+      data.tierStatus = look.tierStatus;
+      data.soloTier = look.tier;
+      data.soloRank = look.rank;
+      data.soloLp = look.lp;
+    }
+    if (look.account) {
+      const clash = await this.prisma.user.findFirst({ where: { riotPuuid: look.account.puuid, NOT: { id: u.id } } });
+      if (clash) return { ...look, message: `이 라이엇 계정은 이미 ${clash.nickname} 회원이 쓰고 있어요` };
+      data.riotPuuid = look.account.puuid;
+      data.riotGameName = look.account.gameName;
+      data.riotTagLine = look.account.tagLine;
+    }
+    // 승인 전이면 제안 점수도 다시 맞춘다. 승인된 회원의 내전MMR은 바꾸지 않는다.
+    if (u.status === 'PENDING' && look.tierStatus !== 'FAILED') data.mmr = look.initialMmr;
+    const updated = await this.prisma.user.update({ where: { id: u.id }, data });
+    return { ...look, user: publicUser(updated) };
+  }
+
+  @Post('users/:id/approve')
+  @HttpCode(200)
+  async approve(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: ApproveDto) {
+    const u = await this.user(id);
+    if (u.status !== 'PENDING' && u.status !== 'REJECTED') throw new BadRequestException('승인 대기 중인 회원이 아니에요');
+    const tierText = u.soloTier ? `${u.soloTier}${u.soloRank ? ' ' + u.soloRank : ''}` : u.tierStatus === 'UNRANKED' ? '언랭' : '티어 조회 실패';
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const already = await tx.mmrHistory.count({ where: { userId: u.id, type: 'INITIAL' } });
+      const res = await tx.user.update({
+        where: { id: u.id },
+        data: { status: 'ACTIVE', mmr: dto.initialMmr, approvedById: admin.id, approvedAt: new Date(), rejectReason: null },
+      });
+      if (!already) {
+        await tx.mmrHistory.create({
+          data: { userId: u.id, type: 'INITIAL', mmrBefore: dto.initialMmr, mmrAfter: dto.initialMmr, delta: 0, reason: `초기 내전MMR (${tierText})`, createdById: admin.id },
+        });
+      }
+      return res;
+    });
+    return publicUser(updated);
+  }
+
+  @Post('users/:id/reject')
+  @HttpCode(200)
+  async reject(@Param('id') id: string, @Body() dto: ReasonDto) {
+    const u = await this.user(id);
+    if (u.status !== 'PENDING') throw new BadRequestException('승인 대기 중인 회원만 거절할 수 있어요');
+    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'REJECTED', rejectReason: dto.reason } }));
+  }
+
+  // ---------- 회원 관리 ----------
+  @Post('users/:id/suspend')
+  @HttpCode(200)
+  async suspend(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: ReasonDto) {
+    const u = await this.user(id);
+    if (u.id === admin.id) throw new BadRequestException('자기 자신은 정지할 수 없어요');
+    // 다음 요청부터 바로 막힌다 (가드가 매 요청 상태를 확인)
+    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'SUSPENDED', rejectReason: dto.reason } }));
+  }
+
+  @Post('users/:id/restore')
+  @HttpCode(200)
+  async restore(@Param('id') id: string) {
+    const u = await this.user(id);
+    if (u.status !== 'SUSPENDED' && u.status !== 'LEFT') throw new BadRequestException('정지·탈퇴 회원만 복구할 수 있어요');
+    const hadInitial = await this.prisma.mmrHistory.count({ where: { userId: u.id, type: 'INITIAL' } });
+    if (!hadInitial) throw new BadRequestException('승인된 적 없는 회원이에요. 가입 승인에서 처리해 주세요');
+    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'ACTIVE', rejectReason: null } }));
+  }
+
+  @Post('users/:id/leave')
+  @HttpCode(200)
+  async markLeft(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: OptionalReasonDto) {
+    const u = await this.user(id);
+    if (u.id === admin.id) throw new BadRequestException('자기 자신은 처리할 수 없어요');
+    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'LEFT', rejectReason: dto.reason || null } }));
+  }
+
+  @Post('users/:id/role')
+  @HttpCode(200)
+  async role(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: RoleDto) {
+    const u = await this.user(id);
+    if (u.id === admin.id && dto.role !== 'ADMIN') {
+      const admins = await this.prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE' } });
+      if (admins <= 1) throw new BadRequestException('마지막 관리자는 권한을 내려놓을 수 없어요');
+    }
+    if (u.status !== 'ACTIVE' && dto.role === 'ADMIN') throw new BadRequestException('활동 중인 회원만 관리자로 지정할 수 있어요');
+    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { role: dto.role } }));
+  }
+
+  @Post('users/:id/mmr-adjust')
+  @HttpCode(200)
+  async adjust(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: MmrAdjustDto) {
+    if (dto.delta === 0) throw new BadRequestException('바꿀 점수를 적어 주세요');
+    const u = await this.user(id);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const cur = await tx.user.findUniqueOrThrow({ where: { id: u.id } });
+      const after = cur.mmr + dto.delta;
+      await tx.mmrHistory.create({
+        data: { userId: u.id, type: 'MANUAL', mmrBefore: cur.mmr, mmrAfter: after, delta: dto.delta, reason: dto.reason, createdById: admin.id },
+      });
+      return tx.user.update({ where: { id: u.id }, data: { mmr: after } });
+    });
+    return publicUser(updated);
+  }
+
+  // ---------- 닉네임 변경 신청 ----------
+  @Get('nickname-requests')
+  async nicknameRequests(@Query('all') all?: string) {
+    const list = await this.prisma.nicknameRequest.findMany({
+      where: all ? {} : { status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: { user: { select: { id: true, nickname: true } }, reviewedBy: { select: { nickname: true } } },
+    });
+    return list.map((r) => ({
+      id: r.id.toString(),
+      userId: r.userId.toString(),
+      currentNickname: r.user.nickname,
+      oldNickname: r.oldNickname,
+      newNickname: r.newNickname,
+      status: r.status,
+      reviewedBy: r.reviewedBy?.nickname ?? null,
+      reviewedAt: r.reviewedAt,
+      rejectReason: r.rejectReason,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  @Post('nickname-requests/:id/approve')
+  @HttpCode(200)
+  async approveNickname(@CurrentUser() admin: User, @Param('id') id: string) {
+    const req = await this.prisma.nicknameRequest.findUnique({ where: { id: BigInt(id) } });
+    if (!req || req.status !== 'PENDING') throw new NotFoundException('처리할 신청이 없어요');
+    const taken = await this.prisma.user.findFirst({ where: { nickname: req.newNickname, NOT: { id: req.userId } } });
+    if (taken) throw new BadRequestException('그 닉네임은 이미 다른 회원이 쓰고 있어요. 거절해 주세요');
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: req.userId }, data: { nickname: req.newNickname } }),
+      this.prisma.nicknameRequest.update({ where: { id: req.id }, data: { status: 'APPROVED', reviewedById: admin.id, reviewedAt: new Date() } }),
+    ]);
+    return { ok: true };
+  }
+
+  @Post('nickname-requests/:id/reject')
+  @HttpCode(200)
+  async rejectNickname(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: ReasonDto) {
+    const req = await this.prisma.nicknameRequest.findUnique({ where: { id: BigInt(id) } });
+    if (!req || req.status !== 'PENDING') throw new NotFoundException('처리할 신청이 없어요');
+    await this.prisma.nicknameRequest.update({
+      where: { id: req.id },
+      data: { status: 'REJECTED', reviewedById: admin.id, reviewedAt: new Date(), rejectReason: dto.reason },
+    });
+    return { ok: true };
+  }
+}

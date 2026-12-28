@@ -1,0 +1,265 @@
+// 롤 클랜 내전 사이트 DB 스키마 (설계 문서 "DB 스키마" 섹션 기준)
+// 설계 테이블 5개(users, matches, match_participants, mmr_history, nickname_requests)
+// + 운영용 3개(sessions, riot_cache, app_settings)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Position {
+  TOP
+  JUNGLE
+  MID
+  ADC
+  SUPPORT
+  FILL
+}
+
+enum Tier {
+  IRON
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+  EMERALD
+  DIAMOND
+  MASTER
+  GRANDMASTER
+  CHALLENGER
+}
+
+enum Division {
+  I
+  II
+  III
+  IV
+}
+
+enum TierStatus {
+  RANKED
+  UNRANKED
+  FAILED
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+  LEFT
+}
+
+enum Role {
+  MEMBER
+  ADMIN
+}
+
+enum MatchStatus {
+  OPEN
+  LOCKED
+  COMPLETED
+  CANCELED
+}
+
+enum Team {
+  BLUE
+  RED
+}
+
+enum EntryStatus {
+  JOINED
+  WAITING
+  CANCELED
+}
+
+enum MatchResult {
+  WIN
+  LOSS
+}
+
+enum MmrType {
+  INITIAL
+  MATCH
+  MANUAL
+  REVERT
+  SEASON_RESET
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            BigInt     @id @default(autoincrement())
+  loginId       String     @unique @map("login_id") @db.VarChar(32)
+  passwordHash  String     @map("password_hash") @db.VarChar(100)
+  nickname      String     @unique @db.VarChar(32)
+  riotGameName  String     @map("riot_game_name") @db.VarChar(32)
+  riotTagLine   String     @map("riot_tag_line") @db.VarChar(8)
+  riotPuuid     String?    @unique @map("riot_puuid") @db.VarChar(100)
+  mainPosition  Position   @map("main_position")
+  subPosition   Position   @map("sub_position")
+  soloTier      Tier?      @map("solo_tier")
+  soloRank      Division?  @map("solo_rank")
+  soloLp        Int?       @map("solo_lp")
+  tierStatus    TierStatus @default(FAILED) @map("tier_status")
+  tierCheckedAt DateTime?  @map("tier_checked_at")
+  status        UserStatus @default(PENDING)
+  role          Role       @default(MEMBER)
+  mmr           Int        @default(1000)
+  games         Int        @default(0)
+  wins          Int        @default(0)
+  losses        Int        @default(0)
+  approvedById  BigInt?    @map("approved_by")
+  approvedAt    DateTime?  @map("approved_at")
+  rejectReason  String?    @map("reject_reason") @db.Text
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  approvedBy        User?              @relation("UserApprovedBy", fields: [approvedById], references: [id])
+  approvedUsers     User[]             @relation("UserApprovedBy")
+  createdMatches    Match[]            @relation("MatchCreatedBy")
+  participations    MatchParticipant[]
+  mmrHistory        MmrHistory[]       @relation("MmrHistoryUser")
+  mmrHistoryCreated MmrHistory[]       @relation("MmrHistoryCreatedBy")
+  nicknameRequests  NicknameRequest[]  @relation("NicknameRequestUser")
+  nicknameReviewed  NicknameRequest[]  @relation("NicknameRequestReviewer")
+
+  @@unique([riotGameName, riotTagLine])
+  @@index([status, mmr])
+  @@map("users")
+}
+
+model Match {
+  id                BigInt      @id @default(autoincrement())
+  title             String      @db.VarChar(100)
+  scheduledAt       DateTime    @map("scheduled_at")
+  status            MatchStatus @default(OPEN)
+  winnerTeam        Team?       @map("winner_team")
+  blueMmrSum        Int?        @map("blue_mmr_sum")
+  redMmrSum         Int?        @map("red_mmr_sum")
+  createdById       BigInt      @map("created_by")
+  pickType          String      @default("TOURNAMENT_DRAFT") @map("pick_type") @db.VarChar(20)
+  tournamentId      Int?        @map("tournament_id")
+  tournamentCode    String?     @map("tournament_code") @db.VarChar(100)
+  resultReadyAt     DateTime?   @map("result_ready_at")
+  riotMatchId       String?     @map("riot_match_id") @db.VarChar(40)
+  lockedAt          DateTime?   @map("locked_at")
+  completedAt       DateTime?   @map("completed_at")
+  memo              String?     @db.Text
+  seasonId          Int?        @map("season_id")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  createdBy    User               @relation("MatchCreatedBy", fields: [createdById], references: [id])
+  participants MatchParticipant[]
+  mmrHistory   MmrHistory[]
+
+  @@index([status, scheduledAt])
+  @@index([tournamentCode])
+  @@map("matches")
+}
+
+model MatchParticipant {
+  id           BigInt       @id @default(autoincrement())
+  matchId      BigInt       @map("match_id")
+  userId       BigInt       @map("user_id")
+  entryStatus  EntryStatus  @default(JOINED) @map("entry_status")
+  joinedAt     DateTime     @default(now()) @map("joined_at")
+  team         Team?
+  position     Position?
+  // 팀 확정 때 그 회원의 주·부 포지션을 함께 저장한다 (확정 뒤 포지션을 바꿔도 점수 계산은 그대로)
+  mainPositionAtLock Position? @map("main_position_at_lock")
+  subPositionAtLock  Position? @map("sub_position_at_lock")
+  mmrBefore    Int?         @map("mmr_before")
+  mmrDelta     Int?         @map("mmr_delta")
+  result       MatchResult?
+  championKey  String?      @map("champion_key") @db.VarChar(40)
+  riotPosition String?      @map("riot_position") @db.VarChar(20)
+  kills        Int?
+  deaths       Int?
+  assists      Int?
+
+  match Match @relation(fields: [matchId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([matchId, userId])
+  @@index([userId, matchId])
+  @@map("match_participants")
+}
+
+model MmrHistory {
+  id          BigInt   @id @default(autoincrement())
+  userId      BigInt   @map("user_id")
+  matchId     BigInt?  @map("match_id")
+  type        MmrType
+  mmrBefore   Int      @map("mmr_before")
+  mmrAfter    Int      @map("mmr_after")
+  delta       Int
+  reason      String?  @db.Text
+  createdById BigInt?  @map("created_by")
+  seasonId    Int?     @map("season_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user      User   @relation("MmrHistoryUser", fields: [userId], references: [id])
+  match     Match? @relation(fields: [matchId], references: [id])
+  createdBy User?  @relation("MmrHistoryCreatedBy", fields: [createdById], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("mmr_history")
+}
+
+model NicknameRequest {
+  id           BigInt        @id @default(autoincrement())
+  userId       BigInt        @map("user_id")
+  oldNickname  String        @map("old_nickname") @db.VarChar(32)
+  newNickname  String        @map("new_nickname") @db.VarChar(32)
+  status       RequestStatus @default(PENDING)
+  reviewedById BigInt?       @map("reviewed_by")
+  reviewedAt   DateTime?     @map("reviewed_at")
+  rejectReason String?       @map("reject_reason") @db.Text
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  user       User  @relation("NicknameRequestUser", fields: [userId], references: [id])
+  reviewedBy User? @relation("NicknameRequestReviewer", fields: [reviewedById], references: [id])
+
+  @@index([status, createdAt])
+  @@map("nickname_requests")
+}
+
+// 로그인 세션 (express-session 저장소)
+model Session {
+  sid       String   @id @db.VarChar(128)
+  data      String   @db.Text
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// 라이엇 API·Data Dragon 응답 캐시 (호출 제한을 아끼려고 DB에 저장)
+model RiotCache {
+  cacheKey  String   @id @map("cache_key") @db.VarChar(255)
+  payload   String   @db.LongText
+  expiresAt DateTime @map("expires_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([expiresAt])
+  @@map("riot_cache")
+}
+
+// 대회 공급자 ID 같은 한 번만 만드는 설정값
+model AppSetting {
+  key       String   @id @db.VarChar(100)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
