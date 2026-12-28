@@ -108,7 +108,7 @@ export class ResultsService {
         const position = fix.get(p.userId.toString()) || assigned;
         const won = !!winnerTeam && p.team === winnerTeam;
         const before = p.mmrBefore ?? p.user.mmr;
-        const delta = mmrDelta(won, position, (p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue);
+        const delta = mmrDelta(won, position, (m.mapType === 'HOWLING_ABYSS' ? 'FILL' : p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue);
         return {
           userId: p.userId.toString(),
           nickname: p.user.nickname,
@@ -230,7 +230,7 @@ export class ResultsService {
       const rows: PreviewRow[] = players.map((p) => {
         const position = fix.get(p.userId.toString()) || (p.position as Lane);
         const won = p.team === winnerTeam;
-        const delta = mmrDelta(won, position, (p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue);
+        const delta = mmrDelta(won, position, (m.mapType === 'HOWLING_ABYSS' ? 'FILL' : p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue);
         return {
           userId: p.userId.toString(),
           nickname: p.user.nickname,

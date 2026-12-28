@@ -177,6 +177,8 @@ model Match {
   gameNo            Int?        @map("game_no")
   /// SCRIM(내전) | TOURNAMENT(토너먼트, 관리자만 만든다)
   kind              String      @default("SCRIM") @db.VarChar(12)
+  /// SUMMONERS_RIFT(협곡) | HOWLING_ABYSS(칼바람)
+  mapType           String      @default("SUMMONERS_RIFT") @map("map_type") @db.VarChar(20)
   /// 토너먼트 경기의 라운드 (1 = 첫 라운드)
   round             Int?
   /// 이 경기의 블루·레드 쪽 팀 번호 (방의 팀 번호)

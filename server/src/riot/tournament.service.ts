@@ -84,7 +84,7 @@ export class TournamentService {
   }
 
   /** 참가자 10명의 puuid만 들어올 수 있는 5:5 소환사의 협곡 코드 1개 발급 */
-  async createCode(params: { matchId: string; scheduledAt: Date; puuids: string[]; pickType: string }) {
+  async createCode(params: { matchId: string; scheduledAt: Date; puuids: string[]; pickType: string; mapType?: string }) {
     if (!this.canIssueCodes) throw new BadRequestException('대회 코드 발급이 꺼져 있어요 (운영 키 승인 대기)');
     if (params.puuids.length !== 10) throw new BadRequestException('참가자 10명 모두 라이엇 계정이 연결돼 있어야 코드를 만들 수 있어요');
     const tournamentId = await this.tournamentIdFor(params.scheduledAt);
@@ -94,7 +94,7 @@ export class TournamentService {
       body: {
         allowedParticipants: params.puuids,
         enoughPlayers: true,
-        mapType: 'SUMMONERS_RIFT',
+        mapType: params.mapType === 'HOWLING_ABYSS' ? 'HOWLING_ABYSS' : 'SUMMONERS_RIFT',
         pickType: (PICK_TYPES as readonly string[]).includes(params.pickType) ? params.pickType : 'TOURNAMENT_DRAFT',
         spectatorType: 'LOBBYONLY',
         teamSize: 5,

@@ -8,6 +8,8 @@ import { Bar, Card, Empty, ErrorBox, Icon, Loading, StatusBadge } from '../compo
 import { dateTime, STATUS_LABEL, RATING_SHORT } from '../format';
 import Hero from '../components/Hero';
 
+export const MAP_LABEL: Record<string, string> = { SUMMONERS_RIFT: '협곡', HOWLING_ABYSS: '칼바람' };
+
 export const PICK_LABEL: Record<string, string> = {
   TOURNAMENT_DRAFT: '토너먼트 드래프트',
   DRAFT_MODE: '드래프트',
@@ -27,7 +29,7 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
   const noun = tourney ? '토너먼트' : '내전';
   const nav = useNavigate();
   const toast = useToast();
-  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: tourney ? 20 : 10, teamMode: 'AUTO' });
+  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: tourney ? 20 : 10, teamMode: 'AUTO', mapType: 'SUMMONERS_RIFT' });
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -68,6 +70,23 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
             <button type="button" key={c} className={f.capacity === c ? 'on' : ''} onClick={() => setF({ ...f, capacity: c })}>
               <b>{tourney ? `${c / 5}팀` : `${c}명`}</b>
               <span>{tourney ? `${c}명 · ${c / 5 - 1}경기` : `${c / 5}팀 · ${c / 10}경기`}</span>
+            </button>
+          ))}
+        </div>
+        <div className="field-label">맵</div>
+        <div className="seg-choice">
+          {[
+            ['SUMMONERS_RIFT', '협곡', '소환사의 협곡'],
+            ['HOWLING_ABYSS', '칼바람', '칼바람 나락'],
+          ].map(([k, label, sub]) => (
+            <button
+              type="button"
+              key={k}
+              className={f.mapType === k ? 'on' : ''}
+              onClick={() => setF({ ...f, mapType: k, pickType: k === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : f.pickType === 'ALL_RANDOM' ? 'TOURNAMENT_DRAFT' : f.pickType })}
+            >
+              <b>{label}</b>
+              <span>{sub}</span>
             </button>
           ))}
         </div>
@@ -138,7 +157,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
               </div>
               <div className="match-title">{m.title}</div>
               <div className="muted tiny" style={{ marginBottom: 4 }}>
-                {tourney ? `${m.teamCount}팀 · ${m.capacity}명` : `${m.capacity}명`} · {m.teamMode === 'RELAY' ? '릴레이 뽑기' : '자동 배정'}
+                {MAP_LABEL[m.mapType] || '협곡'} · {tourney ? `${m.teamCount}팀 · ${m.capacity}명` : `${m.capacity}명`} · {m.teamMode === 'RELAY' ? '릴레이 뽑기' : '자동 배정'}
                 {m.gamesTotal > 0 && ` · ${m.gamesTotal}경기 중 ${m.gamesDone}경기 끝`}
               </div>
               {m.status === 'OPEN' ? (

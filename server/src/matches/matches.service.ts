@@ -109,6 +109,7 @@ export class MatchesService {
       resultReady: !!m.resultReadyAt || m.games.some((g) => g.status === 'LOCKED' && g.resultReadyAt),
       capacity: m.capacity,
       teamMode: m.teamMode,
+      mapType: m.mapType,
       kind: m.kind,
       teamCount: teamCount(m.capacity),
       gamesTotal: m.kind === 'TOURNAMENT' ? Math.max(teamCount(m.capacity) - 1, 1) : m.games.length,
@@ -128,9 +129,10 @@ export class MatchesService {
         title: dto.title.trim(),
         scheduledAt: when,
         memo: dto.memo?.trim() || null,
-        pickType: dto.pickType || 'TOURNAMENT_DRAFT',
+        pickType: dto.pickType || (dto.mapType === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : 'TOURNAMENT_DRAFT'),
         capacity,
         teamMode: dto.teamMode || 'AUTO',
+        mapType: dto.mapType || 'SUMMONERS_RIFT',
         kind,
         createdById: user.id,
       },
@@ -152,12 +154,13 @@ export class MatchesService {
       if (isNaN(when.getTime())) throw new BadRequestException('경기 일시가 올바르지 않아요');
       data.scheduledAt = when;
     }
-    const structural = (dto.capacity !== undefined && dto.capacity !== m.capacity) || (dto.teamMode !== undefined && dto.teamMode !== m.teamMode) || (dto.pickType !== undefined && dto.pickType !== m.pickType);
+    const structural = (dto.capacity !== undefined && dto.capacity !== m.capacity) || (dto.teamMode !== undefined && dto.teamMode !== m.teamMode) || (dto.pickType !== undefined && dto.pickType !== m.pickType) || (dto.mapType !== undefined && dto.mapType !== m.mapType);
     if (structural && m.status !== 'OPEN') throw new BadRequestException('인원·팀 방식·픽 방식은 참가 신청 중에만 바꿀 수 있어요');
     if (dto.capacity !== undefined && !capacitiesOf(m.kind).includes(dto.capacity)) throw new BadRequestException(m.kind === 'TOURNAMENT' ? '토너먼트는 4·8팀만 돼요' : '내전은 10·20·30명만 돼요');
     if (dto.capacity !== undefined) data.capacity = dto.capacity;
     if (dto.teamMode !== undefined) data.teamMode = dto.teamMode;
     if (dto.pickType !== undefined) data.pickType = dto.pickType;
+    if (dto.mapType !== undefined) data.mapType = dto.mapType;
 
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${m.id} FOR UPDATE`;
@@ -236,6 +239,7 @@ export class MatchesService {
       teamMode: m.teamMode,
       teamCount: teamCount(m.capacity),
       kind: m.kind,
+      mapType: m.mapType,
       rounds: m.kind === 'TOURNAMENT' ? [...Array(roundsOf(teamCount(m.capacity)))].map((_, i) => roundLabel(teamCount(m.capacity), i + 1)) : null,
       parent: m.parent ? { id: m.parent.id.toString(), title: m.parent.title } : null,
       gameNo: m.gameNo,
@@ -345,14 +349,15 @@ export class MatchesService {
   }
 
   // ---------- 팀 구성 ----------
-  private toTeamPlayer(p: MatchWithParts['participants'][number]): TeamPlayer {
+  private toTeamPlayer(p: MatchWithParts['participants'][number], aram = false): TeamPlayer {
     return {
       userId: p.userId.toString(),
       nickname: p.user.nickname,
       mmr: p.user.mmr,
       tierScore: tierScoreOf(p.user),
-      mainPosition: p.user.mainPosition,
-      subPosition: p.user.subPosition,
+      // 칼바람은 포지션이 없어 모두 '상관없음'으로 본다
+      mainPosition: aram ? 'FILL' : p.user.mainPosition,
+      subPosition: aram ? 'FILL' : p.user.subPosition,
     };
   }
 
@@ -369,7 +374,7 @@ export class MatchesService {
     if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중인 내전만 자동으로 팀을 나눌 수 있어요');
     const joined = this.assertFull(m);
     const n = teamCount(m.capacity);
-    const proposals = proposeMultiTeams(joined.map((p) => this.toTeamPlayer(p)), n, 1, n >= 8 ? 60 : 150);
+    const proposals = proposeMultiTeams(joined.map((p) => this.toTeamPlayer(p, m.mapType === 'HOWLING_ABYSS')), n, 1, n >= 8 ? 60 : 150);
     const games = new Map(joined.map((p) => [p.userId.toString(), p.user.games]));
     return proposals.map((pr) => ({
       ...pr,
@@ -597,6 +602,7 @@ export class MatchesService {
           data: {
             title: this.gameTitle(m.title, m.kind, m.capacity, 1, g),
             kind: m.kind,
+            mapType: m.mapType,
             round: tourney ? 1 : null,
             blueTeamNo: blueNo,
             redTeamNo: redNo,
@@ -689,6 +695,7 @@ export class MatchesService {
         capacity: 10,
         teamMode: parent.teamMode,
         kind: parent.kind,
+        mapType: parent.mapType,
         parentId: parent.id,
         round: round + 1,
         gameNo: nextSlot,
@@ -740,6 +747,7 @@ export class MatchesService {
       scheduledAt: m.scheduledAt,
       puuids: players.map((p) => p.user.riotPuuid!),
       pickType: m.pickType,
+      mapType: m.mapType,
     });
     await this.prisma.match.update({ where: { id: m.id }, data: { tournamentId, tournamentCode: code } });
     return code;

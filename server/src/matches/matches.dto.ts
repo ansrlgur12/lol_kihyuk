@@ -29,6 +29,10 @@ export class CreateMatchDto {
   teamMode?: 'AUTO' | 'RELAY';
 
   @IsOptional()
+  @IsIn(['SUMMONERS_RIFT', 'HOWLING_ABYSS'])
+  mapType?: 'SUMMONERS_RIFT' | 'HOWLING_ABYSS';
+
+  @IsOptional()
   @IsIn(['SCRIM', 'TOURNAMENT'])
   kind?: 'SCRIM' | 'TOURNAMENT';
 }
@@ -59,6 +63,10 @@ export class UpdateMatchDto {
   @IsOptional()
   @IsIn(['AUTO', 'RELAY'])
   teamMode?: 'AUTO' | 'RELAY';
+
+  @IsOptional()
+  @IsIn(['SUMMONERS_RIFT', 'HOWLING_ABYSS'])
+  mapType?: 'SUMMONERS_RIFT' | 'HOWLING_ABYSS';
 }
 
 export class SlotDto {

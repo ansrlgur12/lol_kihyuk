@@ -7,7 +7,7 @@ import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBadge, TierBadge } from '../components/ui';
 import { dateTime, duration, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
-import { PICK_LABEL } from './Matches';
+import { MAP_LABEL, PICK_LABEL } from './Matches';
 import { AutoTeams, Bracket, CaptainSetup, DraftBoard, GamesList, RosterCard, TEAM_MODE_LABEL, type Act } from '../components/TeamForming';
 
 export default function MatchDetailPage() {
@@ -66,6 +66,7 @@ export default function MatchDetailPage() {
         <div className="meta">
           <span>만든 사람 {m.createdBy.nickname}</span>
           {!m.parent && <span>{tourney ? `토너먼트 ${m.teamCount}팀 · ${m.capacity}명` : `${m.capacity}명 · ${m.teamCount}팀`}</span>}
+          <span>{MAP_LABEL[m.mapType] || '협곡'}</span>
           {!m.parent && <span>{TEAM_MODE_LABEL[m.teamMode]}</span>}
           <span>{PICK_LABEL[m.pickType] || m.pickType}</span>
         </div>
@@ -135,11 +136,11 @@ function toLocalInput(v: string) {
 
 /** 방 설정 (방장·관리자). 인원·방식·픽 방식은 참가 신청 중에만 */
 function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Act; onDone: () => void }) {
-  const [f, setF] = useState({ title: m.title, scheduledAt: toLocalInput(m.scheduledAt), memo: m.memo || '', capacity: m.capacity, teamMode: m.teamMode, pickType: m.pickType });
+  const [f, setF] = useState({ title: m.title, scheduledAt: toLocalInput(m.scheduledAt), memo: m.memo || '', capacity: m.capacity, teamMode: m.teamMode, pickType: m.pickType, mapType: m.mapType || 'SUMMONERS_RIFT' });
   const open = m.status === 'OPEN';
   async function save() {
     const body: any = { title: f.title, scheduledAt: new Date(f.scheduledAt).toISOString(), memo: f.memo };
-    if (open) Object.assign(body, { capacity: Number(f.capacity), teamMode: f.teamMode, pickType: f.pickType });
+    if (open) Object.assign(body, { capacity: Number(f.capacity), teamMode: f.teamMode, pickType: f.pickType, mapType: f.mapType });
     const structural = open && (Number(f.capacity) !== m.capacity || f.teamMode !== m.teamMode);
     if (structural && !confirm('인원이나 팀 방식을 바꾸면 짜 둔 팀과 팀장이 지워져요. 바꿀까요?')) return;
     const r = await act(() => patch(`/matches/${m.id}`, body), '방 설정을 바꿨어요');
@@ -172,6 +173,12 @@ function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Ac
             <select value={f.teamMode} disabled={!open} onChange={(e) => setF({ ...f, teamMode: e.target.value })}>
               <option value="AUTO">자동 배정</option>
               <option value="RELAY">릴레이 뽑기</option>
+            </select>
+          </label>
+          <label>
+            맵
+            <select value={f.mapType} disabled={!open} onChange={(e) => setF({ ...f, mapType: e.target.value })}>
+              {Object.entries(MAP_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
           <label>
