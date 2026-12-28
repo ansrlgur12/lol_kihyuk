@@ -583,3 +583,4 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .board-slot, .board-slot.empty, .pool-card { height: 72px; }
 .slot-tiers { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 11.5px; line-height: 1.3; }
 .slot-tiers .muted + .tier { margin-right: 6px; }
+.shuffle-btn { flex: none; background: var(--gold); color: var(--navy); border-color: var(--gold); font-weight: 800; }
