@@ -261,8 +261,7 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
         {m.joined.map((p: any) => {
           const idx = picked.indexOf(p.userId);
           return (
-            <button key={p.userId} className={`captain-pick${idx >= 0 ? ` on ${teamSide(idx + 1)}` : ''}`} onClick={() => toggle(p.userId)} disabled={busy}>
-              <span className="cap-no">{idx >= 0 ? `${idx + 1}팀` : ''}</span>
+            <button key={p.userId} className={`captain-pick${idx >= 0 ? ' on' : ''}`} onClick={() => toggle(p.userId)} disabled={busy}>
               <b className="ellipsis small">{p.nickname}</b>
               <span className="tiny muted">
                 <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} /> · {p.mmr}
