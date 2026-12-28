@@ -578,3 +578,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .app:has(.draft-wide) .topbar-inner,
 .app:has(.draft-wide) .footer { max-width: 1840px; }
 .app:has(.draft-wide) .main { padding-inline: 16px; }
+
+/* 현재·최고 티어 줄 */
+.board-slot, .board-slot.empty, .pool-card { height: 72px; }
+.slot-tiers { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 11.5px; line-height: 1.3; }
+.slot-tiers .muted + .tier { margin-right: 6px; }

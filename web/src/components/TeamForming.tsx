@@ -265,7 +265,10 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
               <span className="cap-no">{idx >= 0 ? `${idx + 1}팀` : ''}</span>
               <b className="ellipsis small">{p.nickname}</b>
               <span className="tiny muted">
-                <TierBadge tier={p.soloTier} rank={p.soloRank} /> · {p.mmr}
+                <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} /> · {p.mmr}
+              </span>
+              <span className="tiny muted">
+                최고 {p.peakTier ? <TierBadge tier={p.peakTier} rank={p.peakRank} lp={p.peakLp} /> : '-'}
               </span>
             </button>
           );
@@ -288,6 +291,18 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
       </div>
       {!full && <p className="muted small" style={{ marginBottom: 0 }}>참가자가 {m.capacity}명이 되면 뽑기를 시작할 수 있어요.</p>}
     </Card>
+  );
+}
+
+const APEX_TIERS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
+const apexLp = (tier: string | null, lp: number | null) => (tier && APEX_TIERS.includes(tier) ? lp : null);
+
+function Tiers({ p }: { p: any }) {
+  return (
+    <span className="slot-tiers">
+      <span className="muted">현</span> <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} />
+      <span className="muted">최고</span> {p.peakTier ? <TierBadge tier={p.peakTier} rank={p.peakRank} lp={p.peakLp} /> : <span className="muted">-</span>}
+    </span>
   );
 }
 
@@ -339,8 +354,9 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
                   <span className="slot-body">
                     <b className="ellipsis">{p.nickname}</b>
                     <span className="slot-meta">
-                      <Pos p={p.mainPosition} /> <Pos p={p.subPosition} dim /> <TierBadge tier={p.soloTier} rank={p.soloRank} />
+                      <Pos p={p.mainPosition} /> <Pos p={p.subPosition} dim />
                     </span>
+                    <Tiers p={p} />
                   </span>
                   <span className="slot-mmr">{p.mmr}</span>
                 </div>
@@ -386,8 +402,9 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
                       <span className="pool-body">
                         <b className="ellipsis">{p.nickname}</b>
                         <span className="slot-meta">
-                          <TierBadge tier={p.soloTier} rank={p.soloRank} /> <Pos p={p.subPosition} dim />
+                          <Pos p={p.mainPosition} /> <Pos p={p.subPosition} dim />
                         </span>
+                        <Tiers p={p} />
                       </span>
                       <span className="pool-mmr">{p.mmr}</span>
                     </button>
