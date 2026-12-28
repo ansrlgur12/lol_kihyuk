@@ -488,6 +488,30 @@ export class MatchesService {
   }
 
   /** 뽑기를 처음부터 (팀장은 그대로, 참가 신청을 다시 연다) */
+  /** 팀장 자리 섞기: 뽑기 전(팀장 저장 뒤, 또는 뽑기 시작 뒤 아직 아무도 안 뽑았을 때) 팀장들의 팀 번호를 무작위로 바꾼다 */
+  async shuffleCaptains(id: string, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.teamMode !== 'RELAY') throw new BadRequestException('릴레이 뽑기 방식이 아니에요');
+    if (m.status !== 'OPEN' && m.status !== 'DRAFTING') throw new BadRequestException('팀 뽑기 전에만 섞을 수 있어요');
+    const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
+    if (joined.some((p) => !p.isCaptain && p.teamNo)) throw new BadRequestException('이미 뽑기가 시작돼서 섞을 수 없어요');
+    const caps = joined.filter((p) => p.isCaptain && p.teamNo).sort((a, b) => (a.teamNo as number) - (b.teamNo as number));
+    const n = teamCount(m.capacity);
+    if (caps.length !== n) throw new BadRequestException(`팀장 ${n}명을 먼저 정해 주세요`);
+    const nos = caps.map((_, i) => i + 1);
+    do {
+      for (let i = nos.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [nos[i], nos[j]] = [nos[j], nos[i]];
+      }
+    } while (nos.every((no, i) => no === i + 1));
+    await this.prisma.$transaction(
+      caps.map((c, i) => this.prisma.matchParticipant.update({ where: { matchId_userId: { matchId: m.id, userId: c.userId } }, data: { teamNo: nos[i] } })),
+    );
+    return this.detail(id, user);
+  }
+
   async resetDraft(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);

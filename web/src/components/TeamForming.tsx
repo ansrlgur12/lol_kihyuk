@@ -275,6 +275,9 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
         <button className="btn" disabled={busy || picked.length !== n || !changed} onClick={() => act(() => post(`/matches/${m.id}/captains`, { userIds: picked }), '팀장을 정했어요')}>
           팀장 저장
         </button>
+        <button className="btn" disabled={busy || changed || current.length !== n} onClick={() => act(() => post(`/matches/${m.id}/captains/shuffle`), '팀장 위치를 섞었어요')}>
+          팀장 위치 랜덤
+        </button>
         <button
           className="btn primary"
           disabled={busy || !full || changed || current.length !== n}
@@ -357,6 +360,11 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
             <b>남은 멤버 {pool.length}명</b>
             {perm.canManage && (
               <span className="btn-row">
+                {d.picksMade === 0 && (
+                  <button className="btn small" disabled={busy} onClick={() => act(() => post(`/matches/${m.id}/captains/shuffle`), '팀장 위치를 섞었어요')}>
+                    팀장 위치 랜덤
+                  </button>
+                )}
                 <button className="btn small" disabled={busy || d.picksMade === 0} onClick={() => act(() => post(`/matches/${m.id}/draft/undo`), '마지막 뽑기를 되돌렸어요')}>
                   한 번 되돌리기
                 </button>

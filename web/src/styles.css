@@ -571,3 +571,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 @media (min-width: 1100px) {
   .board-teams { gap: 10px; }
 }
+
+/* 뽑기 화면은 위 카드·상단바까지 같은 폭으로 넓힌다 */
+.draft-wide { margin-inline: 0; }
+.app:has(.draft-wide) .main,
+.app:has(.draft-wide) .topbar-inner,
+.app:has(.draft-wide) .footer { max-width: 1840px; }
+.app:has(.draft-wide) .main { padding-inline: 16px; }

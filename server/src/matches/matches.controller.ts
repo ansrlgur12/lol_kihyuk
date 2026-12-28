@@ -53,6 +53,12 @@ export class MatchesController {
     return this.matches.undoPick(id, user);
   }
 
+  @Post(':id/captains/shuffle')
+  @HttpCode(200)
+  shuffleCaptains(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.shuffleCaptains(id, user);
+  }
+
   @Post(':id/draft/reset')
   @HttpCode(200)
   resetDraft(@Param('id') id: string, @CurrentUser() user: User) {
