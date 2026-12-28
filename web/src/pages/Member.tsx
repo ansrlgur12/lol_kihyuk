@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Loading, MmrChart, Pos, Stat, TierBadge } from '../components/ui';
+import Hero, { champOfDay } from '../components/Hero';
 import { ago, dateOnly, dateTime, STATUS_LABEL, tierText, winRate, RATING, RATING_NOTE } from '../format';
 
 export default function MemberPage() {
@@ -16,24 +17,25 @@ export default function MemberPage() {
   const r = riot.data;
   return (
     <div className="stack">
+      <Hero
+        champ={r?.masteries?.[0]?.champion?.id || champOfDay()}
+        icon={r?.summoner?.profileIcon ? <img className="avatar" src={r.summoner.profileIcon} alt="" /> : <div className="avatar">{u.nickname.slice(0, 1)}</div>}
+        title={u.nickname}
+        sub={
+          <>
+            <Pos p={u.mainPosition} /> <Pos p={u.subPosition} dim />
+            {u.role === 'ADMIN' && <span className="badge">관리자</span>}
+            {u.status !== 'ACTIVE' && <span className="badge">{STATUS_LABEL[u.status]}</span>}
+            {r?.summoner && <span className="muted tiny">Lv.{r.summoner.level}</span>}
+            {u.peakTier && (
+              <span className="badge">
+                최고 <TierBadge tier={u.peakTier} rank={u.peakRank} />
+              </span>
+            )}
+          </>
+        }
+      />
       <Card>
-        <div className="profile-head">
-          {r?.summoner?.profileIcon ? <img className="avatar" src={r.summoner.profileIcon} alt="" /> : <div className="avatar">{u.nickname.slice(0, 1)}</div>}
-          <div className="col grow">
-            <h2 style={{ margin: 0, wordBreak: 'break-all' }}>{u.nickname}</h2>
-            <div className="row tight" style={{ marginTop: 4 }}>
-              <Pos p={u.mainPosition} /> <Pos p={u.subPosition} dim />
-              {u.role === 'ADMIN' && <span className="badge primary">관리자</span>}
-              {u.status !== 'ACTIVE' && <span className="badge">{STATUS_LABEL[u.status]}</span>}
-              {r?.summoner && <span className="muted tiny">Lv.{r.summoner.level}</span>}
-              {u.peakTier && (
-                <span className="badge">
-                  최고 <TierBadge tier={u.peakTier} rank={u.peakRank} />
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
         {r?.liveGame && (
           <div className="live-strip">
             <span className="badge live">게임 중</span>
@@ -45,7 +47,7 @@ export default function MemberPage() {
             </span>
           </div>
         )}
-        <div className="stat-grid" style={{ marginTop: 12 }}>
+        <div className="stat-grid">
           <Stat label={RATING} value={u.mmr} sub={ranking ? `${ranking}위` : '판수 부족'} />
           <Stat label="내전 전적" value={`${s.wins}승 ${s.losses}패`} sub={`승률 ${s.winRate}%`} />
           <Stat label="평균 KDA" value={s.avgKda ? `${s.avgKda.kills}/${s.avgKda.deaths}/${s.avgKda.assists}` : '-'} />

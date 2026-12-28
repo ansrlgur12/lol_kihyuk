@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Hero from '../components/Hero';
 import { Link } from 'react-router-dom';
 import { patch, post } from '../api';
 import { useAuth } from '../auth';
@@ -42,19 +43,11 @@ export default function MyPage() {
   const cur = pos || { mainPosition: u.mainPosition, subPosition: u.subPosition };
   return (
     <div className="stack">
-      <Card>
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <div className="col">
-            <h2 style={{ margin: 0, wordBreak: 'break-all' }}>{u.nickname}</h2>
-            <span className="muted small">
-              아이디 {u.loginId} · {RATING} {u.mmr}
-            </span>
-          </div>
-          <Link to={`/members/${u.id}`} className="btn small soft">
-            내 전적
-          </Link>
-        </div>
-      </Card>
+      <Hero champ="Ezreal" title={u.nickname} sub={`아이디 ${u.loginId} · ${RATING} ${u.mmr}`}>
+        <Link to={`/members/${u.id}`} className="btn small ghost">
+          내 전적
+        </Link>
+      </Hero>
 
       <Card title="포지션" right={<span className="muted tiny">바로 바뀌어요</span>}>
         <div className="form">

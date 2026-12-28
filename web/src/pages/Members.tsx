@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading, Pos, TierBadge } from '../components/ui';
+import Hero from '../components/Hero';
 
 export default function MembersPage() {
   const { data, error, loading } = useFetch<any[]>('/members');
@@ -11,7 +12,7 @@ export default function MembersPage() {
   const list = (data || []).filter((u) => !q || u.nickname.includes(q) || u.riotId.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="stack">
-      <h2>회원 {data?.length ?? 0}명</h2>
+      <Hero champ="Lux" title="회원" sub={`클랜원 ${data?.length ?? 0}명`} />
       <input className="search" placeholder="닉네임이나 라이엇 ID로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
       <Card>
         {list.length ? (

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AuthBackdrop } from '../components/Hero';
 import { post } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
@@ -13,6 +14,7 @@ export default function ConsentPage() {
   const [busy, setBusy] = useState(false);
   return (
     <div className="auth">
+      <AuthBackdrop champ="Lux" />
       <div className="auth-hero">
         <Brand />
         <p>계속 이용하려면 아래 내용에 동의해 주세요</p>

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AuthBackdrop } from '../components/Hero';
 import { Link, useNavigate } from 'react-router-dom';
 import { post } from '../api';
 import { useAuth } from '../auth';
@@ -64,6 +65,7 @@ export default function SignupPage() {
 
   return (
     <div className="auth wide">
+      <AuthBackdrop champ="Jinx" />
       <div className="auth-hero">
         <Brand />
         <p>사이트에서는 라이엇 ID로 표시돼요. 관리자가 승인하면 이용할 수 있어요</p>

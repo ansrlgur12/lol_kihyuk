@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router-dom';
+import { AuthBackdrop } from '../components/Hero';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { Brand, Loading, Pos, TierBadge } from '../components/ui';
@@ -13,6 +14,7 @@ export default function PendingPage() {
     me.status === 'PENDING' ? '승인 대기 중이에요' : me.status === 'REJECTED' ? '가입이 거절됐어요' : '이용할 수 없는 계정이에요';
   return (
     <div className="auth">
+      <AuthBackdrop champ="Thresh" />
       <div className="auth-hero">
         <Brand />
       </div>

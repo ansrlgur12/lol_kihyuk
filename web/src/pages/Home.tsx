@@ -3,6 +3,7 @@ import { useAuth } from '../auth';
 import { useFetch } from '../hooks';
 import { Card, Champ, Empty, ErrorBox, Loading, Stat, StatusBadge } from '../components/ui';
 import { ago, dateTime, STATUS_LABEL, RATING, RATING_NOTE } from '../format';
+import Hero, { champOfDay } from '../components/Hero';
 
 export default function HomePage() {
   const { me } = useAuth();
@@ -12,18 +13,19 @@ export default function HomePage() {
   const r = data.riot;
   return (
     <div className="stack">
-      <div>
-        <h2>안녕하세요, {me?.nickname ?? data.demoName}님</h2>
-        <div className="muted small pii">
-          {RATING} {me?.mmr ?? data.demoMmr} · {RATING_NOTE}
-        </div>
-      </div>
+      <Hero
+        champ={champOfDay()}
+        kicker="JUYEOP.LOL"
+        title={<>안녕하세요, <span className="pii">{me?.nickname ?? data.demoName}</span>님</>}
+        sub={<span className="pii">{RATING} {me?.mmr ?? data.demoMmr}</span>}
+      />
+      <p className="muted tiny" style={{ margin: '-4px 2px 0' }}>{RATING_NOTE}</p>
 
       {data.myNext && (
-        <Link to={`/matches/${data.myNext.id}`} className="match-card" style={{ background: 'linear-gradient(135deg, #5b5bf0, #7b6cff)', color: '#fff' }}>
-          <div className="small" style={{ opacity: 0.85 }}>내 다음 내전</div>
+        <Link to={`/matches/${data.myNext.id}`} className="next-card">
+          <div className="label">내 다음 내전</div>
           <div className="match-title">{data.myNext.title}</div>
-          <div className="small" style={{ opacity: 0.9 }}>
+          <div className="small">
             {dateTime(data.myNext.scheduledAt)} · {STATUS_LABEL[data.myNext.status]}
           </div>
         </Link>

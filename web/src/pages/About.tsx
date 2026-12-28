@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { AuthBackdrop } from '../components/Hero';
 import { useAuth } from '../auth';
 import { Brand, Card, Pos } from '../components/ui';
 import { SITE_NAME } from '../format';
@@ -35,6 +36,7 @@ export default function AboutPage() {
   const { me } = useAuth();
   return (
     <div className="stack about" lang="en">
+      <AuthBackdrop champ="Yasuo" />
       <div className="auth-hero" style={{ paddingBottom: 4 }}>
         <Brand />
         <p>In-house match manager for one League of Legends clan</p>

@@ -5,6 +5,7 @@ import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Bar, Card, Empty, ErrorBox, Icon, Loading, StatusBadge } from '../components/ui';
 import { dateTime, STATUS_LABEL, RATING_SHORT } from '../format';
+import Hero from '../components/Hero';
 
 export const PICK_LABEL: Record<string, string> = {
   TOURNAMENT_DRAFT: '토너먼트 드래프트',
@@ -76,12 +77,11 @@ export default function MatchesPage() {
   const [open, setOpen] = useState(false);
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h2 style={{ margin: 0 }}>내전</h2>
-        <button className={`btn small ${open ? '' : 'primary'}`} onClick={() => setOpen(!open)}>
+      <Hero champ="Darius" title="내전">
+        <button className={`btn small ${open ? 'ghost' : 'gold'}`} onClick={() => setOpen(!open)}>
           {open ? '닫기' : <><Icon name="plus" size={16} /> 새 내전</>}
         </button>
-      </div>
+      </Hero>
       {open && <CreateForm onDone={() => { setOpen(false); reload(); }} />}
       <div className="seg">
         {['', 'OPEN', 'LOCKED', 'COMPLETED', 'CANCELED'].map((s) => (

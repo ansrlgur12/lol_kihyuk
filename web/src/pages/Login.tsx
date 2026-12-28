@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AuthBackdrop } from '../components/Hero';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { post } from '../api';
 import { useAuth } from '../auth';
@@ -30,6 +31,7 @@ export default function LoginPage() {
 
   return (
     <div className="auth">
+      <AuthBackdrop champ="Ahri" />
       <div className="auth-hero">
         <Brand />
       </div>
