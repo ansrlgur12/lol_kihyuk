@@ -1,7 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import { CurrentUser, Public } from '../common/auth';
-import { parseChampionChanges, unwrapNextData, verdict } from '../domain/patch-notes';
+import { verdict } from '../domain/patch-notes';
+import { PatchNotesService } from './patch-notes.service';
 import { config } from '../common/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DdragonService } from '../riot/ddragon.service';
@@ -16,22 +17,20 @@ export class InfoController {
     private readonly riot: RiotService,
     private readonly dd: DdragonService,
     private readonly cache: RiotCacheService,
+    private readonly patch: PatchNotesService,
   ) {}
 
-  /** 현재 패치 버전의 공식 패치노트(챔피언 변경)를 상향·하향·조정으로 나눠 준다 */
+  /** 최신 공식 패치노트(챔피언 변경)를 상향·하향·조정으로 나눠 준다. 3시간마다 자동으로 새로 읽음 */
   @Public()
   @Get('patch-notes')
   async patchNotes() {
-    const version = await this.dd.version(); // 16.24.1
-    const [major, minor] = version.split('.').map(Number);
-    const patch = `${major + 10}.${minor}`;
-    const data = await this.cache.remember<any>(`patchnotes:v2:${patch}`, 6 * 3600, () => this.loadPatchNotes(major + 10, minor), 600);
-    if (!data) return { patch, url: null, champions: [], error: '패치노트를 불러오지 못했어요.' };
+    const data = await this.patch.latest();
+    if (!data) return { patch: null, url: null, publishedAt: null, fetchedAt: null, champions: [], error: '패치노트를 불러오지 못했어요.' };
     const champs = await this.dd.champions();
     const byName = new Map<string, any>();
     for (const c of champs.values()) byName.set(c.name.replace(/\s/g, ''), c);
     const champions = await Promise.all(
-      (data.champions as any[]).map(async (c) => {
+      data.champions.map(async (c) => {
         const info = byName.get(String(c.name).replace(/\s/g, ''));
         const spells = info ? await this.dd.championSpells(info.id) : null;
         return {
@@ -39,43 +38,14 @@ export class InfoController {
           image: info?.image ?? null,
           verdict: verdict(c),
           summary: c.summary,
-          abilities: c.abilities.map((a: any) => {
+          abilities: c.abilities.map((a) => {
             const icon = a.slot === 'P' ? spells?.passive : a.slot ? spells?.spells.find((s) => s.key === a.slot) : null;
             return { ...a, image: icon?.image || null };
           }),
         };
       }),
     );
-    return { patch: data.patch, url: data.url, champions };
-  }
-
-  private async loadPatchNotes(year: number, minor: number) {
-    const base = 'https://www.leagueoflegends.com/ko-kr/news/game-updates/';
-    const candidates = [`patch-${year}-${String(minor).padStart(2, '0')}-notes/`, `patch-${year}-${minor}-notes/`];
-    const get = async (url: string) => {
-      const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; JUYEOP.LOL)', 'Accept-Language': 'ko-KR,ko;q=0.9' }, signal: AbortSignal.timeout(15000) });
-      return res.ok ? res.text() : null;
-    };
-    const tryUrl = async (url: string) => {
-      const html = await get(url).catch(() => null);
-      if (!html) return null;
-      let champions = parseChampionChanges(html);
-      if (!champions.length) champions = parseChampionChanges(unwrapNextData(html));
-      return champions.length ? { url, champions } : null;
-    };
-    for (const c of [...new Set(candidates)]) {
-      const r = await tryUrl(base + c);
-      if (r) return { patch: `${year}.${minor}`, ...r };
-    }
-    // 이름이 다르면 패치노트 목록의 가장 최근 글
-    const list = await get('https://www.leagueoflegends.com/ko-kr/news/tags/patch-notes/').catch(() => null);
-    const href = list?.match(/\/ko-kr\/news\/game-updates\/(patch-[a-z0-9-]+-notes)\/?/i)?.[1];
-    if (href) {
-      const r = await tryUrl(`${base}${href}/`);
-      const m = href.match(/patch-(\d+)-(\d+)/);
-      if (r) return { patch: m ? `${m[1]}.${Number(m[2])}` : href, ...r };
-    }
-    return null;
+    return { patch: data.patch, url: data.url, publishedAt: data.publishedAt, fetchedAt: data.fetchedAt, champions };
   }
 
   @Get('dashboard')

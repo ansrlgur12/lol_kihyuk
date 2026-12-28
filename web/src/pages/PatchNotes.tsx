@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading } from '../components/ui';
 import Hero from '../components/Hero';
+import { dateOnly } from '../format';
 
 const GROUPS: [string, string][] = [
   ['buff', '상향'],
@@ -58,7 +59,11 @@ export default function PatchNotesPage() {
   const list = (data?.champions || []).filter((c: any) => c.verdict === tab);
   return (
     <div className="stack">
-      <Hero champ="Ezreal" title={`패치 노트${data?.patch ? ` ${data.patch}` : ''}`} />
+      <Hero
+        champ="Ezreal"
+        title={`패치 노트${data?.patch ? ` ${data.patch}` : ''}`}
+        sub={data?.publishedAt ? `${dateOnly(data.publishedAt)} 업데이트` : undefined}
+      />
       {loading && !data ? (
         <Loading />
       ) : error ? (
