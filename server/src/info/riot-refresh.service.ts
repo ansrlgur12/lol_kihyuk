@@ -4,6 +4,7 @@ import { config } from '../common/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotCacheService } from '../riot/riot-cache.service';
 import { RiotService } from '../riot/riot.service';
+import { RiotApiError } from '../riot/riot-api.client';
 
 /** 정기 작업: 게임 중인 회원 확인, 솔로 랭크·라이엇 ID 갱신, 캐시 정리. 호출 제한 안에서 나눠서 돈다. */
 @Injectable()
@@ -52,12 +53,31 @@ export class RiotRefreshService implements OnApplicationBootstrap {
     if (users.length) this.log.log(`프로필 아이콘 ${n}/${users.length}명 채움`);
   }
 
+  /** 라이엇 PUUID는 API 키마다 달라서, 키를 바꾸면 예전 키로 받은 PUUID는 400으로 거절된다. 라이엇 ID로 다시 받아 저장한다. */
+  isStalePuuid(e: unknown) {
+    return e instanceof RiotApiError && e.status === 400;
+  }
+
+  async repairPuuid(userId: bigint): Promise<string | null> {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, riotPuuid: true, riotGameName: true, riotTagLine: true } });
+    if (!u) return null;
+    await this.cache.invalidate(`account:riotid:${u.riotGameName.toLowerCase()}#${u.riotTagLine.toLowerCase()}`);
+    const acc = await this.riot.accountByRiotId(u.riotGameName, u.riotTagLine).catch(() => null);
+    if (!acc?.puuid || acc.puuid === u.riotPuuid) return null;
+    const taken = await this.prisma.user.findFirst({ where: { riotPuuid: acc.puuid, NOT: { id: u.id } }, select: { id: true } });
+    if (taken) return null;
+    await this.prisma.user.update({ where: { id: u.id }, data: { riotPuuid: acc.puuid } });
+    if (u.riotPuuid) await this.cache.invalidate(`spectator:${u.riotPuuid}`);
+    this.log.log(`${u.riotGameName}#${u.riotTagLine} PUUID 다시 맞춤 (API 키 변경)`);
+    return acc.puuid;
+  }
+
   @Cron(CronExpression.EVERY_5_MINUTES)
   async checkLiveGames() {
     if (!this.riot.enabled || this.running) return;
     this.running = true;
     try {
-      const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', riotPuuid: { not: null } }, select: { riotPuuid: true }, orderBy: { id: 'asc' } });
+      const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', riotPuuid: { not: null } }, select: { id: true, riotPuuid: true }, orderBy: { id: 'asc' } });
       if (!users.length) return;
       const batch = Math.min(config.riot.liveCheckBatch, users.length);
       for (let i = 0; i < batch; i++) {
@@ -65,7 +85,13 @@ export class RiotRefreshService implements OnApplicationBootstrap {
         // 회원이 많아 한 번에 다 못 보면 다음 차례까지 결과를 남겨 둔다
         const ttl = Math.max(6 * 60, Math.ceil(users.length / batch) * 5 * 60 + 60);
         await this.cache.invalidate(`spectator:${u.riotPuuid}`);
-        await this.riot.activeGame(u.riotPuuid!, ttl).catch((e) => this.log.warn(`관전 확인 실패: ${this.riot.describe(e)}`));
+        try {
+          await this.riot.activeGame(u.riotPuuid!, ttl);
+        } catch (e) {
+          const fixed = this.isStalePuuid(e) ? await this.repairPuuid(u.id).catch(() => null) : null;
+          if (fixed) await this.riot.activeGame(fixed, ttl).catch((e2) => this.log.warn(`관전 확인 실패: ${this.riot.describe(e2)}`));
+          else this.log.warn(`관전 확인 실패: ${this.riot.describe(e)}`);
+        }
       }
       this.liveCursor = (this.liveCursor + batch) % users.length;
     } finally {
@@ -82,6 +108,12 @@ export class RiotRefreshService implements OnApplicationBootstrap {
     let updated = 0;
     for (const u of users) {
       try {
+        // 예전 API 키로 받은 PUUID면 먼저 다시 맞춘다
+        const check = await this.riot.leagueEntries(u.riotPuuid!, true).then(() => null, (e) => e);
+        if (check && this.isStalePuuid(check)) {
+          const fixed = await this.repairPuuid(u.id).catch(() => null);
+          if (fixed) u.riotPuuid = fixed;
+        }
         const [acc, entries, summ] = await Promise.all([
           this.riot.accountByPuuid(u.riotPuuid!),
           this.riot.leagueEntries(u.riotPuuid!, true),

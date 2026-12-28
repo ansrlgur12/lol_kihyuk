@@ -3,6 +3,7 @@ import type { User } from '@prisma/client';
 import { CurrentUser, Public } from '../common/auth';
 import { verdict } from '../domain/patch-notes';
 import { PatchNotesService } from './patch-notes.service';
+import { RiotRefreshService } from './riot-refresh.service';
 import { config } from '../common/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DdragonService } from '../riot/ddragon.service';
@@ -18,6 +19,7 @@ export class InfoController {
     private readonly dd: DdragonService,
     private readonly cache: RiotCacheService,
     private readonly patch: PatchNotesService,
+    private readonly refresh: RiotRefreshService,
   ) {}
 
   /** 최신 공식 패치노트(챔피언 변경)를 상향·하향·조정으로 나눠 준다. 3시간마다 자동으로 새로 읽음 */
@@ -126,7 +128,12 @@ export class InfoController {
     const row = await this.prisma.riotCache.findUnique({ where: { cacheKey: key }, select: { updatedAt: true } });
     if (row && Date.now() - row.updatedAt.getTime() < 60_000) return;
     await this.cache.invalidate(key);
-    await this.riot.activeGame(me.riotPuuid, 6 * 60);
+    try {
+      await this.riot.activeGame(me.riotPuuid, 6 * 60);
+    } catch (e) {
+      const fixed = this.refresh.isStalePuuid(e) ? await this.refresh.repairPuuid(me.id) : null;
+      if (fixed) await this.riot.activeGame(fixed, 6 * 60);
+    }
   }
 
   private async liveMembers() {
