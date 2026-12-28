@@ -28,11 +28,7 @@ export class InfoController {
         include: { participants: { where: { entryStatus: 'JOINED' }, select: { userId: true } } },
       }),
       this.prisma.match.findMany({ where: { status: 'COMPLETED', winnerTeam: { not: null } }, orderBy: { completedAt: 'desc' }, take: 5 }),
-      this.prisma.user.findMany({
-        where: { status: 'ACTIVE', games: { gte: config.rankingMinGames } },
-        orderBy: [{ mmr: 'desc' }, { wins: 'desc' }],
-        take: 5,
-      }),
+      this.riftTop5(),
       this.prisma.match.findFirst({
         where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null, kind: { not: 'PARTY' }, participants: { some: { userId: me.id, entryStatus: { in: ['JOINED', 'WAITING'] } } } },
         orderBy: { scheduledAt: 'asc' },
@@ -61,10 +57,29 @@ export class InfoController {
       parties: parties.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, mapType: m.mapType, joined: m.participants.length, capacity: m.capacity })),
       upcoming: upcoming.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, status: m.status, joined: m.participants.length, capacity: m.capacity })),
       recent: recent.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, winnerTeam: m.winnerTeam, blueMmrSum: m.blueMmrSum, redMmrSum: m.redMmrSum })),
-      top: top.map((u, i) => ({ rank: i + 1, id: u.id.toString(), nickname: u.nickname, mmr: u.mmr, games: u.games, wins: u.wins })),
+      top,
       myNext: myNext ? { id: myNext.id.toString(), title: myNext.title, scheduledAt: myNext.scheduledAt, startWhenFull: myNext.startWhenFull, status: myNext.status } : null,
       riot: riotInfo,
     };
+  }
+
+  /** 홈 TOP 5: 협곡 내전 기록만 센다 (칼바람 경기는 판수·승패에서 뺀다) */
+  private async riftTop5() {
+    const where = { result: { not: null }, match: { status: 'COMPLETED' as const, mapType: 'SUMMONERS_RIFT' } };
+    const [games, wins] = await Promise.all([
+      this.prisma.matchParticipant.groupBy({ by: ['userId'], where, _count: { _all: true } }),
+      this.prisma.matchParticipant.groupBy({ by: ['userId'], where: { ...where, result: 'WIN' as const }, _count: { _all: true } }),
+    ]);
+    const g = new Map(games.map((r) => [r.userId.toString(), r._count._all]));
+    const w = new Map(wins.map((r) => [r.userId.toString(), r._count._all]));
+    const ids = [...g.entries()].filter(([, n]) => n >= config.rankingMinGames).map(([id]) => BigInt(id));
+    if (!ids.length) return [];
+    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', id: { in: ids } }, select: { id: true, nickname: true, mmr: true } });
+    return users
+      .map((u) => ({ id: u.id.toString(), nickname: u.nickname, mmr: u.mmr, games: g.get(u.id.toString()) ?? 0, wins: w.get(u.id.toString()) ?? 0 }))
+      .sort((a, b) => b.mmr - a.mmr || b.wins - a.wins)
+      .slice(0, 5)
+      .map((u, i) => ({ rank: i + 1, ...u }));
   }
 
   /** 정기 확인(5분마다)으로 캐시된 관전 정보에서 지금 게임 중인 회원만 고른다. 여기서는 라이엇을 새로 부르지 않는다. */
