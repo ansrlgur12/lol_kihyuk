@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { post } from '../api';
+import { del, post } from '../api';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { useAuth } from '../auth';
 import { Bar, Card, Empty, ErrorBox, Icon, Loading, StatusBadge } from '../components/ui';
-import { dateTime, STATUS_LABEL, RATING_SHORT } from '../format';
+import { dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import Hero from '../components/Hero';
 
 export const MAP_LABEL: Record<string, string> = { SUMMONERS_RIFT: '협곡', HOWLING_ABYSS: '칼바람' };
@@ -119,6 +119,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
   const noun = tourney ? '토너먼트' : '내전';
   const base = tourney ? '/tournaments' : '/matches';
   const { me } = useAuth();
+  const toast = useToast();
   const canCreate = !tourney || me?.role === 'ADMIN';
   const [status, setStatus] = useState('');
   const { data, error, loading, reload } = useFetch<any[]>(`/matches?kind=${kind}${status ? `&status=${status}` : ''}`);
@@ -179,7 +180,28 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
                   {RATING_SHORT} 합 {m.blueMmrSum} : {m.redMmrSum}
                 </div>
               ) : null}
-              <div className="muted tiny" style={{ marginTop: 4 }}>만든 사람 <span className="pii">{m.createdBy}</span></div>
+              <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}>
+                <span className="muted tiny">만든 사람 <span className="pii">{m.createdBy}</span></span>
+                {(me?.role === 'ADMIN' || (me?.id === m.createdById && !m.hasResult)) && (
+                  <button
+                    className="btn small danger"
+                    onClick={async (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!confirm(m.hasResult ? `"${m.title}"을(를) 삭제할까요? 이 ${noun}으로 바뀐 ${RATING}과 승패도 되돌려요.` : `"${m.title}"을(를) 삭제할까요?`)) return;
+                      try {
+                        await del(`/matches/${m.id}`);
+                        toast.success('삭제했어요');
+                        reload();
+                      } catch (err) {
+                        toast.error((err as Error).message);
+                      }
+                    }}
+                  >
+                    삭제
+                  </button>
+                )}
+              </div>
             </Link>
           ))}
         </div>

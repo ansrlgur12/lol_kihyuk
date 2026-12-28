@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
-import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
+import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 
 type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'system';
@@ -215,15 +215,38 @@ function Members() {
   const a = useAction(reload);
   const [open, setOpen] = useState<string | null>(null);
   const [peakOpen, setPeakOpen] = useState<string | null>(null);
+  const [sort, setSort] = useState<'recent' | 'rating' | 'tier'>('rating');
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  const list = [...(data || [])].filter((u) => !q || u.nickname.toLowerCase().includes(q.toLowerCase()) || u.loginId.includes(q)).sort((x, y) => y.mmr - x.mmr);
+  const tierScore = (u: any) => (u.soloTier ? tierPoints(u.soloTier, u.soloRank, u.soloLp) : -1);
+  const list = [...(data || [])]
+    .filter((u) => !q || u.nickname.toLowerCase().includes(q.toLowerCase()) || u.loginId.includes(q))
+    .sort((x, y) =>
+      sort === 'recent'
+        ? new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime()
+        : sort === 'tier'
+          ? tierScore(y) - tierScore(x) || y.mmr - x.mmr
+          : y.mmr - x.mmr,
+    );
   return (
     <div className="stack">
       <div className="seg">
         {['ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT', ''].map((s) => (
           <button key={s} className={status === s ? 'active' : ''} onClick={() => setStatus(s)}>
             {s ? STATUS_LABEL[s] : '전체'}
+          </button>
+        ))}
+      </div>
+      <div className="seg">
+        {(
+          [
+            ['recent', '최신순'],
+            ['rating', '레이팅순'],
+            ['tier', '티어순'],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} className={sort === k ? 'active' : ''} onClick={() => setSort(k)}>
+            {label}
           </button>
         ))}
       </div>

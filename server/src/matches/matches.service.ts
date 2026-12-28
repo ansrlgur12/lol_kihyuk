@@ -103,6 +103,8 @@ export class MatchesService {
       status: m.status,
       winnerTeam: m.winnerTeam,
       createdBy: m.createdBy.nickname,
+      createdById: m.createdById.toString(),
+      hasResult: m.status === 'COMPLETED' || m.games.some((g) => g.status === 'COMPLETED'),
       joined: m.participants.filter((p) => p.entryStatus === 'JOINED').length,
       waiting: m.participants.filter((p) => p.entryStatus === 'WAITING').length,
       blueMmrSum: m.blueMmrSum,
@@ -285,6 +287,7 @@ export class MatchesService {
       me: me ? { entryStatus: me.entryStatus } : null,
       permissions: {
         canManage: manage,
+        canDelete: !m.parentId && (viewer.role === 'ADMIN' || (manage && m.status !== 'COMPLETED' && !m.games.some((g) => g.status === 'COMPLETED'))),
         isAdmin: viewer.role === 'ADMIN',
         canJoin: m.status === 'OPEN' && !m.parentId && (!me || me.entryStatus === 'CANCELED'),
         canLeave: m.status === 'OPEN' && !m.parentId && !!me && me.entryStatus !== 'CANCELED',
@@ -803,6 +806,37 @@ export class MatchesService {
       this.prisma.match.update({ where: { id: m.id }, data: { status: 'CANCELED' } }),
     ]);
     return { ok: true };
+  }
+
+  /**
+   * 내전 삭제 (방과 그 안의 경기, 참가 기록까지). 방장은 결과가 없는 내전만,
+   * 관리자는 결과가 있는 내전도 지울 수 있고 그 경기로 바뀐 레이팅·승패를 되돌린다.
+   */
+  async remove(id: string, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.parentId) throw new BadRequestException('경기 삭제는 방에서 해 주세요');
+    const ids = [m.id, ...m.games.map((g) => g.id)];
+    const parts = await this.prisma.matchParticipant.findMany({ where: { matchId: { in: ids }, result: { not: null } } });
+    if (parts.length && user.role !== 'ADMIN') throw new ForbiddenException('결과가 반영된 내전은 관리자만 삭제할 수 있어요');
+    await this.prisma.$transaction(async (tx) => {
+      for (const p of parts) {
+        await tx.user.update({
+          where: { id: p.userId },
+          data: {
+            mmr: { decrement: p.mmrDelta || 0 },
+            games: { decrement: 1 },
+            wins: { decrement: p.result === 'WIN' ? 1 : 0 },
+            losses: { decrement: p.result === 'LOSS' ? 1 : 0 },
+          },
+        });
+      }
+      await tx.mmrHistory.deleteMany({ where: { matchId: { in: ids } } });
+      await tx.matchParticipant.deleteMany({ where: { matchId: { in: ids } } });
+      await tx.match.deleteMany({ where: { parentId: m.id } });
+      await tx.match.delete({ where: { id: m.id } });
+    });
+    return { ok: true, reverted: parts.length };
   }
 
   /** 라이엇 대회 콜백: 경기가 끝나면 shortCode로 알려 준다. 결과 반영은 관리자가 새로고침 버튼으로 한다. */

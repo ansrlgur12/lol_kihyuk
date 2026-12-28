@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { get, patch, post, put, upload } from '../api';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { del, get, patch, post, put, upload } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
@@ -12,6 +12,7 @@ import { AutoTeams, Bracket, CaptainSetup, DraftBoard, GamesList, RosterCard, TE
 
 export default function MatchDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { me } = useAuth();
   const toast = useToast();
   const { data: m, error, loading, reload, setData } = useFetch<any>(`/matches/${id}`);
@@ -111,6 +112,30 @@ export default function MatchDetailPage() {
               </button>
             </div>
           </details>
+        )}
+        {perm.canDelete && (
+          <div className="btn-row" style={{ marginTop: 8 }}>
+            <button
+              className="btn small danger"
+              disabled={busy}
+              onClick={async () => {
+                const done = m.status === 'COMPLETED' || m.games?.some((g: any) => g.status === 'COMPLETED');
+                if (!confirm(done ? `이 내전을 삭제할까요? 이 내전으로 바뀐 ${RATING}과 승패도 되돌려요.` : '이 내전을 삭제할까요?')) return;
+                setBusy(true);
+                try {
+                  await del(`/matches/${id}`);
+                  toast.success('삭제했어요');
+                  navigate(m.kind === 'TOURNAMENT' ? '/tournaments' : '/matches');
+                } catch (e) {
+                  toast.error((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              내전 삭제
+            </button>
+          </div>
         )}
       </Card>
 

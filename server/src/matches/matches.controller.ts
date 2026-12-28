@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Logger, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Logger, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { User } from '@prisma/client';
 import { AdminOnly, CurrentUser, Public } from '../common/auth';
@@ -126,6 +126,11 @@ export class MatchesController {
   @HttpCode(200)
   cancel(@Param('id') id: string, @CurrentUser() user: User) {
     return this.matches.cancel(id, user);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.remove(id, user);
   }
 }
 
