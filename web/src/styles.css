@@ -873,10 +873,11 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 /* 결과 탭 */
 .sb-tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
 .sb-tabs button { justify-content: center; }
-.sb-mobile { display: none; }
+@media (min-width: 760px) {
+  .mb-board.sb-mobile { display: none; }
+}
 @media (max-width: 759px) {
-  .sb-desktop { display: none; }
-  .sb-mobile { display: block; }
+  .scoreboard.sb-desktop { display: none; }
 }
 .mb-board { display: flex; flex-direction: column; gap: 10px; }
 .mb-team { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
