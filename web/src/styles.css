@@ -770,3 +770,11 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .menu-sheet { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); background: var(--surface); border-radius: 18px 18px 0 0; padding: 16px 12px 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.15); }
 .menu-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 72px; border-radius: 12px; color: var(--text); font-size: 12px; font-weight: 600; }
 .menu-tile.active { background: var(--surface2); color: var(--navy-2); }
+
+/* 시작 일시 + 모바시 */
+.start-field { display: flex; gap: 6px; align-items: stretch; }
+.start-field > input, .start-field > .start-asap { flex: 1; min-width: 0; }
+.start-field > .btn { flex: none; }
+.start-asap { display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); font-weight: 700; color: var(--navy-2); min-height: 46px; font-size: 16px; }
+.form input:not([type='checkbox']):not([type='radio']), .form select { min-height: 46px; }
+.start-field > .btn { min-width: 64px; }

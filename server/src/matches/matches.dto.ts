@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { LANES } from '../domain/positions';
 import { PICK_TYPES } from '../riot/tournament.service';
 
@@ -8,8 +8,14 @@ export class CreateMatchDto {
   @Length(1, 100)
   title: string;
 
+  @IsOptional()
   @IsDateString()
-  scheduledAt: string;
+  scheduledAt?: string;
+
+  /** 모바시(모이면 바로 시작) */
+  @IsOptional()
+  @IsBoolean()
+  startWhenFull?: boolean;
 
   @IsOptional()
   @IsString()
@@ -21,7 +27,7 @@ export class CreateMatchDto {
   pickType?: string;
 
   @IsOptional()
-  @IsIn([10, 20, 30, 40])
+  @IsIn([5, 10, 20, 30, 40])
   capacity?: number;
 
   @IsOptional()
@@ -33,8 +39,8 @@ export class CreateMatchDto {
   mapType?: 'SUMMONERS_RIFT' | 'HOWLING_ABYSS';
 
   @IsOptional()
-  @IsIn(['SCRIM', 'TOURNAMENT'])
-  kind?: 'SCRIM' | 'TOURNAMENT';
+  @IsIn(['SCRIM', 'TOURNAMENT', 'PARTY'])
+  kind?: 'SCRIM' | 'TOURNAMENT' | 'PARTY';
 }
 
 export class UpdateMatchDto {
@@ -46,6 +52,10 @@ export class UpdateMatchDto {
   @IsOptional()
   @IsDateString()
   scheduledAt?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  startWhenFull?: boolean;
 
   @IsOptional()
   @IsString()

@@ -20,9 +20,9 @@ export class InfoController {
   @Get('dashboard')
   async dashboard(@CurrentUser() me: User) {
     const now = new Date();
-    const [upcoming, recent, top, myNext, memberCount, totalMatches] = await Promise.all([
+    const [upcoming, recent, top, myNext, memberCount, totalMatches, parties] = await Promise.all([
       this.prisma.match.findMany({
-        where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null },
+        where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null, kind: { not: 'PARTY' } },
         orderBy: { scheduledAt: 'asc' },
         take: 5,
         include: { participants: { where: { entryStatus: 'JOINED' }, select: { userId: true } } },
@@ -34,11 +34,18 @@ export class InfoController {
         take: 5,
       }),
       this.prisma.match.findFirst({
-        where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null, participants: { some: { userId: me.id, entryStatus: { in: ['JOINED', 'WAITING'] } } } },
+        where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null, kind: { not: 'PARTY' }, participants: { some: { userId: me.id, entryStatus: { in: ['JOINED', 'WAITING'] } } } },
         orderBy: { scheduledAt: 'asc' },
       }),
       this.prisma.user.count({ where: { status: 'ACTIVE' } }),
       this.prisma.match.count({ where: { status: 'COMPLETED', winnerTeam: { not: null } } }),
+      // 5인 모집(자유랭크·칼바람): 모집 중이고 시작 시간이 6시간 넘게 지나지 않은 방
+      this.prisma.match.findMany({
+        where: { kind: 'PARTY', status: 'OPEN', scheduledAt: { gte: new Date(now.getTime() - 6 * 3600_000) } },
+        orderBy: { scheduledAt: 'asc' },
+        take: 10,
+        include: { participants: { where: { entryStatus: 'JOINED' }, select: { userId: true } } },
+      }),
     ]);
 
     const riotInfo: any = { enabled: this.riot.enabled, errors: [] as string[] };
@@ -51,10 +58,11 @@ export class InfoController {
       now,
       memberCount,
       totalMatches,
-      upcoming: upcoming.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, status: m.status, joined: m.participants.length, capacity: m.capacity })),
+      parties: parties.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, mapType: m.mapType, joined: m.participants.length, capacity: m.capacity })),
+      upcoming: upcoming.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, status: m.status, joined: m.participants.length, capacity: m.capacity })),
       recent: recent.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, winnerTeam: m.winnerTeam, blueMmrSum: m.blueMmrSum, redMmrSum: m.redMmrSum })),
       top: top.map((u, i) => ({ rank: i + 1, id: u.id.toString(), nickname: u.nickname, mmr: u.mmr, games: u.games, wins: u.wins })),
-      myNext: myNext ? { id: myNext.id.toString(), title: myNext.title, scheduledAt: myNext.scheduledAt, status: myNext.status } : null,
+      myNext: myNext ? { id: myNext.id.toString(), title: myNext.title, scheduledAt: myNext.scheduledAt, startWhenFull: myNext.startWhenFull, status: myNext.status } : null,
       riot: riotInfo,
     };
   }

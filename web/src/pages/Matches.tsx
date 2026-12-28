@@ -5,7 +5,7 @@ import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { useAuth } from '../auth';
 import { Bar, Card, Empty, ErrorBox, Icon, Loading, StatusBadge } from '../components/ui';
-import { dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
+import { partyLabel, startText, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import Hero from '../components/Hero';
 import { askConfirm, askText } from '../dialog';
 
@@ -25,19 +25,51 @@ function defaultTime() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** 시작 일시 + 모바시(모이면 바로 시작) */
+export function StartField({ value, asap, onChange }: { value: string; asap: boolean; onChange: (v: { scheduledAt?: string; startWhenFull?: boolean }) => void }) {
+  return (
+    <label>
+      시작 일시
+      <div className="start-field">
+        {asap ? (
+          <div className="start-asap">모바시</div>
+        ) : (
+          <input type="datetime-local" value={value} onChange={(e) => onChange({ scheduledAt: e.target.value })} required />
+        )}
+        <button type="button" className={`btn small${asap ? ' gold' : ''}`} onClick={() => onChange({ startWhenFull: !asap })}>
+          모바시
+        </button>
+      </div>
+    </label>
+  );
+}
+
+const ROOM_TYPES = [
+  ['SCRIM', '내전', '10·20·30명'],
+  ['FLEX', '자유랭크', '5인'],
+  ['ARAM', '칼바람', '5인'],
+] as const;
+
 function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
   const tourney = kind === 'TOURNAMENT';
-  const noun = tourney ? '토너먼트' : '내전';
   const nav = useNavigate();
   const toast = useToast();
-  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: tourney ? 20 : 10, teamMode: 'AUTO', mapType: 'SUMMONERS_RIFT' });
+  const [type, setType] = useState<'SCRIM' | 'FLEX' | 'ARAM'>('SCRIM');
+  const party = !tourney && type !== 'SCRIM';
+  const noun = tourney ? '토너먼트' : party ? '모집' : '내전';
+  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), startWhenFull: false, memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: tourney ? 20 : 10, teamMode: 'AUTO', mapType: 'SUMMONERS_RIFT' });
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await post('/matches', { ...f, kind, scheduledAt: new Date(f.scheduledAt).toISOString() });
-      toast.success(tourney ? '토너먼트를 만들었어요' : '내전을 만들었어요');
+      const body: any = party
+        ? { title: f.title, memo: f.memo, kind: 'PARTY', mapType: type === 'ARAM' ? 'HOWLING_ABYSS' : 'SUMMONERS_RIFT', startWhenFull: f.startWhenFull }
+        : { ...f, kind };
+      if (!f.startWhenFull) body.scheduledAt = new Date(f.scheduledAt).toISOString();
+      else delete body.scheduledAt;
+      const r = await post('/matches', body);
+      toast.success(tourney ? '토너먼트를 만들었어요' : party ? '모집을 만들었어요' : '내전을 만들었어요');
       onDone();
       nav(`${tourney ? '/tournaments' : '/matches'}/${r.id}`);
     } catch (e) {
@@ -47,17 +79,30 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
     }
   }
   return (
-    <Card title={`새 ${noun}`}>
+    <Card title={tourney ? '새 토너먼트' : '새 방'}>
       <form className="form" onSubmit={submit}>
+        {!tourney && (
+          <>
+            <div className="field-label">종류</div>
+            <div className="seg-choice">
+              {ROOM_TYPES.map(([k, label, sub]) => (
+                <button type="button" key={k} className={type === k ? 'on' : ''} onClick={() => setType(k)}>
+                  <b>{label}</b>
+                  <span>{sub}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <label>
           제목
-          <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={tourney ? '예: 12월 클랜 토너먼트' : '예: 12월 4주차 내전 1경기'} required />
+          <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={tourney ? '예: 12월 클랜 토너먼트' : type === 'FLEX' ? '예: 자랭 5인 구해요' : type === 'ARAM' ? '예: 칼바람 5인 구해요' : '예: 12월 4주차 내전 1경기'} required />
         </label>
+        {party ? (
+          <StartField value={f.scheduledAt} asap={f.startWhenFull} onChange={(v) => setF({ ...f, ...v })} />
+        ) : (
         <div className="form-grid">
-          <label>
-            일시
-            <input type="datetime-local" value={f.scheduledAt} onChange={(e) => setF({ ...f, scheduledAt: e.target.value })} required />
-          </label>
+          <StartField value={f.scheduledAt} asap={f.startWhenFull} onChange={(v) => setF({ ...f, ...v })} />
           <label>
             픽 방식
             <select value={f.pickType} onChange={(e) => setF({ ...f, pickType: e.target.value })}>
@@ -65,6 +110,9 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
             </select>
           </label>
         </div>
+        )}
+        {!party && (
+        <>
         <div className="field-label">{tourney ? '팀 수' : '인원'}</div>
         <div className="seg-choice">
           {(tourney ? [20, 40] : [10, 20, 30]).map((c) => (
@@ -103,6 +151,8 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
             </button>
           ))}
         </div>
+        </>
+        )}
         <label>
           메모 (선택)
           <input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} placeholder="예: 9시 디코 집합" />
@@ -152,16 +202,17 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
             <Link key={m.id} to={`${base}/${m.id}`} className="match-card">
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <div className="row tight">
-                  <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />
+                  {m.kind === 'PARTY' && m.status === 'OPEN' && m.joined >= m.capacity ? <span className="badge">모집 완료</span> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}
+                  {m.kind === 'PARTY' && <span className="badge primary">{partyLabel(m.mapType)}</span>}
                   {m.resultReady && m.status === 'LOCKED' && <span className="badge warn">결과 도착</span>}
                 </div>
-                <span className="muted small">{dateTime(m.scheduledAt)}</span>
+                <span className="muted small">{startText(m)}</span>
               </div>
               <div className="match-title">{m.title}</div>
-              <div className="muted tiny" style={{ marginBottom: 4 }}>
+              {m.kind !== 'PARTY' && <div className="muted tiny" style={{ marginBottom: 4 }}>
                 {MAP_LABEL[m.mapType] || '협곡'} · {tourney ? `${m.teamCount}팀 · ${m.capacity}명` : `${m.capacity}명`} · {m.teamMode === 'RELAY' ? '릴레이 뽑기' : '자동 배정'}
                 {m.gamesTotal > 0 && ` · ${m.gamesTotal}경기 중 ${m.gamesDone}경기 끝`}
-              </div>
+              </div>}
               {m.status === 'OPEN' ? (
                 <div className="fill-line">
                   <Bar value={m.joined} max={m.capacity} tone="primary" />

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { useFetch } from '../hooks';
 import { Card, Champ, Empty, ErrorBox, Loading, Stat, StatusBadge } from '../components/ui';
-import { ago, dateTime, STATUS_LABEL, RATING, RATING_NOTE } from '../format';
+import { ago, dateTime, partyLabel, startText, STATUS_LABEL, RATING, RATING_NOTE } from '../format';
 import Hero, { champOfDay } from '../components/Hero';
 import { HomeNotices } from './Notices';
 
@@ -27,12 +27,32 @@ export default function HomePage() {
           <div className="label">내 다음 내전</div>
           <div className="match-title">{data.myNext.title}</div>
           <div className="small">
-            {dateTime(data.myNext.scheduledAt)} · {STATUS_LABEL[data.myNext.status]}
+            {startText(data.myNext)} · {STATUS_LABEL[data.myNext.status]}
           </div>
         </Link>
       )}
 
       <HomeNotices />
+
+      <Card title="인원 모집" right={<Link to="/matches">만들기</Link>}>
+        {data.parties?.length ? (
+          <div className="list">
+            {data.parties.map((m: any) => (
+              <Link key={m.id} to={`/matches/${m.id}`} className="item">
+                <div className="item-main">
+                  <span className="item-title">{m.title}</span>
+                  <span className="item-sub">{partyLabel(m.mapType)} · {startText(m)}</span>
+                </div>
+                <div className="item-end">{m.joined >= m.capacity ? <span className="badge">모집 완료</span> : <b>{m.joined}/{m.capacity}</b>}</div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <Empty>
+            모집 중인 방이 없어요. <Link to="/matches">방 만들기</Link>
+          </Empty>
+        )}
+      </Card>
 
       <div className="chips">
         <Stat label="활동 회원" value={data.memberCount} />
@@ -49,7 +69,7 @@ export default function HomePage() {
                 <Link key={m.id} to={`/matches/${m.id}`} className="item">
                   <div className="item-main">
                     <span className="item-title">{m.title}</span>
-                    <span className="item-sub">{dateTime(m.scheduledAt)}</span>
+                    <span className="item-sub">{startText(m)}</span>
                   </div>
                   <div className="item-end">
                     {m.status === 'OPEN' ? <b>{m.joined}/{m.capacity ?? 10}</b> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}

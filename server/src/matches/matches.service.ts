@@ -78,12 +78,16 @@ export class MatchesService {
   canManage(m: Match, user: User) {
     return user.role === 'ADMIN' || m.createdById === user.id;
   }
+  /** 5인 모집 방은 팀 나누기·결과가 없다 */
+  private assertNotParty(m: Match) {
+    if (m.kind === 'PARTY') throw new BadRequestException('5인 모집 방은 팀을 나누지 않아요');
+  }
   private assertManage(m: Match, user: User) {
     if (!this.canManage(m, user)) throw new ForbiddenException('내전을 만든 회원이나 관리자만 할 수 있어요');
   }
 
   async list(status?: string, kind?: string) {
-    const where: any = { parentId: null, kind: kind === 'TOURNAMENT' ? 'TOURNAMENT' : 'SCRIM' };
+    const where: any = { parentId: null, kind: kind === 'TOURNAMENT' ? 'TOURNAMENT' : { in: ['SCRIM', 'PARTY'] } };
     if (status === 'OPEN') where.status = { in: ['OPEN', 'DRAFTING'] };
     else if (status && ['LOCKED', 'COMPLETED', 'CANCELED'].includes(status)) where.status = status;
     const list = await this.prisma.match.findMany({
@@ -100,6 +104,7 @@ export class MatchesService {
       id: m.id.toString(),
       title: m.title,
       scheduledAt: m.scheduledAt,
+      startWhenFull: m.startWhenFull,
       status: m.status,
       winnerTeam: m.winnerTeam,
       createdBy: m.createdBy.nickname,
@@ -121,21 +126,24 @@ export class MatchesService {
   }
 
   async create(dto: CreateMatchDto, user: User) {
-    const when = new Date(dto.scheduledAt);
-    if (isNaN(when.getTime())) throw new BadRequestException('경기 일시가 올바르지 않아요');
-    const kind = dto.kind === 'TOURNAMENT' ? 'TOURNAMENT' : 'SCRIM';
+    const asap = !!dto.startWhenFull;
+    const when = asap ? new Date() : new Date(dto.scheduledAt ?? '');
+    if (isNaN(when.getTime())) throw new BadRequestException('시작 일시를 정하거나 모바시를 골라 주세요');
+    const kind = dto.kind === 'TOURNAMENT' || dto.kind === 'PARTY' ? dto.kind : 'SCRIM';
     if (kind === 'TOURNAMENT' && user.role !== 'ADMIN') throw new ForbiddenException('토너먼트는 관리자만 만들 수 있어요');
-    const capacity = dto.capacity || (kind === 'TOURNAMENT' ? 20 : 10);
+    const capacity = kind === 'PARTY' ? 5 : dto.capacity || (kind === 'TOURNAMENT' ? 20 : 10);
     if (!capacitiesOf(kind).includes(capacity)) throw new BadRequestException(kind === 'TOURNAMENT' ? '토너먼트는 4·8팀만 만들 수 있어요' : '내전은 10·20·30명만 만들 수 있어요');
+    const mapType = dto.mapType || 'SUMMONERS_RIFT';
     const m = await this.prisma.match.create({
       data: {
         title: dto.title.trim(),
         scheduledAt: when,
+        startWhenFull: asap,
         memo: dto.memo?.trim() || null,
-        pickType: dto.pickType || (dto.mapType === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : 'TOURNAMENT_DRAFT'),
+        pickType: kind === 'PARTY' ? (mapType === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : 'DRAFT_MODE') : dto.pickType || (mapType === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : 'TOURNAMENT_DRAFT'),
         capacity,
         teamMode: dto.teamMode || 'AUTO',
-        mapType: dto.mapType || 'SUMMONERS_RIFT',
+        mapType,
         kind,
         createdById: user.id,
       },
@@ -152,7 +160,14 @@ export class MatchesService {
     const data: any = {};
     if (dto.title !== undefined) data.title = dto.title.trim();
     if (dto.memo !== undefined) data.memo = dto.memo.trim() || null;
-    if (dto.scheduledAt !== undefined) {
+    if (dto.startWhenFull === true) {
+      data.startWhenFull = true;
+      if (!m.startWhenFull) data.scheduledAt = new Date();
+    } else if (dto.startWhenFull === false) {
+      data.startWhenFull = false;
+      if (dto.scheduledAt === undefined) throw new BadRequestException('시작 일시를 정해 주세요');
+    }
+    if (dto.scheduledAt !== undefined && !data.startWhenFull) {
       const when = new Date(dto.scheduledAt);
       if (isNaN(when.getTime())) throw new BadRequestException('경기 일시가 올바르지 않아요');
       data.scheduledAt = when;
@@ -164,6 +179,11 @@ export class MatchesService {
     if (dto.teamMode !== undefined) data.teamMode = dto.teamMode;
     if (dto.pickType !== undefined) data.pickType = dto.pickType;
     if (dto.mapType !== undefined) data.mapType = dto.mapType;
+    if (m.kind === 'PARTY') {
+      data.capacity = 5;
+      data.teamMode = 'AUTO';
+      data.pickType = (data.mapType ?? m.mapType) === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : 'DRAFT_MODE';
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${m.id} FOR UPDATE`;
@@ -235,6 +255,7 @@ export class MatchesService {
       id: m.id.toString(),
       title: m.title,
       scheduledAt: m.scheduledAt,
+      startWhenFull: m.startWhenFull,
       status: m.status,
       memo: m.memo,
       pickType: m.pickType,
@@ -376,6 +397,7 @@ export class MatchesService {
   async balance(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
+    this.assertNotParty(m);
     if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중인 내전만 자동으로 팀을 나눌 수 있어요');
     const joined = this.assertFull(m);
     const n = teamCount(m.capacity);
@@ -413,6 +435,7 @@ export class MatchesService {
   async saveTeams(id: string, slots: SlotDto[], user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
+    this.assertNotParty(m);
     if (!this.canEditTeams(m)) throw new BadRequestException(m.teamMode === 'RELAY' ? '팀 뽑기가 끝난 뒤에 자리를 바꿀 수 있어요' : '참가 신청 중인 내전만 팀을 바꿀 수 있어요');
     this.validateSlots(m, slots);
     await this.prisma.$transaction(
@@ -431,6 +454,7 @@ export class MatchesService {
   async setCaptains(id: string, userIds: string[], user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
+    this.assertNotParty(m);
     if (m.teamMode !== 'RELAY') throw new BadRequestException('릴레이 뽑기 방식에서만 팀장을 정해요');
     if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중일 때 팀장을 정할 수 있어요');
     const n = teamCount(m.capacity);
@@ -452,6 +476,7 @@ export class MatchesService {
   async startDraft(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
+    this.assertNotParty(m);
     if (m.teamMode !== 'RELAY') throw new BadRequestException('릴레이 뽑기 방식이 아니에요');
     if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중일 때 뽑기를 시작할 수 있어요');
     this.assertFull(m);
@@ -564,6 +589,7 @@ export class MatchesService {
   async lock(id: string, slots: SlotDto[] | undefined, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
+    this.assertNotParty(m);
     if (m.parentId) throw new BadRequestException('팀 확정은 방에서 해 주세요');
     if (!this.canEditTeams(m)) throw new BadRequestException(m.teamMode === 'RELAY' ? '팀 뽑기가 끝나야 확정할 수 있어요' : '참가 신청 중인 내전만 확정할 수 있어요');
     const joined = this.assertFull(m);

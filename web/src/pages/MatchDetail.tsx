@@ -6,8 +6,8 @@ import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBadge, TierBadge } from '../components/ui';
-import { dateTime, duration, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
-import { MAP_LABEL, PICK_LABEL } from './Matches';
+import { dateTime, duration, partyLabel, startText, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
+import { MAP_LABEL, PICK_LABEL, StartField } from './Matches';
 import { AutoTeams, Bracket, CaptainSetup, DraftBoard, GamesList, RosterCard, TEAM_MODE_LABEL, type Act } from '../components/TeamForming';
 import { askConfirm, askText } from '../dialog';
 
@@ -51,6 +51,8 @@ export default function MatchDetailPage() {
   const perm = m.permissions;
   const tourney = m.kind === 'TOURNAMENT';
   const multi = !m.parent && (tourney || m.capacity > 10);
+  const party = m.kind === 'PARTY';
+  const noun = party ? '모집' : '내전';
 
   return (
     <div className="stack">
@@ -61,10 +63,16 @@ export default function MatchDetailPage() {
       )}
       <Card>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />
-          <span className="muted small">{dateTime(m.scheduledAt)}</span>
+          {party && m.status === 'OPEN' && m.joined.length >= m.capacity ? <span className="badge">모집 완료</span> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}
+          <span className="muted small">{startText(m)}</span>
         </div>
         <h2 style={{ margin: '8px 0 4px' }}>{m.title}</h2>
+        {party ? (
+          <div className="meta">
+            <span>만든 사람 {m.createdBy.nickname}</span>
+            <span>{partyLabel(m.mapType)}</span>
+          </div>
+        ) : (
         <div className="meta">
           <span>만든 사람 {m.createdBy.nickname}</span>
           {!m.parent && <span>{tourney ? `토너먼트 ${m.teamCount}팀 · ${m.capacity}명` : `${m.capacity}명 · ${m.teamCount}팀`}</span>}
@@ -72,6 +80,7 @@ export default function MatchDetailPage() {
           {!m.parent && <span>{TEAM_MODE_LABEL[m.teamMode]}</span>}
           <span>{PICK_LABEL[m.pickType] || m.pickType}</span>
         </div>
+        )}
         {m.memo && <p className="memo">{m.memo}</p>}
         {m.status === 'OPEN' && (
           <div className="fill-line" style={{ marginTop: 10 }}>
@@ -108,8 +117,8 @@ export default function MatchDetailPage() {
                   팀 확정 풀기
                 </button>
               )}
-              <button className="btn small danger" disabled={busy} onClick={async () => await askConfirm('이 내전을 취소할까요?') && act(() => post(`/matches/${id}/cancel`), '내전을 취소했어요')}>
-                내전 취소
+              <button className="btn small danger" disabled={busy} onClick={async () => await askConfirm(`이 ${noun}을 취소할까요?`) && act(() => post(`/matches/${id}/cancel`), `${noun}을 취소했어요`)}>
+                {noun} 취소
               </button>
             </div>
           </details>
@@ -121,7 +130,7 @@ export default function MatchDetailPage() {
               disabled={busy}
               onClick={async () => {
                 const done = m.status === 'COMPLETED' || m.games?.some((g: any) => g.status === 'COMPLETED');
-                if (!await askConfirm(done ? `이 내전을 삭제할까요? 이 내전으로 바뀐 ${RATING}과 승패도 되돌려요.` : '이 내전을 삭제할까요?')) return;
+                if (!await askConfirm(done ? `이 내전을 삭제할까요? 이 내전으로 바뀐 ${RATING}과 승패도 되돌려요.` : `이 ${noun}을 삭제할까요?`)) return;
                 setBusy(true);
                 try {
                   await del(`/matches/${id}`);
@@ -134,7 +143,7 @@ export default function MatchDetailPage() {
                 }
               }}
             >
-              내전 삭제
+              {noun} 삭제
             </button>
           </div>
         )}
@@ -143,13 +152,13 @@ export default function MatchDetailPage() {
       {editing && perm.canManage && <SettingsCard m={m} busy={busy} act={act} onDone={() => setEditing(false)} />}
 
       {m.status === 'OPEN' && <RosterCard m={m} busy={busy} act={act} />}
-      {m.status === 'OPEN' && perm.canManage && m.teamMode === 'AUTO' && <AutoTeams m={m} busy={busy} act={act} />}
-      {m.status === 'OPEN' && perm.canManage && m.teamMode === 'RELAY' && <CaptainSetup m={m} busy={busy} act={act} />}
+      {!party && m.status === 'OPEN' && perm.canManage && m.teamMode === 'AUTO' && <AutoTeams m={m} busy={busy} act={act} />}
+      {!party && m.status === 'OPEN' && perm.canManage && m.teamMode === 'RELAY' && <CaptainSetup m={m} busy={busy} act={act} />}
       {m.status === 'DRAFTING' && <DraftBoard m={m} busy={busy} act={act} myId={me?.id} />}
       {tourney && !m.parent && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <Bracket m={m} />}
       {multi && !tourney && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <GamesList m={m} />}
-      {!multi && m.status === 'LOCKED' && <LockedSection m={m} busy={busy} act={act} isAdmin={me?.role === 'ADMIN'} />}
-      {!multi && m.status === 'COMPLETED' && <CompletedSection m={m} isAdmin={me?.role === 'ADMIN'} act={act} busy={busy} />}
+      {!party && !multi && m.status === 'LOCKED' && <LockedSection m={m} busy={busy} act={act} isAdmin={me?.role === 'ADMIN'} />}
+      {!party && !multi && m.status === 'COMPLETED' && <CompletedSection m={m} isAdmin={me?.role === 'ADMIN'} act={act} busy={busy} />}
     </div>
   );
 }
@@ -162,11 +171,15 @@ function toLocalInput(v: string) {
 
 /** 방 설정 (방장·관리자). 인원·방식·픽 방식은 참가 신청 중에만 */
 function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Act; onDone: () => void }) {
-  const [f, setF] = useState({ title: m.title, scheduledAt: toLocalInput(m.scheduledAt), memo: m.memo || '', capacity: m.capacity, teamMode: m.teamMode, pickType: m.pickType, mapType: m.mapType || 'SUMMONERS_RIFT' });
+  const party = m.kind === 'PARTY';
+  const [f, setF] = useState({ title: m.title, scheduledAt: toLocalInput(m.scheduledAt), startWhenFull: !!m.startWhenFull, memo: m.memo || '', capacity: m.capacity, teamMode: m.teamMode, pickType: m.pickType, mapType: m.mapType || 'SUMMONERS_RIFT' });
   const open = m.status === 'OPEN';
   async function save() {
-    const body: any = { title: f.title, scheduledAt: new Date(f.scheduledAt).toISOString(), memo: f.memo };
-    if (open) Object.assign(body, { capacity: Number(f.capacity), teamMode: f.teamMode, pickType: f.pickType, mapType: f.mapType });
+    const body: any = { title: f.title, startWhenFull: f.startWhenFull, memo: f.memo };
+    if (!f.startWhenFull) body.scheduledAt = new Date(f.scheduledAt).toISOString();
+    if (party) {
+      if (open) body.mapType = f.mapType;
+    } else if (open) Object.assign(body, { capacity: Number(f.capacity), teamMode: f.teamMode, pickType: f.pickType, mapType: f.mapType });
     const structural = open && (Number(f.capacity) !== m.capacity || f.teamMode !== m.teamMode);
     if (structural && !await askConfirm('인원이나 팀 방식을 바꾸면 짜 둔 팀과 팀장이 지워져요. 바꿀까요?')) return;
     const r = await act(() => patch(`/matches/${m.id}`, body), '방 설정을 바꿨어요');
@@ -179,11 +192,20 @@ function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Ac
           제목
           <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
         </label>
+        {party ? (
+          <div className="form-grid">
+            <StartField value={f.scheduledAt} asap={f.startWhenFull} onChange={(v) => setF({ ...f, ...v })} />
+            <label>
+              종류
+              <select value={f.mapType} disabled={!open} onChange={(e) => setF({ ...f, mapType: e.target.value })}>
+                <option value="SUMMONERS_RIFT">자유랭크 5인</option>
+                <option value="HOWLING_ABYSS">칼바람 5인</option>
+              </select>
+            </label>
+          </div>
+        ) : (
         <div className="form-grid">
-          <label>
-            일시
-            <input type="datetime-local" value={f.scheduledAt} onChange={(e) => setF({ ...f, scheduledAt: e.target.value })} />
-          </label>
+          <StartField value={f.scheduledAt} asap={f.startWhenFull} onChange={(v) => setF({ ...f, ...v })} />
           <label>
             인원
             <select value={f.capacity} disabled={!open} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })}>
@@ -214,6 +236,7 @@ function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Ac
             </select>
           </label>
         </div>
+        )}
         <label>
           메모
           <input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} />

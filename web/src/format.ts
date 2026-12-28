@@ -42,6 +42,16 @@ export function tierText(tier?: string | null, rank?: string | null, lp?: number
   return `${TIER_LABEL[tier] || tier}${apex ? '' : ' ' + (rank || '')}${lp !== undefined && lp !== null ? ` ${lp}LP` : ''}`;
 }
 
+/** 시작 일시: 모바시(모이면 바로 시작)면 '모바시' */
+export function startText(m: { startWhenFull?: boolean; scheduledAt?: string | null }) {
+  return m.startWhenFull ? '모바시' : dateTime(m.scheduledAt);
+}
+
+/** 5인 모집 방 종류 */
+export function partyLabel(mapType?: string) {
+  return mapType === 'HOWLING_ABYSS' ? '칼바람 5인' : '자유랭크 5인';
+}
+
 export function dateTime(v: string | number | Date | null | undefined) {
   if (!v) return '-';
   const d = new Date(v);
