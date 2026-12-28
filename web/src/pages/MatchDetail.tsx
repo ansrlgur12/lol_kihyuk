@@ -9,6 +9,7 @@ import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBad
 import { dateTime, duration, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import { MAP_LABEL, PICK_LABEL } from './Matches';
 import { AutoTeams, Bracket, CaptainSetup, DraftBoard, GamesList, RosterCard, TEAM_MODE_LABEL, type Act } from '../components/TeamForming';
+import { askConfirm, askText } from '../dialog';
 
 export default function MatchDetailPage() {
   const { id } = useParams();
@@ -103,11 +104,11 @@ export default function MatchDetailPage() {
                 {editing ? '설정 닫기' : '방 설정'}
               </button>
               {m.status === 'LOCKED' && (
-                <button className="btn small" disabled={busy} onClick={() => confirm('팀 확정을 풀까요? 대회 코드도 다시 만들어야 해요.') && act(() => post(`/matches/${id}/unlock`), '팀 확정을 풀었어요')}>
+                <button className="btn small" disabled={busy} onClick={async () => await askConfirm('팀 확정을 풀까요? 대회 코드도 다시 만들어야 해요.') && act(() => post(`/matches/${id}/unlock`), '팀 확정을 풀었어요')}>
                   팀 확정 풀기
                 </button>
               )}
-              <button className="btn small danger" disabled={busy} onClick={() => confirm('이 내전을 취소할까요?') && act(() => post(`/matches/${id}/cancel`), '내전을 취소했어요')}>
+              <button className="btn small danger" disabled={busy} onClick={async () => await askConfirm('이 내전을 취소할까요?') && act(() => post(`/matches/${id}/cancel`), '내전을 취소했어요')}>
                 내전 취소
               </button>
             </div>
@@ -120,7 +121,7 @@ export default function MatchDetailPage() {
               disabled={busy}
               onClick={async () => {
                 const done = m.status === 'COMPLETED' || m.games?.some((g: any) => g.status === 'COMPLETED');
-                if (!confirm(done ? `이 내전을 삭제할까요? 이 내전으로 바뀐 ${RATING}과 승패도 되돌려요.` : '이 내전을 삭제할까요?')) return;
+                if (!await askConfirm(done ? `이 내전을 삭제할까요? 이 내전으로 바뀐 ${RATING}과 승패도 되돌려요.` : '이 내전을 삭제할까요?')) return;
                 setBusy(true);
                 try {
                   await del(`/matches/${id}`);
@@ -167,7 +168,7 @@ function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Ac
     const body: any = { title: f.title, scheduledAt: new Date(f.scheduledAt).toISOString(), memo: f.memo };
     if (open) Object.assign(body, { capacity: Number(f.capacity), teamMode: f.teamMode, pickType: f.pickType, mapType: f.mapType });
     const structural = open && (Number(f.capacity) !== m.capacity || f.teamMode !== m.teamMode);
-    if (structural && !confirm('인원이나 팀 방식을 바꾸면 짜 둔 팀과 팀장이 지워져요. 바꿀까요?')) return;
+    if (structural && !await askConfirm('인원이나 팀 방식을 바꾸면 짜 둔 팀과 팀장이 지워져요. 바꿀까요?')) return;
     const r = await act(() => patch(`/matches/${m.id}`, body), '방 설정을 바꿨어요');
     if (r) onDone();
   }
@@ -390,7 +391,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
                     <button
                       className="btn primary"
                       disabled={busy || !preview.ready}
-                      onClick={() => confirm(`이 결과를 반영할까요? ${preview.rows.length}명의 ${RATING}과 전적이 바뀌어요.`) && act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fix }), '결과를 반영했어요')}
+                      onClick={async () => await askConfirm(`이 결과를 반영할까요? ${preview.rows.length}명의 ${RATING}과 전적이 바뀌어요.`) && act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fix }), '결과를 반영했어요')}
                     >
                       결과 반영
                     </button>

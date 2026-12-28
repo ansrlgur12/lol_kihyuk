@@ -7,6 +7,7 @@ import { useAuth } from '../auth';
 import { Bar, Card, Empty, ErrorBox, Icon, Loading, StatusBadge } from '../components/ui';
 import { dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import Hero from '../components/Hero';
+import { askConfirm, askText } from '../dialog';
 
 export const MAP_LABEL: Record<string, string> = { SUMMONERS_RIFT: '협곡', HOWLING_ABYSS: '칼바람' };
 
@@ -188,7 +189,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
                     onClick={async (e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      if (!confirm(m.hasResult ? `"${m.title}"을(를) 삭제할까요? 이 ${noun}으로 바뀐 ${RATING}과 승패도 되돌려요.` : `"${m.title}"을(를) 삭제할까요?`)) return;
+                      if (!await askConfirm(m.hasResult ? `"${m.title}"을(를) 삭제할까요? 이 ${noun}으로 바뀐 ${RATING}과 승패도 되돌려요.` : `"${m.title}"을(를) 삭제할까요?`)) return;
                       try {
                         await del(`/matches/${m.id}`);
                         toast.success('삭제했어요');

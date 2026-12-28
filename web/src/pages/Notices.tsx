@@ -8,6 +8,7 @@ import { Card, Empty, ErrorBox, Icon, Loading } from '../components/ui';
 import { dateOnly, dateTime } from '../format';
 import Hero from '../components/Hero';
 import RichEditor, { plainToHtml } from '../components/RichEditor';
+import { askConfirm, askText } from '../dialog';
 
 function NoticeRow({ n }: { n: any }) {
   return (
@@ -143,7 +144,7 @@ export function NoticeDetailPage() {
               <button className="btn small" onClick={() => run(() => patch(`/notices/${n.id}`, { pinned: !n.pinned }), n.pinned ? '고정을 풀었어요' : '상단에 고정했어요')}>
                 {n.pinned ? '고정 풀기' : '상단 고정'}
               </button>
-              <button className="btn small danger" onClick={() => confirm('이 공지를 지울까요?') && run(() => del(`/notices/${n.id}`), '공지를 지웠어요', () => nav('/notices'))}>
+              <button className="btn small danger" onClick={async () => await askConfirm('이 공지를 지울까요?') && run(() => del(`/notices/${n.id}`), '공지를 지웠어요', () => nav('/notices'))}>
                 삭제
               </button>
             </div>

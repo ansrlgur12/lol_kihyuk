@@ -4,6 +4,7 @@ import { get, post, put } from '../api';
 import { useToast } from '../toast';
 import { Card, Empty, Icon, PlayerTags, Pos, TierBadge } from './ui';
 import { LANES, POSITION_LABEL, RATING, RATING_SHORT, STATUS_LABEL } from '../format';
+import { askConfirm, askText } from '../dialog';
 
 export type Act = (fn: () => Promise<any>, ok?: string) => Promise<any>;
 export interface Slot {
@@ -53,7 +54,7 @@ export function RosterCard({ m, busy, act }: { m: any; busy: boolean; act: Act }
               badge={p.isCaptain ? <CaptainMark no={p.teamNo} /> : null}
               end={
                 perm.canManage && m.status === 'OPEN' ? (
-                  <button className="expand-btn" disabled={busy} onClick={() => confirm(`${p.nickname} 회원을 뺄까요?`) && act(() => post(`/matches/${m.id}/kick/${p.userId}`), '참가자에서 뺐어요')}>
+                  <button className="expand-btn" disabled={busy} onClick={async () => await askConfirm(`${p.nickname} 회원을 뺄까요?`) && act(() => post(`/matches/${m.id}/kick/${p.userId}`), '참가자에서 뺐어요')}>
                     빼기
                   </button>
                 ) : null
@@ -173,8 +174,8 @@ function EditAndLock({ m, busy, act, initial }: { m: any; busy: boolean; act: Ac
         <button
           className="btn primary"
           disabled={busy}
-          onClick={() =>
-            confirm(games > 1 ? `이 팀으로 확정할까요? ${games}경기로 나뉘고 경기마다 대회 코드가 만들어져요.` : `이 팀으로 확정할까요? 지금 ${RATING}으로 계산해요.`) &&
+          onClick={async () =>
+            await askConfirm(games > 1 ? `이 팀으로 확정할까요? ${games}경기로 나뉘고 경기마다 대회 코드가 만들어져요.` : `이 팀으로 확정할까요? 지금 ${RATING}으로 계산해요.`) &&
             act(() => post(`/matches/${m.id}/lock`, { slots }), '팀을 확정했어요')
           }
         >
@@ -257,7 +258,7 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
         <button
           className="btn primary"
           disabled={busy || !full || changed || current.length !== n}
-          onClick={() => confirm('뽑기를 시작할까요? 시작하면 참가 신청이 닫혀요.') && act(() => post(`/matches/${m.id}/draft/start`), '뽑기를 시작했어요')}
+          onClick={async () => await askConfirm('뽑기를 시작할까요? 시작하면 참가 신청이 닫혀요.') && act(() => post(`/matches/${m.id}/draft/start`), '뽑기를 시작했어요')}
         >
           뽑기 시작
         </button>
@@ -358,7 +359,7 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
                 <button className="btn small" disabled={busy || d.picksMade === 0} onClick={() => act(() => post(`/matches/${m.id}/draft/undo`), '마지막 뽑기를 되돌렸어요')}>
                   한 번 되돌리기
                 </button>
-                <button className="btn small danger" disabled={busy} onClick={() => confirm('뽑기를 처음부터 다시 할까요? 팀장은 그대로 남아요.') && act(() => post(`/matches/${m.id}/draft/reset`), '뽑기를 처음으로 돌렸어요')}>
+                <button className="btn small danger" disabled={busy} onClick={async () => await askConfirm('뽑기를 처음부터 다시 할까요? 팀장은 그대로 남아요.') && act(() => post(`/matches/${m.id}/draft/reset`), '뽑기를 처음으로 돌렸어요')}>
                   처음부터
                 </button>
               </span>

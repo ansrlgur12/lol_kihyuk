@@ -7,6 +7,7 @@ import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
 import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
+import { askConfirm, askText } from '../dialog';
 
 type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'system';
 
@@ -184,8 +185,8 @@ function Pending({ onChange }: { onChange: () => void }) {
               <button
                 className="btn danger"
                 disabled={a.busy}
-                onClick={() => {
-                  const reason = prompt('거절 사유를 적어 주세요');
+                onClick={async () => {
+                  const reason = await askText('거절 사유를 적어 주세요');
                   if (reason) a.run(() => post(`/admin/users/${u.id}/reject`, { reason }), '거절했어요');
                 }}
               >
@@ -286,10 +287,10 @@ function Members() {
                       <button
                         className="btn small"
                         disabled={a.busy}
-                        onClick={() => {
-                          const d = prompt('더하거나 뺄 점수 (예: 20, -15)');
+                        onClick={async () => {
+                          const d = await askText('더하거나 뺄 점수 (예: 20, -15)');
                           if (!d) return;
-                          const reason = prompt('조정 사유 (필수)');
+                          const reason = await askText('조정 사유 (필수)');
                           if (reason) a.run(() => post(`/admin/users/${u.id}/mmr-adjust`, { delta: Number(d), reason }), `${RATING}을 조정했어요`);
                         }}
                       >
@@ -307,8 +308,8 @@ function Members() {
                         <button
                           className="btn small danger"
                           disabled={a.busy}
-                          onClick={() => {
-                            const reason = prompt('정지 사유');
+                          onClick={async () => {
+                            const reason = await askText('정지 사유');
                             if (reason) a.run(() => post(`/admin/users/${u.id}/suspend`, { reason }), '정지했어요');
                           }}
                         >
@@ -369,8 +370,8 @@ function RiotIdRequests({ onChange }: { onChange: () => void }) {
                 <button
                   className="btn small danger"
                   disabled={a.busy}
-                  onClick={() => {
-                    const reason = prompt('거절 사유');
+                  onClick={async () => {
+                    const reason = await askText('거절 사유');
                     if (reason) a.run(() => post(`/admin/nickname-requests/${r.id}/reject`, { reason }), '거절했어요');
                   }}
                 >
@@ -418,8 +419,8 @@ function PeakRequests({ onChange }: { onChange: () => void }) {
                 <button
                   className="btn small danger"
                   disabled={a.busy}
-                  onClick={() => {
-                    const reason = prompt('거절 사유');
+                  onClick={async () => {
+                    const reason = await askText('거절 사유');
                     if (reason) a.run(() => post(`/admin/peak-requests/${r.id}/reject`, { reason }), '거절했어요');
                   }}
                 >

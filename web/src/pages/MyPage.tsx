@@ -9,6 +9,7 @@ import { Card, ErrorBox, Loading, TierBadge } from '../components/ui';
 import InfoTip from '../components/InfoTip';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 import { POSITION_LABEL, POSITIONS, RATING } from '../format';
+import { askConfirm, askText } from '../dialog';
 
 export default function MyPage() {
   const { refresh, logout } = useAuth();
@@ -173,7 +174,7 @@ export default function MyPage() {
             className="btn danger block"
             disabled={busy || !leavePw}
             onClick={async () => {
-              if (!confirm('정말 탈퇴할까요? 되돌릴 수 없어요.')) return;
+              if (!await askConfirm('정말 탈퇴할까요? 되돌릴 수 없어요.')) return;
               setBusy(true);
               try {
                 await post('/auth/withdraw', { password: leavePw });

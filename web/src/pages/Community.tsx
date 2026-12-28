@@ -7,6 +7,7 @@ import { Card, Empty, ErrorBox, Icon, Loading } from '../components/ui';
 import { dateOnly, dateTime } from '../format';
 import Hero from '../components/Hero';
 import RichEditor from '../components/RichEditor';
+import { askConfirm, askText } from '../dialog';
 
 function Author({ a }: { a: any }) {
   if (!a) return <span className="muted">탈퇴한 회원</span>;
@@ -177,7 +178,7 @@ function Comment({ c, postId, reply, busy, run, top }: { c: any; postId: string;
             <button type="button" onClick={() => setMode(mode === 'reply' ? '' : 'reply')}>답글</button>
             {c.canEdit && <button type="button" onClick={() => setMode('edit')}>수정</button>}
             {c.canEdit && (
-              <button type="button" onClick={() => confirm('이 댓글을 지울까요?') && run(() => del(`/comments/${c.id}`), '댓글을 지웠어요')}>
+              <button type="button" onClick={async () => await askConfirm('이 댓글을 지울까요?') && run(() => del(`/comments/${c.id}`), '댓글을 지웠어요')}>
                 삭제
               </button>
             )}
@@ -238,7 +239,7 @@ export function PostDetailPage() {
           {p.canEdit && (
             <div className="btn-row notice-actions">
               <button className="btn small" onClick={() => setEditing(true)}>수정</button>
-              <button className="btn small danger" onClick={() => confirm('이 글을 지울까요? 댓글도 함께 지워져요.') && run(() => del(`/posts/${p.id}`), '글을 지웠어요', () => nav('/community'))}>
+              <button className="btn small danger" onClick={async () => await askConfirm('이 글을 지울까요? 댓글도 함께 지워져요.') && run(() => del(`/posts/${p.id}`), '글을 지웠어요', () => nav('/community'))}>
                 삭제
               </button>
             </div>
