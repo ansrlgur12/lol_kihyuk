@@ -13,10 +13,8 @@ function liveGroups(list: any[]) {
     const key = m.gameId ? `${m.gameId}-${m.teamId ?? ''}` : `solo-${m.userId}`;
     map.set(key, [...(map.get(key) || []), m]);
   }
-  const games = new Map<string, number>();
-  for (const k of map.keys()) if (!k.startsWith('solo-')) games.set(k.split('-')[0], (games.get(k.split('-')[0]) || 0) + 1);
   return [...map.entries()]
-    .map(([key, members]) => ({ key, members, versus: !key.startsWith('solo-') && (games.get(key.split('-')[0]) || 0) > 1 }))
+    .map(([key, members]) => ({ key, members }))
     .sort((a, b) => b.members.length - a.members.length);
 }
 
@@ -123,15 +121,12 @@ export default function HomePage() {
       {r.enabled && (
         <Card title={<>지금 게임 중 {r.liveMembers?.length > 0 && <span className="badge live">LIVE {r.liveMembers.length}</span>}</>}>
           {r.liveMembers?.length ? (
-            <div className="list">
+            <div className="list live-groups">
               {liveGroups(r.liveMembers).map((g) => (
-                <div key={g.key} className={g.members.length > 1 ? 'live-group' : ''}>
-                  {g.members.length > 1 && (
-                    <div className="live-group-head">
-                      <b>{g.members.length === 2 ? '듀오' : `${g.members.length}인`}</b>
-                      <span className="muted small">같이 게임 중{g.versus ? ' · 같은 게임 상대 팀에도 클랜원' : ''}</span>
-                    </div>
-                  )}
+                <div key={g.key} className="live-group">
+                  <div className="live-group-head">
+                    <span className={`live-tag${g.members.length > 1 ? ' party' : ''}`}>{g.members.length === 1 ? '솔로' : g.members.length === 2 ? '듀오' : `${g.members.length}인`}</span>
+                  </div>
                   {g.members.map((m: any) => (
                     <Link key={m.userId} to={`/members/${m.userId}`} className="item">
                       <Champ c={m.champion} size={40} />
