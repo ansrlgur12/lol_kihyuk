@@ -179,6 +179,7 @@ export class AuthController {
     const tag = user.id.toString();
     await this.prisma.$transaction([
       this.prisma.nicknameRequest.deleteMany({ where: { userId: user.id } }),
+      this.prisma.peakTierRequest.deleteMany({ where: { userId: user.id } }),
       this.prisma.user.update({
         where: { id: user.id },
         data: {

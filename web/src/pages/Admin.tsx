@@ -8,7 +8,7 @@ import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../c
 import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 
-type Tab = 'pending' | 'members' | 'riotid' | 'system';
+type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'system';
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('pending');
@@ -17,7 +17,7 @@ export default function AdminPage() {
   return (
     <div className="stack">
       <h2 style={{ margin: 0 }}>관리자</h2>
-      <div className="seg">
+      <div className="seg admin-tabs">
         <button className={tab === 'pending' ? 'active' : ''} onClick={() => setTab('pending')}>
           가입 승인{s?.pending ? <span className="count">{s.pending}</span> : null}
         </button>
@@ -27,6 +27,9 @@ export default function AdminPage() {
         <button className={tab === 'riotid' ? 'active' : ''} onClick={() => setTab('riotid')}>
           라이엇 ID 변경{s?.nicknameRequests ? <span className="count">{s.nicknameRequests}</span> : null}
         </button>
+        <button className={tab === 'peak' ? 'active' : ''} onClick={() => setTab('peak')}>
+          최고 티어 변경{s?.peakRequests ? <span className="count">{s.peakRequests}</span> : null}
+        </button>
         <button className={tab === 'system' ? 'active' : ''} onClick={() => setTab('system')}>
           연동 상태
         </button>
@@ -34,6 +37,7 @@ export default function AdminPage() {
       {tab === 'pending' && <Pending onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
       {tab === 'members' && <Members />}
       {tab === 'riotid' && <RiotIdRequests onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
+      {tab === 'peak' && <PeakRequests onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
       {tab === 'system' && <System s={s} reload={summary.reload} />}
     </div>
   );
@@ -350,6 +354,55 @@ function RiotIdRequests({ onChange }: { onChange: () => void }) {
                   거절
                 </button>
                 <button className="btn small primary" disabled={a.busy} onClick={() => a.run(() => post(`/admin/nickname-requests/${r.id}/approve`), '라이엇 ID를 바꿨어요')}>
+                  승인
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PeakRequests({ onChange }: { onChange: () => void }) {
+  const { data, error, loading, reload } = useFetch<any[]>('/admin/peak-requests');
+  const a = useAction(() => {
+    reload();
+    onChange();
+  });
+  if (loading && !data) return <Loading />;
+  if (error) return <ErrorBox error={error} />;
+  const tier = (t: any) => (t.peakTier ? <TierBadge tier={t.peakTier} rank={t.peakRank} lp={t.peakLp} /> : <span className="small muted">기록 없음</span>);
+  return (
+    <Card title="최고 티어 변경 신청">
+      {!data?.length ? (
+        <Empty>처리할 신청이 없어요.</Empty>
+      ) : (
+        <div className="list">
+          {data.map((r) => (
+            <div key={r.id} className="item" style={{ flexWrap: 'wrap' }}>
+              <div className="item-main">
+                <span className="item-title">{r.user.nickname}</span>
+                <span className="item-sub row tight">
+                  {tier(r.old)} → {tier(r.next)}
+                </span>
+                <span className="item-sub">
+                  {RATING} {r.mmrDelta > 0 ? '+' : ''}{r.mmrDelta} · {dateTime(r.createdAt)}
+                </span>
+              </div>
+              <div className="row tight">
+                <button
+                  className="btn small danger"
+                  disabled={a.busy}
+                  onClick={() => {
+                    const reason = prompt('거절 사유');
+                    if (reason) a.run(() => post(`/admin/peak-requests/${r.id}/reject`, { reason }), '거절했어요');
+                  }}
+                >
+                  거절
+                </button>
+                <button className="btn small primary" disabled={a.busy} onClick={() => a.run(() => post(`/admin/peak-requests/${r.id}/approve`), '최고 티어를 바꿨어요')}>
                   승인
                 </button>
               </div>

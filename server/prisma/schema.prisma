@@ -144,6 +144,8 @@ model User {
   mmrHistoryCreated MmrHistory[]       @relation("MmrHistoryCreatedBy")
   nicknameRequests  NicknameRequest[]  @relation("NicknameRequestUser")
   nicknameReviewed  NicknameRequest[]  @relation("NicknameRequestReviewer")
+  peakRequests      PeakTierRequest[]  @relation("PeakRequestUser")
+  peakReviewed      PeakTierRequest[]  @relation("PeakRequestReviewer")
   notices           Notice[]
 
   @@unique([riotGameName, riotTagLine])
@@ -323,4 +325,28 @@ model Notice {
 
   @@index([pinned, createdAt])
   @@map("notices")
+}
+
+/// 회원이 가입 뒤 최고 티어(직전 3시즌)를 바꾸려면 신청하고 관리자가 승인한다
+model PeakTierRequest {
+  id           BigInt        @id @default(autoincrement())
+  userId       BigInt        @map("user_id")
+  oldTier      Tier?         @map("old_tier")
+  oldRank      Division?     @map("old_rank")
+  oldLp        Int?          @map("old_lp")
+  peakTier     Tier?         @map("peak_tier")
+  peakRank     Division?     @map("peak_rank")
+  peakLp       Int?          @map("peak_lp")
+  status       RequestStatus @default(PENDING)
+  reviewedById BigInt?       @map("reviewed_by")
+  reviewedAt   DateTime?     @map("reviewed_at")
+  rejectReason String?       @map("reject_reason") @db.Text
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  user       User  @relation("PeakRequestUser", fields: [userId], references: [id])
+  reviewedBy User? @relation("PeakRequestReviewer", fields: [reviewedById], references: [id])
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("peak_tier_requests")
 }

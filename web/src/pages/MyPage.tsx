@@ -5,7 +5,7 @@ import { patch, post } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
-import { Card, ErrorBox, Loading } from '../components/ui';
+import { Card, ErrorBox, Loading, TierBadge } from '../components/ui';
 import InfoTip from '../components/InfoTip';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 import { POSITION_LABEL, POSITIONS, RATING } from '../format';
@@ -77,21 +77,39 @@ export default function MyPage() {
           <>
             최고 티어 (직전 3시즌)
             <InfoTip title="최고 티어">
-              최근 3시즌 동안 솔로 랭크에서 찍었던 <b>가장 높은 티어</b>예요. 지난 시즌 티어는 라이엇 API로 조회할 수 없어서 직접 고쳐요.
+              최근 3시즌 동안 솔로 랭크에서 찍었던 <b>가장 높은 티어</b>예요. 지난 시즌 티어는 라이엇 API로 조회할 수 없어서 직접 적어요.
             </InfoTip>
           </>
         }
+        right={<span className="muted tiny">관리자 승인 후 반영</span>}
       >
-        <div className="form">
-          <TierSelect value={peak ?? { tier: u.peakTier || 'NONE', rank: u.peakRank || 'IV', lp: u.peakLp != null ? String(u.peakLp) : '' }} onChange={setPeak} />
-          <button
-            className="btn primary block"
-            disabled={busy || !peak || !peak.tier || (APEX.includes(peak.tier) && !peak.lp)}
-            onClick={() => peak && run(() => patch('/members/me/peak-tier', peakPayload(peak)), '최고 티어를 저장했어요')}
-          >
-            저장
-          </button>
+        <div className="row tight" style={{ marginBottom: 10 }}>
+          <span className="small muted">지금</span>
+          {u.peakTier ? <TierBadge tier={u.peakTier} rank={u.peakRank} lp={u.peakLp} /> : <span className="small">기록 없음</span>}
         </div>
+        {data.peakRequest ? (
+          <div className="info-box">
+            <b>{data.peakRequest.peakTier ? <TierBadge tier={data.peakRequest.peakTier} rank={data.peakRequest.peakRank} lp={data.peakRequest.peakLp} /> : '기록 없음'}</b>(으)로 바꾸는 신청이 관리자 확인을 기다리고 있어요.
+          </div>
+        ) : (
+          <div className="form">
+            <TierSelect value={peak ?? { tier: u.peakTier || 'NONE', rank: u.peakRank || 'IV', lp: u.peakLp != null ? String(u.peakLp) : '' }} onChange={setPeak} />
+            <button
+              className="btn primary block"
+              disabled={busy || !peak || !peak.tier || (APEX.includes(peak.tier) && !peak.lp)}
+              onClick={async () => {
+                if (peak && (await run(() => post('/members/me/peak-request', peakPayload(peak)), '변경 신청을 보냈어요'))) setPeak(null);
+              }}
+            >
+              변경 신청
+            </button>
+          </div>
+        )}
+        {data.lastPeakDecision && (
+          <p className="muted tiny">
+            지난 신청: {data.lastPeakDecision.status === 'APPROVED' ? '승인' : `거절${data.lastPeakDecision.rejectReason ? ` (${data.lastPeakDecision.rejectReason})` : ''}`}
+          </p>
+        )}
       </Card>
 
       <Card title="라이엇 ID 변경 반영" right={<span className="muted tiny">관리자 승인 후 반영</span>}>

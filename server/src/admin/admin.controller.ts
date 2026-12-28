@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
-import type { User, UserStatus } from '@prisma/client';
+import type { Prisma, User, UserStatus } from '@prisma/client';
 import { AdminOnly, CurrentUser } from '../common/auth';
 import { config } from '../common/config';
 import { parseRiotId, publicUser, riotIdOf } from '../common/serialize';
@@ -31,14 +31,16 @@ export class AdminController {
 
   @Get('summary')
   async summary() {
-    const [pending, nicknameRequests, lockedMatches] = await Promise.all([
+    const [pending, nicknameRequests, peakRequests, lockedMatches] = await Promise.all([
       this.prisma.user.count({ where: { status: 'PENDING' } }),
       this.prisma.nicknameRequest.count({ where: { status: 'PENDING' } }),
+      this.prisma.peakTierRequest.count({ where: { status: 'PENDING' } }),
       this.prisma.match.count({ where: { status: 'LOCKED', games: { none: {} } } }),
     ]);
     return {
       pending,
       nicknameRequests,
+      peakRequests,
       lockedMatches,
       riot: {
         keyConfigured: this.api.enabled,
@@ -185,21 +187,72 @@ export class AdminController {
   async peakTier(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: PeakTierDto) {
     const u = await this.user(id);
     const peak = peakTierData(dto.peakTier, dto.peakRank, dto.peakLp);
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const cur = await tx.user.findUniqueOrThrow({ where: { id: u.id } });
-      const diff = initialMmrOfUser({ ...cur, ...peak }) - initialMmrOfUser(cur);
-      const data: any = { ...peak };
-      if (diff !== 0) {
-        data.mmr = cur.mmr + diff;
-        if (cur.status !== 'PENDING') {
-          await tx.mmrHistory.create({
-            data: { userId: cur.id, type: 'MANUAL', mmrBefore: cur.mmr, mmrAfter: cur.mmr + diff, delta: diff, reason: '관리자가 최고 티어를 고쳐 처음 점수 다시 계산', createdById: admin.id },
-          });
-        }
-      }
-      return tx.user.update({ where: { id: u.id }, data });
-    });
+    const updated = await this.prisma.$transaction((tx) => this.applyPeak(tx, u.id, peak, admin, '관리자가 최고 티어를 고쳐 처음 점수 다시 계산'));
     return { ...publicUser(updated), mmrDelta: updated.mmr - u.mmr };
+  }
+
+  /** 최고 티어를 바꾸고, 처음 점수가 달라진 만큼 내전레이팅을 옮긴다 */
+  private async applyPeak(tx: Prisma.TransactionClient, userId: bigint, peak: ReturnType<typeof peakTierData>, admin: User, reason: string) {
+    const cur = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+    const diff = initialMmrOfUser({ ...cur, ...peak }) - initialMmrOfUser(cur);
+    const data: any = { ...peak };
+    if (diff !== 0) {
+      data.mmr = cur.mmr + diff;
+      if (cur.status !== 'PENDING') {
+        await tx.mmrHistory.create({
+          data: { userId: cur.id, type: 'MANUAL', mmrBefore: cur.mmr, mmrAfter: cur.mmr + diff, delta: diff, reason, createdById: admin.id },
+        });
+      }
+    }
+    return tx.user.update({ where: { id: userId }, data });
+  }
+
+  // ---------- 최고 티어 변경 신청 ----------
+  @Get('peak-requests')
+  async peakRequests() {
+    const list = await this.prisma.peakTierRequest.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
+      include: { user: true },
+    });
+    return list.map((r) => {
+      const next = initialMmrOfUser({ ...r.user, peakTier: r.peakTier, peakRank: r.peakRank, peakLp: r.peakLp });
+      return {
+        id: r.id.toString(),
+        user: publicUser(r.user),
+        old: { peakTier: r.oldTier, peakRank: r.oldRank, peakLp: r.oldLp },
+        next: { peakTier: r.peakTier, peakRank: r.peakRank, peakLp: r.peakLp },
+        mmrDelta: next - initialMmrOfUser(r.user),
+        createdAt: r.createdAt,
+      };
+    });
+  }
+
+  @Post('peak-requests/:id/approve')
+  @HttpCode(200)
+  async approvePeak(@CurrentUser() admin: User, @Param('id') id: string) {
+    const req = await this.prisma.peakTierRequest.findUnique({ where: { id: BigInt(id) } });
+    if (!req || req.status !== 'PENDING') throw new NotFoundException('처리할 신청이 없어요');
+    const peak = { peakTier: req.peakTier, peakRank: req.peakRank, peakLp: req.peakLp } as ReturnType<typeof peakTierData>;
+    const before = await this.user(req.userId.toString());
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.peakTierRequest.update({ where: { id: req.id }, data: { status: 'APPROVED', reviewedById: admin.id, reviewedAt: new Date() } });
+      return this.applyPeak(tx, req.userId, peak, admin, '최고 티어 변경 신청 승인으로 처음 점수 다시 계산');
+    });
+    return { ok: true, mmrDelta: updated.mmr - before.mmr };
+  }
+
+  @Post('peak-requests/:id/reject')
+  @HttpCode(200)
+  async rejectPeak(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: ReasonDto) {
+    const req = await this.prisma.peakTierRequest.findUnique({ where: { id: BigInt(id) } });
+    if (!req || req.status !== 'PENDING') throw new NotFoundException('처리할 신청이 없어요');
+    await this.prisma.peakTierRequest.update({
+      where: { id: req.id },
+      data: { status: 'REJECTED', reviewedById: admin.id, reviewedAt: new Date(), rejectReason: dto.reason },
+    });
+    return { ok: true };
   }
 
   @Post('users/:id/mmr-adjust')

@@ -57,7 +57,7 @@ function useAdminAlert(enabled: boolean) {
     let alive = true;
     const load = () =>
       get('/admin/summary')
-        .then((s: any) => alive && setCount((s.pending || 0) + (s.nicknameRequests || 0)))
+        .then((s: any) => alive && setCount((s.pending || 0) + (s.nicknameRequests || 0) + (s.peakRequests || 0)))
         .catch(() => {});
     load();
     const t = setInterval(load, 30_000);
