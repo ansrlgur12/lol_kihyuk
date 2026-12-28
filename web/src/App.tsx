@@ -18,6 +18,7 @@ import AdminPage from './pages/Admin';
 import AboutPage from './pages/About';
 import ConsentPage from './pages/Consent';
 import { PrivacyPage, TermsPage } from './pages/Legal';
+import LoginWall from './components/LoginWall';
 
 
 const NAV = [
@@ -106,12 +107,11 @@ function NeedLogin() {
   return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
 }
 
-function Guard({ children, admin }: { children: ReactElement; admin?: boolean }) {
+function Guard({ children, admin, preview }: { children: ReactElement; admin?: boolean; preview?: boolean }) {
   const { me, loading } = useAuth();
-  const loc = useLocation();
   if (loading) return <Loading />;
-  // 첫 화면은 로그인 없이 볼 수 있다 (사이트 소개)
-  if (!me) return loc.pathname === '/' ? <AboutPage /> : <NeedLogin />;
+  // 홈·랭킹·내전·회원은 로그인 전에도 예시 화면을 흐리게 보여 주고, 나머지는 로그인 창으로
+  if (!me) return preview ? <LoginWall>{children}</LoginWall> : <NeedLogin />;
   if (me.status !== 'ACTIVE') return <Navigate to="/pending" replace />;
   if (me.needsConsent) return <ConsentPage />;
   if (admin && me.role !== 'ADMIN') return <Navigate to="/" replace />;
@@ -121,7 +121,7 @@ function Guard({ children, admin }: { children: ReactElement; admin?: boolean })
 export default function App() {
   const { me, loading } = useAuth();
   const active = me?.status === 'ACTIVE' && !me.needsConsent;
-  // 로그인하지 않은 방문자도 메뉴를 보고 둘러볼 수 있다. 막힌 탭은 누르면 로그인 안내
+  // 로그인하지 않은 방문자도 메뉴를 보고 둘러볼 수 있다
   const showNav = active || (!loading && !me);
   return (
     <div className="app">
@@ -134,11 +134,11 @@ export default function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/" element={<Guard><HomePage /></Guard>} />
-          <Route path="/ranking" element={<Guard><RankingPage /></Guard>} />
-          <Route path="/matches" element={<Guard><MatchesPage /></Guard>} />
+          <Route path="/" element={<Guard preview><HomePage /></Guard>} />
+          <Route path="/ranking" element={<Guard preview><RankingPage /></Guard>} />
+          <Route path="/matches" element={<Guard preview><MatchesPage /></Guard>} />
           <Route path="/matches/:id" element={<Guard><MatchDetailPage /></Guard>} />
-          <Route path="/members" element={<Guard><MembersPage /></Guard>} />
+          <Route path="/members" element={<Guard preview><MembersPage /></Guard>} />
           <Route path="/members/:id" element={<Guard><MemberPage /></Guard>} />
           <Route path="/me" element={<Guard><MyPage /></Guard>} />
           <Route path="/admin" element={<Guard admin><AdminPage /></Guard>} />

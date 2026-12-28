@@ -13,9 +13,9 @@ export default function HomePage() {
   return (
     <div className="stack">
       <div>
-        <h2>안녕하세요, {me?.nickname}님</h2>
+        <h2>안녕하세요, {me?.nickname ?? data.demoName}님</h2>
         <div className="muted small">
-          {RATING} {me?.mmr} · {RATING_NOTE}
+          {RATING} {me?.mmr ?? data.demoMmr} · {RATING_NOTE}
         </div>
       </div>
 
@@ -123,45 +123,6 @@ export default function HomePage() {
         )}
       </Card>
 
-      {r.enabled && (
-        <div className="grid2">
-          <Card title="이번 주 무료 챔피언">
-            {r.freeChampions?.length ? (
-              <div className="champ-grid">
-                {r.freeChampions.map((c: any) => (
-                  <div key={c.id} className="champ-cell">
-                    <Champ c={c} size={48} />
-                    <span className="tiny">{c.name}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <Empty>정보가 없어요.</Empty>
-            )}
-          </Card>
-          <Card title="KR 서버 상태">
-            {r.status ? (
-              r.status.maintenances.length + r.status.incidents.length === 0 ? (
-                <Empty>점검이나 장애 소식이 없어요.</Empty>
-              ) : (
-                <div className="list">
-                  {[...r.status.maintenances.map((x: any) => ({ ...x, kind: '점검' })), ...r.status.incidents.map((x: any) => ({ ...x, kind: '장애' }))].map((x: any) => (
-                    <div key={x.kind + x.id} className="item">
-                      <span className="badge warn">{x.kind}</span>
-                      <div className="item-main">
-                        <span style={{ fontWeight: 700 }}>{x.title}</span>
-                        {x.updates?.[0]?.text && <span className="item-sub">{x.updates[0].text}</span>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )
-            ) : (
-              <Empty>정보가 없어요.</Empty>
-            )}
-          </Card>
-        </div>
-      )}
       {r.errors?.length > 0 && <div className="muted tiny">라이엇 정보 일부를 못 가져왔어요: {r.errors.join(' / ')}</div>}
     </div>
   );
