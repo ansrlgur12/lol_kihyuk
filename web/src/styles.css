@@ -586,3 +586,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .shuffle-btn { flex: none; background: var(--gold); color: var(--navy); border-color: var(--gold); font-weight: 800; }
 .board-tools { display: flex; justify-content: flex-end; }
 .tag-label { color: var(--muted); font-size: 11px; }
+/* 회원 한 줄 정보는 칸 너비를 고정해 줄마다 위치가 맞게 */
+.ptags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.ptags .pos { min-width: 3.6em; text-align: center; justify-content: center; }
+.ptags .pt-tier { display: inline-flex; align-items: center; gap: 4px; width: 11.5em; white-space: nowrap; }
