@@ -288,7 +288,17 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
   );
 }
 
-/** 릴레이 뽑기 화면 */
+const POS_GROUPS = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT', 'FILL'];
+
+function Face({ p, size = 34 }: { p: any; size?: number }) {
+  return p.profileIcon ? (
+    <img className="face" src={p.profileIcon} alt="" width={size} height={size} loading="lazy" />
+  ) : (
+    <span className="face" style={{ width: size, height: size }}>{p.nickname.slice(0, 1)}</span>
+  );
+}
+
+/** 릴레이 뽑기 화면. PC(디스코드 화면 공유)에서 팀 현황과 남은 멤버가 한눈에 보이게 */
 export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act: Act; myId?: string }) {
   const d = m.draft;
   const n = m.teamCount;
@@ -296,17 +306,27 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
   const pool = m.joined.filter((p: any) => !p.teamNo).sort((a: any, b: any) => b.mmr - a.mmr);
   const teams = [...Array(n)].map((_, i) => m.joined.filter((p: any) => p.teamNo === i + 1).sort((a: any, b: any) => (a.pickNo ?? 0) - (b.pickNo ?? 0)));
   const myTurn = d.turn && d.turn.pickerUserId === myId;
-  const nextUp = d.order[d.picksMade + 1];
+  const upcoming = d.order.slice(d.picksMade, d.picksMade + 8);
+  const pick = (p: any) => act(() => post(`/matches/${m.id}/draft/pick/${p.userId}`), `${p.nickname}님을 ${d.turn.teamNo}팀으로 뽑았어요`);
+
   return (
-    <>
+    <div className="draft-wide">
       {!d.done ? (
         <div className={`turn-banner ${teamSide(d.turn.teamNo)}${myTurn ? ' mine' : ''}`}>
-          <div className="small">
-            {d.turn.round}라운드 · {d.picksMade + 1}/{d.total}번째 뽑기
+          <div className="turn-main">
+            <div className="small">
+              {d.turn.round}라운드 · {d.picksMade + 1}/{d.total}번째
+            </div>
+            <b className="turn-who">
+              <span className={`turn-team ${teamSide(d.turn.teamNo)}`}>{d.turn.teamNo}팀</span> {myTurn ? '내 차례예요' : `${d.turn.pickerNickname}님 차례`}
+            </b>
           </div>
-          <b className="turn-who">{myTurn ? '내 차례예요' : `${d.turn.pickerNickname}님 차례`}</b>
-          <div className="small">
-            {d.turn.teamNo}팀{nextUp ? ` · 다음은 ${nextUp.teamNo}팀` : ''}
+          <div className="turn-order" aria-label="뽑는 순서">
+            {upcoming.map((o: any, i: number) => (
+              <span key={o.pick} className={`order-chip ${teamSide(o.teamNo)}${i === 0 ? ' now' : ''}`}>
+                {o.teamNo}
+              </span>
+            ))}
           </div>
         </div>
       ) : (
@@ -315,60 +335,81 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
         </div>
       )}
 
-      <div className="draft-teams">
-        {teams.map((list, i) => (
-          <div key={i} className={`draft-team team-${teamSide(i + 1)}${d.turn?.teamNo === i + 1 ? ' active' : ''}`}>
-            <div className="team-head">
-              <span className="team-name">{i + 1}팀</span>
-              <span className="small">
-                {RATING_SHORT} <b>{list.reduce((s: number, p: any) => s + p.mmr, 0)}</b>
-              </span>
-            </div>
-            {list.map((p: any) => (
-              <div key={p.userId} className={`draft-member${d.turn?.pickerUserId === p.userId ? ' picking' : ''}`}>
-                <span className="pick-no">{p.isCaptain ? '팀장' : p.pickNo}</span>
-                <span className="grow col">
-                  <b className="ellipsis small">{p.nickname}</b>
-                  <span className="tiny muted">
-                    <Pos p={p.mainPosition} /> <TierBadge tier={p.soloTier} rank={p.soloRank} /> · {p.mmr}
-                  </span>
+      <section className="board-teams" style={{ ['--cols' as any]: n }}>
+        {teams.map((list, i) => {
+          const no = i + 1;
+          const sum = list.reduce((s: number, p: any) => s + p.mmr, 0);
+          return (
+            <div key={no} className={`board-team team-${teamSide(no)}${d.turn?.teamNo === no ? ' active' : ''}`}>
+              <div className="board-team-head">
+                <b>{no}팀</b>
+                <span>
+                  {RATING_SHORT} {sum}
+                  {list.length > 0 && <em> · 평균 {Math.round(sum / list.length)}</em>}
                 </span>
               </div>
-            ))}
-            {[...Array(5 - list.length)].map((_, k) => <div key={k} className="draft-member empty" />)}
-          </div>
-        ))}
-      </div>
+              {list.map((p: any) => (
+                <div key={p.userId} className={`board-slot${d.turn?.pickerUserId === p.userId ? ' picking' : ''}`}>
+                  <span className="slot-no">{p.isCaptain ? '팀장' : p.pickNo}</span>
+                  <Face p={p} size={30} />
+                  <span className="slot-body">
+                    <b className="ellipsis">{p.nickname}</b>
+                    <span className="slot-meta">
+                      <Pos p={p.mainPosition} /> <Pos p={p.subPosition} dim /> <TierBadge tier={p.soloTier} rank={p.soloRank} />
+                    </span>
+                  </span>
+                  <span className="slot-mmr">{p.mmr}</span>
+                </div>
+              ))}
+              {[...Array(5 - list.length)].map((_, k) => (
+                <div key={k} className="board-slot empty" />
+              ))}
+            </div>
+          );
+        })}
+      </section>
 
       {!d.done && (
-        <Card title={`남은 회원 ${pool.length}명`}>
-          <div className="list">
-            {pool.map((p: any) => (
-              <PlayerItem
-                key={p.userId}
-                p={p}
-                end={
-                  d.canPick ? (
-                    <button className="btn small gold" disabled={busy} onClick={() => act(() => post(`/matches/${m.id}/draft/pick/${p.userId}`), `${p.nickname}님을 ${d.turn.teamNo}팀으로 뽑았어요`)}>
-                      뽑기
-                    </button>
-                  ) : null
-                }
-              />
-            ))}
+        <section className="board-pool">
+          <div className="board-pool-head">
+            <b>남은 멤버 {pool.length}명</b>
+            {perm.canManage && (
+              <span className="btn-row">
+                <button className="btn small" disabled={busy || d.picksMade === 0} onClick={() => act(() => post(`/matches/${m.id}/draft/undo`), '마지막 뽑기를 되돌렸어요')}>
+                  한 번 되돌리기
+                </button>
+                <button className="btn small danger" disabled={busy} onClick={() => confirm('뽑기를 처음부터 다시 할까요? 팀장은 그대로 남아요.') && act(() => post(`/matches/${m.id}/draft/reset`), '뽑기를 처음으로 돌렸어요')}>
+                  처음부터
+                </button>
+              </span>
+            )}
           </div>
-        </Card>
-      )}
-
-      {perm.canManage && (
-        <div className="btn-row">
-          <button className="btn small" disabled={busy || d.picksMade === 0} onClick={() => act(() => post(`/matches/${m.id}/draft/undo`), '마지막 뽑기를 되돌렸어요')}>
-            한 번 되돌리기
-          </button>
-          <button className="btn small danger" disabled={busy} onClick={() => confirm('뽑기를 처음부터 다시 할까요? 팀장은 그대로 남아요.') && act(() => post(`/matches/${m.id}/draft/reset`), '뽑기를 처음으로 돌렸어요')}>
-            처음부터
-          </button>
-        </div>
+          <div className="pool-groups">
+            {POS_GROUPS.map((pos) => {
+              const list = pool.filter((p: any) => p.mainPosition === pos);
+              return (
+                <div key={pos} className="pool-group">
+                  <div className="pool-group-head">
+                    {POSITION_LABEL[pos]} <span>{list.length}</span>
+                  </div>
+                  {list.map((p: any) => (
+                    <button key={p.userId} className={`pool-card${d.canPick ? ' can' : ''}`} disabled={!d.canPick || busy} onClick={() => pick(p)}>
+                      <Face p={p} size={36} />
+                      <span className="pool-body">
+                        <b className="ellipsis">{p.nickname}</b>
+                        <span className="slot-meta">
+                          <TierBadge tier={p.soloTier} rank={p.soloRank} /> <Pos p={p.subPosition} dim />
+                        </span>
+                      </span>
+                      <span className="pool-mmr">{p.mmr}</span>
+                    </button>
+                  ))}
+                  {!list.length && <div className="pool-empty">-</div>}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {d.done && perm.canManage && (
@@ -381,7 +422,7 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
           <TeamsEditor m={m} slots={savedSlots(m)} readOnly />
         </Card>
       )}
-    </>
+    </div>
   );
 }
 

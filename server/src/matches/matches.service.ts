@@ -5,7 +5,7 @@ import { initialMmrFromTier } from '../domain/mmr';
 import { LANES } from '../domain/positions';
 import { draftOrder, draftTurn, proposeMultiTeams, TEAM_SIZE, teamCount, type TeamPlayer } from '../domain/teams';
 import { PrismaService } from '../prisma/prisma.service';
-import { DdragonService } from '../riot/ddragon.service';
+import { DdragonService, profileIconUrl } from '../riot/ddragon.service';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
 import type { CreateMatchDto, SlotDto, UpdateMatchDto } from './matches.dto';
@@ -184,6 +184,7 @@ export class MatchesService {
       mainPosition: m.status === 'OPEN' ? p.user.mainPosition : p.mainPositionAtLock ?? p.user.mainPosition,
       subPosition: m.status === 'OPEN' ? p.user.subPosition : p.subPositionAtLock ?? p.user.subPosition,
       tierScore: tierScoreOf(p.user),
+      profileIcon: profileIconUrl(p.user.profileIconId),
       entryStatus: p.entryStatus,
       joinedAt: p.joinedAt,
       team: p.team,
