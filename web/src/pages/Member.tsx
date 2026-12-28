@@ -67,6 +67,8 @@ export default function MemberPage() {
         {r && !r.available && <p className="muted tiny">{r.reason}</p>}
       </Card>
 
+      {s.performance && <PerformanceCard p={s.performance} />}
+
       <Card title="최근 10경기" right={<span className="muted tiny">내전 기록</span>}>
         {s.recent.length ? (
           <div>
@@ -240,5 +242,54 @@ function RankBox({ title, q }: { title: string; q: any }) {
         <b className="muted">언랭</b>
       )}
     </div>
+  );
+}
+
+function PerfTiles({ d, lastLabel, lastValue }: { d: any; lastLabel: string; lastValue: number }) {
+  const v = (x: any, f?: (n: number) => string) => (x === null || x === undefined ? '-' : f ? f(x) : String(x));
+  const tiles: [string, string][] = [
+    [v(d.winRate, (n) => `${n}%`), '승률'],
+    [d.perfect ? 'Perfect' : v(d.kda, (n) => n.toFixed(2)), '평균 KDA'],
+    [v(d.avgDamage, (n) => n.toLocaleString()), '평균 피해량'],
+    [v(d.dpm, (n) => n.toLocaleString()), 'DPM'],
+    [v(d.csPerMin, (n) => n.toFixed(2)), 'CS/분'],
+    [v(d.avgCs, (n) => n.toFixed(1)), '평균 CS'],
+    [v(d.avgDeaths, (n) => n.toFixed(1)), '평균 데스'],
+    [String(lastValue), lastLabel],
+  ];
+  return (
+    <div className="perf-grid">
+      {tiles.map(([val, label]) => (
+        <div key={label} className="perf-tile">
+          <b>{val}</b>
+          <span>{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PerformanceCard({ p }: { p: any }) {
+  const [tab, setTab] = useState<'recent20' | 'days30' | 'all'>('recent20');
+  const d = p[tab];
+  return (
+    <Card title="전적">
+      <div className="seg" style={{ marginBottom: 10 }}>
+        {(
+          [
+            ['recent20', '최근 20경기'],
+            ['days30', '최근 30일'],
+            ['all', '전체 저장 전적'],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <PerfTiles d={d} lastLabel="분석 경기" lastValue={d.analyzed} />
+      <h4 className="perf-sub">전체 누적 기록</h4>
+      <PerfTiles d={p.all} lastLabel="전체 경기" lastValue={p.all.games} />
+    </Card>
   );
 }
