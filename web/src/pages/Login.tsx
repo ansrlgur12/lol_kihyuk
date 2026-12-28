@@ -32,7 +32,6 @@ export default function LoginPage() {
     <div className="auth">
       <div className="auth-hero">
         <Brand />
-        <p>우리 클랜 내전 기록실</p>
       </div>
       <div className="card">
         <form onSubmit={submit} className="form">
