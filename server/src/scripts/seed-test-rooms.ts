@@ -1,5 +1,5 @@
 /**
- * 팀 나누기 화면 시험용: 시험 회원 29명과 10·20·30명이 다 찬 내전 방 3개를 만든다.
+ * 팀 나누기 화면 시험용: 시험 회원 34명과 10·20·30명이 다 차고 대기 5명씩 있는 내전 방 3개를 만든다.
  * 방장은 HOST_LOGIN_ID(없으면 첫 관리자)이고, 방장도 참가자로 들어간다.
  *
  *   npm run seed:test-rooms            만들기 (이미 있으면 지우고 다시)
@@ -21,6 +21,7 @@ const TIERS: [Tier | null, Division | null][] = [
   ['EMERALD', 'IV'], ['PLATINUM', 'I'], [null, null], ['DIAMOND', 'IV'], ['GOLD', 'II'], ['SILVER', 'I'], ['PLATINUM', 'IV'], ['BRONZE', 'III'],
   ['MASTER', null], ['EMERALD', 'III'], ['GOLD', 'III'], ['SILVER', 'III'], ['PLATINUM', 'II'], ['IRON', 'I'], ['DIAMOND', 'III'], ['GOLD', 'IV'],
   ['EMERALD', 'II'], ['SILVER', 'II'], ['PLATINUM', 'III'], ['BRONZE', 'IV'], ['GOLD', 'I'],
+  ['DIAMOND', 'I'], ['SILVER', 'III'], ['GOLD', 'II'], ['EMERALD', 'III'], ['BRONZE', 'II'],
 ];
 
 async function clean(prisma: PrismaClient) {
@@ -102,14 +103,18 @@ async function main() {
         capacity,
         teamMode,
         createdById: host.id,
-        memo: '팀 나누기 시험용 방이에요. 다 쓰면 seed:test-rooms -- --clean 으로 지워 주세요',
+        memo: '팀 나누기 시험용 방이에요. 다 쓰면 server 폴더에서 npm run seed:test-rooms -- --clean 으로 지워 주세요',
       },
     });
     const members = [host, ...testers.slice(0, capacity - 1)];
     for (const [i, u] of members.entries()) {
       await prisma.matchParticipant.create({ data: { matchId: m.id, userId: u.id, entryStatus: 'JOINED', joinedAt: new Date(Date.now() - (members.length - i) * 1000) } });
     }
-    console.log(`방 ${m.id}: ${m.title} (${members.length}명)`);
+    const waiters = testers.slice(capacity - 1, capacity + 4);
+    for (const [i, u] of waiters.entries()) {
+      await prisma.matchParticipant.create({ data: { matchId: m.id, userId: u.id, entryStatus: 'WAITING', joinedAt: new Date(Date.now() + (i + 1) * 1000) } });
+    }
+    console.log(`방 ${m.id}: ${m.title} (${members.length}명, 대기 ${waiters.length}명)`);
   }
   console.log(`방장: ${host.nickname}`);
   await prisma.$disconnect();
