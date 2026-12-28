@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { get, post, put } from '../api';
+import { get, patch, post, put } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
@@ -8,13 +8,7 @@ import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBadge, TierBadge } from '../components/ui';
 import { dateTime, duration, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import { PICK_LABEL } from './Matches';
-
-interface Slot {
-  userId: string;
-  team: 'BLUE' | 'RED';
-  position: string;
-}
-type Act = (fn: () => Promise<any>, ok?: string) => Promise<any>;
+import { AutoTeams, CaptainSetup, DraftBoard, GamesList, RosterCard, TEAM_MODE_LABEL, type Act } from '../components/TeamForming';
 
 export default function MatchDetailPage() {
   const { id } = useParams();
@@ -22,6 +16,16 @@ export default function MatchDetailPage() {
   const toast = useToast();
   const { data: m, error, loading, reload, setData } = useFetch<any>(`/matches/${id}`);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  // 릴레이 뽑기 중에는 다른 사람이 뽑은 결과가 바로 보이게 3초마다 새로 불러온다
+  useEffect(() => {
+    if (m?.status !== 'DRAFTING') return;
+    const t = setInterval(() => {
+      if (!document.hidden && !busy) get(`/matches/${id}`).then(setData, () => {});
+    }, 3000);
+    return () => clearInterval(t);
+  }, [m?.status, id, busy, setData]);
 
   const act: Act = async (fn, ok) => {
     setBusy(true);
@@ -43,10 +47,15 @@ export default function MatchDetailPage() {
   if (error) return <ErrorBox error={error} />;
   if (!m) return null;
   const perm = m.permissions;
+  const multi = !m.parent && m.capacity > 10;
 
   return (
     <div className="stack">
-      <Link to="/matches" className="small">‹ 내전 목록</Link>
+      {m.parent ? (
+        <Link to={`/matches/${m.parent.id}`} className="small">‹ {m.parent.title}</Link>
+      ) : (
+        <Link to="/matches" className="small">‹ 내전 목록</Link>
+      )}
       <Card>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />
@@ -55,22 +64,24 @@ export default function MatchDetailPage() {
         <h2 style={{ margin: '8px 0 4px' }}>{m.title}</h2>
         <div className="meta">
           <span>만든 사람 {m.createdBy.nickname}</span>
+          {!m.parent && <span>{m.capacity}명 · {m.teamCount}팀</span>}
+          {!m.parent && <span>{TEAM_MODE_LABEL[m.teamMode]}</span>}
           <span>{PICK_LABEL[m.pickType] || m.pickType}</span>
         </div>
         {m.memo && <p className="memo">{m.memo}</p>}
         {m.status === 'OPEN' && (
           <div className="fill-line" style={{ marginTop: 10 }}>
-            <Bar value={m.joined.length} max={10} tone="primary" />
+            <Bar value={m.joined.length} max={m.capacity} tone="primary" />
             <span>
-              {m.joined.length}/10{m.waiting.length ? ` · 대기 ${m.waiting.length}` : ''}
+              {m.joined.length}/{m.capacity}{m.waiting.length ? ` · 대기 ${m.waiting.length}` : ''}
             </span>
           </div>
         )}
         {(perm.canJoin || perm.canLeave) && (
           <div className="btn-row" style={{ marginTop: 12 }}>
             {perm.canJoin && (
-              <button className="btn primary" disabled={busy} onClick={() => act(() => post(`/matches/${id}/join`), m.joined.length >= 10 ? '대기자로 신청했어요' : '참가 신청했어요')}>
-                {m.joined.length >= 10 ? '대기 신청' : '참가 신청'}
+              <button className="btn primary" disabled={busy} onClick={() => act(() => post(`/matches/${id}/join`), m.joined.length >= m.capacity ? '대기자로 신청했어요' : '참가 신청했어요')}>
+                {m.joined.length >= m.capacity ? '대기 신청' : '참가 신청'}
               </button>
             )}
             {perm.canLeave && (
@@ -81,10 +92,13 @@ export default function MatchDetailPage() {
           </div>
         )}
         {m.me?.entryStatus === 'WAITING' && <p className="muted small">대기자예요. 참가자가 취소하면 순서대로 들어가요.</p>}
-        {perm.canManage && (m.status === 'OPEN' || m.status === 'LOCKED') && (
+        {perm.canManage && !m.parent && ['OPEN', 'DRAFTING', 'LOCKED'].includes(m.status) && (
           <details style={{ marginTop: 8 }}>
             <summary>관리 메뉴</summary>
             <div className="btn-row" style={{ marginTop: 6 }}>
+              <button className="btn small" onClick={() => setEditing(!editing)}>
+                {editing ? '설정 닫기' : '방 설정'}
+              </button>
               {m.status === 'LOCKED' && (
                 <button className="btn small" disabled={busy} onClick={() => confirm('팀 확정을 풀까요? 대회 코드도 다시 만들어야 해요.') && act(() => post(`/matches/${id}/unlock`), '팀 확정을 풀었어요')}>
                   팀 확정 풀기
@@ -98,182 +112,80 @@ export default function MatchDetailPage() {
         )}
       </Card>
 
-      {m.status === 'OPEN' && <OpenSection m={m} busy={busy} act={act} />}
-      {m.status === 'LOCKED' && <LockedSection m={m} busy={busy} act={act} isAdmin={me?.role === 'ADMIN'} />}
-      {m.status === 'COMPLETED' && <CompletedSection m={m} isAdmin={me?.role === 'ADMIN'} act={act} busy={busy} />}
+      {editing && perm.canManage && <SettingsCard m={m} busy={busy} act={act} onDone={() => setEditing(false)} />}
+
+      {m.status === 'OPEN' && <RosterCard m={m} busy={busy} act={act} />}
+      {m.status === 'OPEN' && perm.canManage && m.teamMode === 'AUTO' && <AutoTeams m={m} busy={busy} act={act} />}
+      {m.status === 'OPEN' && perm.canManage && m.teamMode === 'RELAY' && <CaptainSetup m={m} busy={busy} act={act} />}
+      {m.status === 'DRAFTING' && <DraftBoard m={m} busy={busy} act={act} myId={me?.id} />}
+      {multi && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <GamesList m={m} />}
+      {!multi && m.status === 'LOCKED' && <LockedSection m={m} busy={busy} act={act} isAdmin={me?.role === 'ADMIN'} />}
+      {!multi && m.status === 'COMPLETED' && <CompletedSection m={m} isAdmin={me?.role === 'ADMIN'} act={act} busy={busy} />}
     </div>
   );
 }
 
-function PlayerItem({ p, end }: { p: any; end?: React.ReactNode }) {
-  return (
-    <div className="item">
-      <div className="item-main">
-        <Link to={`/members/${p.userId}`} className="item-title" style={{ color: 'var(--text)' }}>
-          {p.nickname}
-        </Link>
-        <span className="item-sub">
-          <Pos p={p.mainPosition} /> <Pos p={p.subPosition} dim /> <TierBadge tier={p.soloTier} rank={p.soloRank} />
-          {p.games < 10 && <span className="tiny">내전 {p.games}판</span>}
-        </span>
-      </div>
-      <div className="item-end">
-        <span className="mmr">{p.mmr}</span>
-        {end}
-      </div>
-    </div>
-  );
+function toLocalInput(v: string) {
+  const d = new Date(v);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function OpenSection({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
-  const toast = useToast();
-  const perm = m.permissions;
-  const full = m.joined.length === 10;
-  const savedSlots: Slot[] = m.joined.filter((p: any) => p.team && p.position).map((p: any) => ({ userId: p.userId, team: p.team, position: p.position }));
-  const [slots, setSlots] = useState<Slot[] | null>(savedSlots.length === 10 ? savedSlots : null);
-  const [proposals, setProposals] = useState<any[] | null>(null);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const byId = useMemo(() => new Map<string, any>(m.joined.map((p: any) => [p.userId, p])), [m]);
-
-  useEffect(() => {
-    if (savedSlots.length !== 10) setSlots(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m.joined.length]);
-
-  function applyProposal(pr: any, i: number) {
-    setSlots([
-      ...pr.blue.map((s: any) => ({ userId: s.userId, team: 'BLUE' as const, position: s.position })),
-      ...pr.red.map((s: any) => ({ userId: s.userId, team: 'RED' as const, position: s.position })),
-    ]);
-    setChosen(i);
-    setSelected(null);
+/** 방 설정 (방장·관리자). 인원·방식·픽 방식은 참가 신청 중에만 */
+function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Act; onDone: () => void }) {
+  const [f, setF] = useState({ title: m.title, scheduledAt: toLocalInput(m.scheduledAt), memo: m.memo || '', capacity: m.capacity, teamMode: m.teamMode, pickType: m.pickType });
+  const open = m.status === 'OPEN';
+  async function save() {
+    const body: any = { title: f.title, scheduledAt: new Date(f.scheduledAt).toISOString(), memo: f.memo };
+    if (open) Object.assign(body, { capacity: Number(f.capacity), teamMode: f.teamMode, pickType: f.pickType });
+    const structural = open && (Number(f.capacity) !== m.capacity || f.teamMode !== m.teamMode);
+    if (structural && !confirm('인원이나 팀 방식을 바꾸면 짜 둔 팀과 팀장이 지워져요. 바꿀까요?')) return;
+    const r = await act(() => patch(`/matches/${m.id}`, body), '방 설정을 바꿨어요');
+    if (r) onDone();
   }
-  async function loadProposals() {
-    const r = await act(() => get(`/matches/${m.id}/balance`).then((x) => ({ proposals: x })));
-    if (r?.proposals) {
-      setProposals(r.proposals);
-      applyProposal(r.proposals[0], 0);
-      toast.info('가장 균형 잡힌 조합을 골라 뒀어요');
-    }
-  }
-  function clickSlot(userId: string) {
-    if (!slots) return;
-    if (!selected) return setSelected(userId);
-    if (selected === userId) return setSelected(null);
-    const a = slots.find((s) => s.userId === selected)!;
-    const b = slots.find((s) => s.userId === userId)!;
-    setSlots(slots.map((s) => (s.userId === a.userId ? { ...s, team: b.team, position: b.position } : s.userId === b.userId ? { ...s, team: a.team, position: a.position } : s)));
-    setSelected(null);
-    setChosen(null);
-  }
-  const sum = (t: string) => (slots || []).filter((s) => s.team === t).reduce((acc, s) => acc + (byId.get(s.userId)?.mmr || 0), 0);
-  const penalty = (s: Slot) => {
-    const p = byId.get(s.userId);
-    if (!p || p.mainPosition === s.position || p.mainPosition === 'FILL') return 0;
-    if (p.subPosition === s.position || p.subPosition === 'FILL') return 1;
-    return 2;
-  };
-
   return (
-    <>
-      <Card title={`참가자 ${m.joined.length}/10`}>
-        {m.joined.length ? (
-          <div className="list">
-            {m.joined.map((p: any) => (
-              <PlayerItem
-                key={p.userId}
-                p={p}
-                end={perm.canManage && <button className="expand-btn" disabled={busy} onClick={() => confirm(`${p.nickname} 회원을 뺄까요?`) && act(() => post(`/matches/${m.id}/kick/${p.userId}`), '참가자에서 뺐어요')}>빼기</button>}
-              />
-            ))}
-          </div>
-        ) : (
-          <Empty>아직 신청한 회원이 없어요.</Empty>
-        )}
-        {m.waiting.length > 0 && (
-          <>
-            <h4>대기자</h4>
-            <div className="list">
-              {m.waiting.map((p: any, i: number) => <PlayerItem key={p.userId} p={p} end={<span className="tiny muted">대기 {i + 1}번</span>} />)}
-            </div>
-          </>
-        )}
-      </Card>
-
-      {perm.canManage && (
-        <Card title="팀 나누기">
-          {!full ? (
-            <Empty>참가자가 10명이 되면 팀을 나눌 수 있어요.</Empty>
-          ) : (
-            <>
-              <button className="btn soft block" disabled={busy} onClick={loadProposals}>
-                <Icon name="refresh" size={16} /> {proposals ? '추천 다시 받기' : `${RATING}·포지션으로 팀 추천 받기`}
-              </button>
-              {proposals && (
-                <div className="chips" style={{ marginTop: 10 }}>
-                  {proposals.map((pr, i) => (
-                    <button key={i} className={`proposal${chosen === i ? ' active' : ''}`} onClick={() => applyProposal(pr, i)}>
-                      <b className="small">추천 {i + 1}</b>
-                      <div className="tiny muted">
-                        {RATING_SHORT} 차이 {pr.mmrDiff} · 포지션 벌점 {pr.bluePenalty + pr.redPenalty}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {slots && (
-                <>
-                  <p className="muted small">두 명을 차례로 누르면 자리를 맞바꿔요. 노란 줄은 부 포지션, 빨간 줄은 주·부 포지션이 아닌 자리예요.</p>
-                  <div className="teams">
-                    {(['BLUE', 'RED'] as const).map((team) => (
-                      <div key={team} className={`team team-${team.toLowerCase()}`}>
-                        <div className="team-head">
-                          <span className="team-name">{team === 'BLUE' ? '블루' : '레드'}</span>
-                          <span className="small">{RATING_SHORT} 합 <b>{sum(team)}</b></span>
-                        </div>
-                        {LANES.map((lane) => {
-                          const s = slots.find((x) => x.team === team && x.position === lane);
-                          const p = s && byId.get(s.userId);
-                          if (!s || !p) return <div key={lane} className="slot empty">{POSITION_LABEL[lane]}</div>;
-                          return (
-                            <button key={lane} className={`slot ${selected === s.userId ? 'selected' : ''} pen-${penalty(s)}`} onClick={() => clickSlot(s.userId)}>
-                              <span className="lane"><Pos p={lane} /></span>
-                              <span className="grow col">
-                                <b className="ellipsis small">{p.nickname}</b>
-                                <span className="tiny muted">
-                                  {POSITION_LABEL[p.mainPosition]} / {POSITION_LABEL[p.subPosition]}
-                                </span>
-                              </span>
-                              <b className="small">{p.mmr}</b>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="balance-line">
-                    {RATING_SHORT} 합 차이 <b>{Math.abs(sum('BLUE') - sum('RED'))}</b>
-                  </div>
-                  <div className="btn-row">
-                    <button className="btn" disabled={busy} onClick={() => act(() => put(`/matches/${m.id}/teams`, { slots }), '팀을 저장했어요')}>
-                      저장
-                    </button>
-                    <button
-                      className="btn primary"
-                      disabled={busy}
-                      onClick={() => confirm(`이 팀으로 확정할까요? 지금 ${RATING}으로 계산하고 참가 신청이 마감돼요.`) && act(() => post(`/matches/${m.id}/lock`, { slots }), '팀을 확정했어요')}
-                    >
-                      팀 확정
-                    </button>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </Card>
-      )}
-    </>
+    <Card title="방 설정">
+      <div className="form">
+        <label>
+          제목
+          <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        </label>
+        <div className="form-grid">
+          <label>
+            일시
+            <input type="datetime-local" value={f.scheduledAt} onChange={(e) => setF({ ...f, scheduledAt: e.target.value })} />
+          </label>
+          <label>
+            인원
+            <select value={f.capacity} disabled={!open} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })}>
+              <option value={10}>10명 · 2팀</option>
+              <option value={20}>20명 · 4팀</option>
+              <option value={30}>30명 · 6팀</option>
+            </select>
+          </label>
+          <label>
+            팀 나누기
+            <select value={f.teamMode} disabled={!open} onChange={(e) => setF({ ...f, teamMode: e.target.value })}>
+              <option value="AUTO">자동 배정</option>
+              <option value="RELAY">릴레이 뽑기</option>
+            </select>
+          </label>
+          <label>
+            픽 방식
+            <select value={f.pickType} disabled={!open} onChange={(e) => setF({ ...f, pickType: e.target.value })}>
+              {Object.entries(PICK_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+        </div>
+        <label>
+          메모
+          <input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} />
+        </label>
+        <button className="btn primary block" disabled={busy} onClick={save}>
+          저장
+        </button>
+      </div>
+    </Card>
   );
 }
 

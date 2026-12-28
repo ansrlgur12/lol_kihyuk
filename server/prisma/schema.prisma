@@ -61,6 +61,7 @@ enum Role {
 
 enum MatchStatus {
   OPEN
+  DRAFTING
   LOCKED
   COMPLETED
   CANCELED
@@ -162,16 +163,26 @@ model Match {
   lockedAt          DateTime?   @map("locked_at")
   completedAt       DateTime?   @map("completed_at")
   memo              String?     @db.Text
+  // 방 인원 10·20·30명. 5명씩 팀이 되고(2·4·6팀), 두 팀씩 한 경기를 한다
+  capacity          Int         @default(10)
+  // AUTO: 레이팅·티어·포지션으로 자동 배정, RELAY: 팀장부터 릴레이로 뽑기
+  teamMode          String      @default("AUTO") @map("team_mode") @db.VarChar(10)
+  // 20·30명 방은 팀 확정 때 경기마다 하위 내전(10명)을 만든다
+  parentId          BigInt?     @map("parent_id")
+  gameNo            Int?        @map("game_no")
   seasonId          Int?        @map("season_id")
   createdAt         DateTime    @default(now()) @map("created_at")
   updatedAt         DateTime    @updatedAt @map("updated_at")
 
   createdBy    User               @relation("MatchCreatedBy", fields: [createdById], references: [id])
+  parent       Match?             @relation("MatchGames", fields: [parentId], references: [id])
+  games        Match[]            @relation("MatchGames")
   participants MatchParticipant[]
   mmrHistory   MmrHistory[]
 
   @@index([status, scheduledAt])
   @@index([tournamentCode])
+  @@index([parentId])
   @@map("matches")
 }
 
@@ -183,6 +194,11 @@ model MatchParticipant {
   joinedAt     DateTime     @default(now()) @map("joined_at")
   team         Team?
   position     Position?
+  // 팀 짜는 중의 팀 번호(1부터). 릴레이 뽑기에서 팀장 여부와 뽑힌 순서(팀장 0)도 둔다
+  teamNo       Int?         @map("team_no")
+  isCaptain    Boolean      @default(false) @map("is_captain")
+  pickNo       Int?         @map("pick_no")
+  pickedById   BigInt?      @map("picked_by")
   // 팀 확정 때 그 회원의 주·부 포지션을 함께 저장한다 (확정 뒤 포지션을 바꿔도 점수 계산은 그대로)
   mainPositionAtLock Position? @map("main_position_at_lock")
   subPositionAtLock  Position? @map("sub_position_at_lock")

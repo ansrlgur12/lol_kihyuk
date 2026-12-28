@@ -49,7 +49,7 @@ export default function HomePage() {
                     <span className="item-sub">{dateTime(m.scheduledAt)}</span>
                   </div>
                   <div className="item-end">
-                    {m.status === 'OPEN' ? <b>{m.joined}/10</b> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}
+                    {m.status === 'OPEN' ? <b>{m.joined}/{m.capacity ?? 10}</b> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}
                   </div>
                 </Link>
               ))}

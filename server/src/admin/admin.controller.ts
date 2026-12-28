@@ -33,7 +33,7 @@ export class AdminController {
     const [pending, nicknameRequests, lockedMatches] = await Promise.all([
       this.prisma.user.count({ where: { status: 'PENDING' } }),
       this.prisma.nicknameRequest.count({ where: { status: 'PENDING' } }),
-      this.prisma.match.count({ where: { status: 'LOCKED' } }),
+      this.prisma.match.count({ where: { status: 'LOCKED', games: { none: {} } } }),
     ]);
     return {
       pending,

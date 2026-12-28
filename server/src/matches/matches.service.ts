@@ -1,15 +1,27 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Match, MatchParticipant, Position, User } from '@prisma/client';
-import { proposeTeams } from '../domain/balance';
+import { bestAssignment } from '../domain/balance';
+import { initialMmrFromTier } from '../domain/mmr';
 import { LANES } from '../domain/positions';
+import { draftOrder, draftTurn, proposeMultiTeams, TEAM_SIZE, teamCount, type TeamPlayer } from '../domain/teams';
 import { PrismaService } from '../prisma/prisma.service';
 import { DdragonService } from '../riot/ddragon.service';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
-import type { CreateMatchDto, SlotDto } from './matches.dto';
+import type { CreateMatchDto, SlotDto, UpdateMatchDto } from './matches.dto';
 
-export const MAX_PLAYERS = 10;
-type MatchWithParts = Match & { participants: (MatchParticipant & { user: User })[]; createdBy: User };
+type MatchWithParts = Match & {
+  participants: (MatchParticipant & { user: User })[];
+  createdBy: User;
+  parent: Match | null;
+  games: Match[];
+};
+
+/** 티어 점수: 현재 솔로 랭크 티어를 800~1500 점수로. 언랭·조회 실패면 내전레이팅을 그대로 쓴다 */
+export function tierScoreOf(u: User) {
+  return u.soloTier ? initialMmrFromTier(u.soloTier, u.soloRank) : u.mmr;
+}
+const teamColor = (teamNo: number) => (teamNo % 2 === 1 ? 'BLUE' : 'RED');
 
 @Injectable()
 export class MatchesService {
@@ -24,10 +36,35 @@ export class MatchesService {
   async load(id: string): Promise<MatchWithParts> {
     const m = await this.prisma.match.findUnique({
       where: { id: BigInt(id) },
-      include: { participants: { include: { user: true }, orderBy: { joinedAt: 'asc' } }, createdBy: true },
+      include: {
+        participants: { include: { user: true }, orderBy: { joinedAt: 'asc' } },
+        createdBy: true,
+        parent: true,
+        games: { orderBy: { gameNo: 'asc' } },
+      },
     });
     if (!m) throw new NotFoundException('내전을 찾을 수 없어요');
     return m;
+  }
+
+  /** 경기 여러 판으로 나뉘는 방(20·30명)인지 */
+  private isMultiRoom(m: Match) {
+    return !m.parentId && m.capacity > 10;
+  }
+
+  /** 릴레이 뽑기 진행 상황 */
+  private draftState(m: MatchWithParts) {
+    const n = teamCount(m.capacity);
+    const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
+    const captains = joined.filter((p) => p.isCaptain).sort((a, b) => (a.teamNo ?? 99) - (b.teamNo ?? 99));
+    const picksMade = joined.filter((p) => (p.pickNo ?? 0) > 0).length;
+    const turn = m.status === 'DRAFTING' ? draftTurn(n, picksMade) : null;
+    let picker: (typeof joined)[number] | null = null;
+    if (turn) {
+      const team = joined.filter((p) => p.teamNo === turn.teamNo);
+      picker = team.sort((a, b) => (b.pickNo ?? 0) - (a.pickNo ?? 0))[0] ?? null;
+    }
+    return { n, joined, captains, picksMade, total: n * (TEAM_SIZE - 1), turn, picker, done: m.status === 'DRAFTING' && !turn };
   }
 
   canManage(m: Match, user: User) {
@@ -38,12 +75,18 @@ export class MatchesService {
   }
 
   async list(status?: string) {
-    const where = status && ['OPEN', 'LOCKED', 'COMPLETED', 'CANCELED'].includes(status) ? { status: status as any } : {};
+    const where: any = { parentId: null };
+    if (status === 'OPEN') where.status = { in: ['OPEN', 'DRAFTING'] };
+    else if (status && ['LOCKED', 'COMPLETED', 'CANCELED'].includes(status)) where.status = status;
     const list = await this.prisma.match.findMany({
       where,
       orderBy: [{ scheduledAt: 'desc' }],
       take: 100,
-      include: { createdBy: { select: { nickname: true } }, participants: { where: { entryStatus: { in: ['JOINED', 'WAITING'] } }, select: { entryStatus: true, userId: true } } },
+      include: {
+        createdBy: { select: { nickname: true } },
+        participants: { where: { entryStatus: { in: ['JOINED', 'WAITING'] } }, select: { entryStatus: true, userId: true } },
+        games: { select: { status: true, resultReadyAt: true } },
+      },
     });
     return list.map((m) => ({
       id: m.id.toString(),
@@ -56,7 +99,11 @@ export class MatchesService {
       waiting: m.participants.filter((p) => p.entryStatus === 'WAITING').length,
       blueMmrSum: m.blueMmrSum,
       redMmrSum: m.redMmrSum,
-      resultReady: !!m.resultReadyAt,
+      resultReady: !!m.resultReadyAt || m.games.some((g) => g.status === 'LOCKED' && g.resultReadyAt),
+      capacity: m.capacity,
+      teamMode: m.teamMode,
+      gamesTotal: m.games.length,
+      gamesDone: m.games.filter((g) => g.status === 'COMPLETED').length,
     }));
   }
 
@@ -64,9 +111,60 @@ export class MatchesService {
     const when = new Date(dto.scheduledAt);
     if (isNaN(when.getTime())) throw new BadRequestException('경기 일시가 올바르지 않아요');
     const m = await this.prisma.match.create({
-      data: { title: dto.title.trim(), scheduledAt: when, memo: dto.memo?.trim() || null, pickType: dto.pickType || 'TOURNAMENT_DRAFT', createdById: user.id },
+      data: {
+        title: dto.title.trim(),
+        scheduledAt: when,
+        memo: dto.memo?.trim() || null,
+        pickType: dto.pickType || 'TOURNAMENT_DRAFT',
+        capacity: dto.capacity || 10,
+        teamMode: dto.teamMode || 'AUTO',
+        createdById: user.id,
+      },
     });
     return { id: m.id.toString() };
+  }
+
+  /** 방 설정 바꾸기. 인원·방식은 참가 신청 중에만 바꿀 수 있고, 바꾸면 짜 둔 팀은 지운다 */
+  async update(id: string, dto: UpdateMatchDto, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.parentId) throw new BadRequestException('경기 설정은 방에서 바꿔 주세요');
+    if (m.status === 'COMPLETED' || m.status === 'CANCELED') throw new BadRequestException('끝났거나 취소된 내전이에요');
+    const data: any = {};
+    if (dto.title !== undefined) data.title = dto.title.trim();
+    if (dto.memo !== undefined) data.memo = dto.memo.trim() || null;
+    if (dto.scheduledAt !== undefined) {
+      const when = new Date(dto.scheduledAt);
+      if (isNaN(when.getTime())) throw new BadRequestException('경기 일시가 올바르지 않아요');
+      data.scheduledAt = when;
+    }
+    const structural = (dto.capacity !== undefined && dto.capacity !== m.capacity) || (dto.teamMode !== undefined && dto.teamMode !== m.teamMode) || (dto.pickType !== undefined && dto.pickType !== m.pickType);
+    if (structural && m.status !== 'OPEN') throw new BadRequestException('인원·팀 방식·픽 방식은 참가 신청 중에만 바꿀 수 있어요');
+    if (dto.capacity !== undefined) data.capacity = dto.capacity;
+    if (dto.teamMode !== undefined) data.teamMode = dto.teamMode;
+    if (dto.pickType !== undefined) data.pickType = dto.pickType;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM matches WHERE id = ${m.id} FOR UPDATE`;
+      await tx.match.update({ where: { id: m.id }, data });
+      if (m.games.length && (data.title || data.scheduledAt)) {
+        for (const g of m.games) {
+          await tx.match.update({ where: { id: g.id }, data: { title: data.title ? `${data.title} ${g.gameNo}경기` : undefined, scheduledAt: data.scheduledAt } });
+        }
+      }
+      if (structural) {
+        // 팀은 처음부터 다시. 인원이 바뀌면 신청 순서대로 참가·대기를 다시 나눈다
+        await tx.matchParticipant.updateMany({ where: { matchId: m.id }, data: { team: null, position: null, teamNo: null, pickNo: null, pickedById: null, isCaptain: false } });
+        if (dto.capacity !== undefined) {
+          const entries = m.participants.filter((p) => p.entryStatus !== 'CANCELED').sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());
+          for (const [i, p] of entries.entries()) {
+            const entryStatus = i < dto.capacity ? 'JOINED' : 'WAITING';
+            if (p.entryStatus !== entryStatus) await tx.matchParticipant.update({ where: { id: p.id }, data: { entryStatus } });
+          }
+        }
+      }
+    });
+    return this.detail(id, user);
   }
 
   async detail(id: string, viewer: User) {
@@ -85,9 +183,14 @@ export class MatchesService {
       games: p.user.games,
       mainPosition: m.status === 'OPEN' ? p.user.mainPosition : p.mainPositionAtLock ?? p.user.mainPosition,
       subPosition: m.status === 'OPEN' ? p.user.subPosition : p.subPositionAtLock ?? p.user.subPosition,
+      tierScore: tierScoreOf(p.user),
       entryStatus: p.entryStatus,
       joinedAt: p.joinedAt,
       team: p.team,
+      teamNo: p.teamNo,
+      isCaptain: p.isCaptain,
+      pickNo: p.pickNo,
+      pickedBy: p.pickedById ? m.participants.find((x) => x.userId === p.pickedById)?.user.nickname ?? null : null,
       position: p.position,
       result: p.result,
       mmrDelta: p.mmrDelta,
@@ -101,6 +204,7 @@ export class MatchesService {
     const waiting = await Promise.all(active.filter((p) => p.entryStatus === 'WAITING').map(part));
     const isParticipant = me?.entryStatus === 'JOINED';
     const manage = this.canManage(m, viewer);
+    const ds = m.teamMode === 'RELAY' ? this.draftState(m) : null;
     return {
       id: m.id.toString(),
       title: m.title,
@@ -108,6 +212,34 @@ export class MatchesService {
       status: m.status,
       memo: m.memo,
       pickType: m.pickType,
+      capacity: m.capacity,
+      teamMode: m.teamMode,
+      teamCount: teamCount(m.capacity),
+      parent: m.parent ? { id: m.parent.id.toString(), title: m.parent.title } : null,
+      gameNo: m.gameNo,
+      games: m.games.map((g) => ({
+        id: g.id.toString(),
+        gameNo: g.gameNo,
+        title: g.title,
+        status: g.status,
+        winnerTeam: g.winnerTeam,
+        blueMmrSum: g.blueMmrSum,
+        redMmrSum: g.redMmrSum,
+        resultReady: !!g.resultReadyAt,
+        hasCode: !!g.tournamentCode,
+        teams: [(g.gameNo ?? 1) * 2 - 1, (g.gameNo ?? 1) * 2],
+      })),
+      draft: ds
+        ? {
+            captains: ds.captains.map((p) => p.userId.toString()),
+            picksMade: ds.picksMade,
+            total: ds.total,
+            done: ds.done,
+            turn: ds.turn && ds.picker ? { ...ds.turn, pickerUserId: ds.picker.userId.toString(), pickerNickname: ds.picker.user.nickname } : null,
+            canPick: !!ds.turn && !!ds.picker && (manage || ds.picker.userId === viewer.id),
+            order: draftOrder(ds.n),
+          }
+        : null,
       winnerTeam: m.winnerTeam,
       blueMmrSum: m.blueMmrSum,
       redMmrSum: m.redMmrSum,
@@ -123,8 +255,8 @@ export class MatchesService {
       permissions: {
         canManage: manage,
         isAdmin: viewer.role === 'ADMIN',
-        canJoin: m.status === 'OPEN' && (!me || me.entryStatus === 'CANCELED'),
-        canLeave: m.status === 'OPEN' && !!me && me.entryStatus !== 'CANCELED',
+        canJoin: m.status === 'OPEN' && !m.parentId && (!me || me.entryStatus === 'CANCELED'),
+        canLeave: m.status === 'OPEN' && !m.parentId && !!me && me.entryStatus !== 'CANCELED',
       },
       tournament: {
         mode: this.tournament.mode,
@@ -141,12 +273,12 @@ export class MatchesService {
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${BigInt(id)} FOR UPDATE`;
       const m = await tx.match.findUnique({ where: { id: BigInt(id) } });
       if (!m) throw new NotFoundException('내전을 찾을 수 없어요');
-      if (m.status !== 'OPEN') throw new BadRequestException('참가 신청을 받는 내전이 아니에요');
+      if (m.status !== 'OPEN' || m.parentId) throw new BadRequestException('참가 신청을 받는 내전이 아니에요');
       const existing = await tx.matchParticipant.findUnique({ where: { matchId_userId: { matchId: m.id, userId: user.id } } });
       if (existing && existing.entryStatus !== 'CANCELED') throw new BadRequestException('이미 신청했어요');
       const joined = await tx.matchParticipant.count({ where: { matchId: m.id, entryStatus: 'JOINED' } });
-      const entryStatus = joined < MAX_PLAYERS ? 'JOINED' : 'WAITING';
-      const data = { entryStatus, joinedAt: new Date(), team: null, position: null } as const;
+      const entryStatus = joined < m.capacity ? 'JOINED' : 'WAITING';
+      const data = { entryStatus, joinedAt: new Date(), team: null, position: null, teamNo: null, pickNo: null, pickedById: null, isCaptain: false } as const;
       if (existing) await tx.matchParticipant.update({ where: { id: existing.id }, data });
       else await tx.matchParticipant.create({ data: { ...data, matchId: m.id, userId: user.id } });
       return { entryStatus };
@@ -158,10 +290,11 @@ export class MatchesService {
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${BigInt(id)} FOR UPDATE`;
       const m = await tx.match.findUnique({ where: { id: BigInt(id) } });
       if (!m) throw new NotFoundException('내전을 찾을 수 없어요');
+      if (m.status === 'DRAFTING') throw new BadRequestException('팀 뽑기 중에는 취소할 수 없어요. 방장에게 뽑기를 처음부터 다시 해 달라고 해 주세요');
       if (m.status !== 'OPEN') throw new BadRequestException('팀이 확정된 뒤에는 취소할 수 없어요. 만든 회원이나 관리자에게 팀 확정을 풀어 달라고 해 주세요');
       const p = await tx.matchParticipant.findUnique({ where: { matchId_userId: { matchId: m.id, userId: user.id } } });
       if (!p || p.entryStatus === 'CANCELED') throw new BadRequestException('신청하지 않은 내전이에요');
-      await tx.matchParticipant.update({ where: { id: p.id }, data: { entryStatus: 'CANCELED', team: null, position: null } });
+      await tx.matchParticipant.update({ where: { id: p.id }, data: { entryStatus: 'CANCELED', team: null, position: null, teamNo: null, pickNo: null, isCaptain: false } });
       let promoted: string | null = null;
       if (p.entryStatus === 'JOINED') {
         const next = await tx.matchParticipant.findFirst({ where: { matchId: m.id, entryStatus: 'WAITING' }, orderBy: { joinedAt: 'asc' }, include: { user: true } });
@@ -170,7 +303,8 @@ export class MatchesService {
           promoted = next.user.nickname;
         }
         // 명단이 바뀌었으니 짜 두던 팀은 지운다
-        await tx.matchParticipant.updateMany({ where: { matchId: m.id }, data: { team: null, position: null } });
+        await tx.matchParticipant.updateMany({ where: { matchId: m.id }, data: { team: null, position: null, teamNo: null, pickNo: null, pickedById: null } });
+        await tx.matchParticipant.updateMany({ where: { matchId: m.id, isCaptain: true }, data: { pickNo: 0 } });
       }
       return { ok: true, promoted };
     });
@@ -186,111 +320,278 @@ export class MatchesService {
   }
 
   // ---------- 팀 구성 ----------
+  private toTeamPlayer(p: MatchWithParts['participants'][number]): TeamPlayer {
+    return {
+      userId: p.userId.toString(),
+      nickname: p.user.nickname,
+      mmr: p.user.mmr,
+      tierScore: tierScoreOf(p.user),
+      mainPosition: p.user.mainPosition,
+      subPosition: p.user.subPosition,
+    };
+  }
+
+  private assertFull(m: MatchWithParts) {
+    const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
+    if (joined.length !== m.capacity) throw new BadRequestException(`참가자가 ${m.capacity}명이어야 해요 (지금 ${joined.length}명)`);
+    return joined;
+  }
+
+  /** 자동 배정 추천 (레이팅·티어·포지션) */
   async balance(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
-    if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중인 내전만 팀을 나눌 수 있어요');
-    const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
-    if (joined.length !== MAX_PLAYERS) throw new BadRequestException(`참가자가 10명이어야 해요 (지금 ${joined.length}명)`);
-    const proposals = proposeTeams(
-      joined.map((p) => ({
-        userId: p.userId.toString(),
-        nickname: p.user.nickname,
-        mmr: p.user.mmr,
-        mainPosition: p.user.mainPosition,
-        subPosition: p.user.subPosition,
-      })),
-      3,
-    );
+    if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중인 내전만 자동으로 팀을 나눌 수 있어요');
+    const joined = this.assertFull(m);
+    const proposals = proposeMultiTeams(joined.map((p) => this.toTeamPlayer(p)), teamCount(m.capacity), 3);
     const games = new Map(joined.map((p) => [p.userId.toString(), p.user.games]));
     return proposals.map((pr) => ({
       ...pr,
-      blue: pr.blue.map((s) => ({ ...s, games: games.get(s.userId) ?? 0 })),
-      red: pr.red.map((s) => ({ ...s, games: games.get(s.userId) ?? 0 })),
+      teams: pr.teams.map((t) => ({ ...t, slots: t.slots.map((s) => ({ ...s, games: games.get(s.userId) ?? 0 })) })),
     }));
   }
 
   private validateSlots(m: MatchWithParts, slots: SlotDto[]) {
-    const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
-    if (joined.length !== MAX_PLAYERS) throw new BadRequestException(`참가자가 10명이어야 해요 (지금 ${joined.length}명)`);
+    const joined = this.assertFull(m);
+    const n = teamCount(m.capacity);
     const joinedIds = new Set(joined.map((p) => p.userId.toString()));
     const ids = new Set(slots.map((s) => s.userId));
-    if (ids.size !== MAX_PLAYERS || [...ids].some((i) => !joinedIds.has(i))) throw new BadRequestException('참가자 10명을 한 번씩 배치해 주세요');
-    for (const team of ['BLUE', 'RED'] as const) {
-      const t = slots.filter((s) => s.team === team);
-      if (t.length !== 5) throw new BadRequestException('양 팀 5명씩 배치해 주세요');
-      if (new Set(t.map((s) => s.position)).size !== 5) throw new BadRequestException('한 팀 안에 다섯 포지션을 한 명씩 배치해 주세요');
+    if (slots.length !== m.capacity || ids.size !== m.capacity || [...ids].some((i) => !joinedIds.has(i))) {
+      throw new BadRequestException(`참가자 ${m.capacity}명을 한 번씩 배치해 주세요`);
     }
+    for (let t = 1; t <= n; t++) {
+      const team = slots.filter((s) => s.teamNo === t);
+      if (team.length !== TEAM_SIZE) throw new BadRequestException('팀마다 5명씩 배치해 주세요');
+      if (new Set(team.map((s) => s.position)).size !== TEAM_SIZE) throw new BadRequestException('한 팀 안에 다섯 포지션을 한 명씩 배치해 주세요');
+    }
+    if (slots.some((s) => s.teamNo < 1 || s.teamNo > n)) throw new BadRequestException('팀 번호가 올바르지 않아요');
     return joined;
+  }
+
+  private canEditTeams(m: MatchWithParts) {
+    if (m.teamMode === 'RELAY') return m.status === 'DRAFTING' && this.draftState(m).done;
+    return m.status === 'OPEN';
   }
 
   /** 짜는 중인 팀 저장 (확정 전, 화면에서 맞바꾸기 결과) */
   async saveTeams(id: string, slots: SlotDto[], user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
-    if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중인 내전만 팀을 바꿀 수 있어요');
+    if (!this.canEditTeams(m)) throw new BadRequestException(m.teamMode === 'RELAY' ? '팀 뽑기가 끝난 뒤에 자리를 바꿀 수 있어요' : '참가 신청 중인 내전만 팀을 바꿀 수 있어요');
     this.validateSlots(m, slots);
     await this.prisma.$transaction(
       slots.map((s) =>
         this.prisma.matchParticipant.update({
           where: { matchId_userId: { matchId: m.id, userId: BigInt(s.userId) } },
-          data: { team: s.team, position: s.position as Position },
+          data: { teamNo: s.teamNo, position: s.position as Position },
         }),
       ),
     );
     return this.detail(id, user);
   }
 
-  /** 팀 확정: 그 시점의 내전MMR과 주·부 포지션을 저장하고 대회 코드를 발급한다. */
+  // ---------- 릴레이 뽑기 ----------
+  /** 팀장 정하기. 고른 순서대로 1팀, 2팀… */
+  async setCaptains(id: string, userIds: string[], user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.teamMode !== 'RELAY') throw new BadRequestException('릴레이 뽑기 방식에서만 팀장을 정해요');
+    if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중일 때 팀장을 정할 수 있어요');
+    const n = teamCount(m.capacity);
+    const uniq = [...new Set(userIds)];
+    if (uniq.length !== n) throw new BadRequestException(`팀장 ${n}명을 골라 주세요`);
+    const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
+    const joinedIds = new Set(joined.map((p) => p.userId.toString()));
+    if (uniq.some((u) => !joinedIds.has(u))) throw new BadRequestException('참가자 중에서 팀장을 골라 주세요');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.matchParticipant.updateMany({ where: { matchId: m.id }, data: { isCaptain: false, teamNo: null, pickNo: null, pickedById: null, position: null } });
+      for (const [i, uid] of uniq.entries()) {
+        await tx.matchParticipant.update({ where: { matchId_userId: { matchId: m.id, userId: BigInt(uid) } }, data: { isCaptain: true, teamNo: i + 1, pickNo: 0 } });
+      }
+    });
+    return this.detail(id, user);
+  }
+
+  /** 뽑기 시작: 참가 신청을 닫는다 */
+  async startDraft(id: string, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.teamMode !== 'RELAY') throw new BadRequestException('릴레이 뽑기 방식이 아니에요');
+    if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중일 때 뽑기를 시작할 수 있어요');
+    this.assertFull(m);
+    const n = teamCount(m.capacity);
+    const caps = m.participants.filter((p) => p.entryStatus === 'JOINED' && p.isCaptain && p.teamNo);
+    if (caps.length !== n) throw new BadRequestException(`팀장 ${n}명을 먼저 정해 주세요`);
+    await this.prisma.$transaction(async (tx) => {
+      const res = await tx.match.updateMany({ where: { id: m.id, status: 'OPEN' }, data: { status: 'DRAFTING' } });
+      if (res.count !== 1) throw new BadRequestException('상태가 바뀌었어요. 새로고침해 주세요');
+      await tx.matchParticipant.updateMany({ where: { matchId: m.id, isCaptain: false }, data: { teamNo: null, pickNo: null, pickedById: null, position: null } });
+      await tx.matchParticipant.updateMany({ where: { matchId: m.id, entryStatus: 'WAITING' }, data: { isCaptain: false } });
+    });
+    return this.detail(id, user);
+  }
+
+  /** 한 명 뽑기. 차례인 사람이나 방장·관리자가 누른다. 마지막 한 명은 자동으로 들어간다 */
+  async pick(id: string, targetUserId: string, user: User) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM matches WHERE id = ${BigInt(id)} FOR UPDATE`;
+      const m = (await tx.match.findUnique({
+        where: { id: BigInt(id) },
+        include: { participants: { include: { user: true }, orderBy: { joinedAt: 'asc' } }, createdBy: true, parent: true, games: true },
+      })) as MatchWithParts | null;
+      if (!m) throw new NotFoundException('내전을 찾을 수 없어요');
+      if (m.status !== 'DRAFTING') throw new BadRequestException('팀 뽑기 중이 아니에요');
+      const ds = this.draftState(m);
+      if (!ds.turn || !ds.picker) throw new BadRequestException('이미 다 뽑았어요');
+      if (ds.picker.userId !== user.id && !this.canManage(m, user)) throw new ForbiddenException(`지금은 ${ds.picker.user.nickname}님 차례예요`);
+      const target = ds.joined.find((p) => p.userId.toString() === targetUserId);
+      if (!target) throw new BadRequestException('참가자가 아니에요');
+      if (target.teamNo) throw new BadRequestException('이미 뽑힌 회원이에요');
+      await tx.matchParticipant.update({ where: { id: target.id }, data: { teamNo: ds.turn.teamNo, pickNo: ds.picksMade + 1, pickedById: user.id } });
+
+      const left = ds.joined.filter((p) => !p.teamNo && p.id !== target.id);
+      const next = draftTurn(ds.n, ds.picksMade + 1);
+      if (left.length === 1 && next) {
+        await tx.matchParticipant.update({ where: { id: left[0].id }, data: { teamNo: next.teamNo, pickNo: ds.picksMade + 2, pickedById: null } });
+      }
+      if (left.length <= 1) {
+        // 다 뽑혔으면 팀마다 포지션을 벌점이 가장 낮게 자동 배정 (방장이 바꿀 수 있음)
+        const all = await tx.matchParticipant.findMany({ where: { matchId: m.id, entryStatus: 'JOINED' }, include: { user: true } });
+        for (let t = 1; t <= ds.n; t++) {
+          const team = all.filter((p) => p.teamNo === t);
+          if (team.length !== TEAM_SIZE) continue;
+          const a = bestAssignment(team.map((p) => this.toTeamPlayer(p as any)));
+          for (const slot of a.slots) {
+            await tx.matchParticipant.update({ where: { matchId_userId: { matchId: m.id, userId: BigInt(slot.userId) } }, data: { position: slot.position as Position } });
+          }
+        }
+      }
+    });
+    return this.detail(id, user);
+  }
+
+  /** 마지막 뽑기 되돌리기 (자동으로 들어간 마지막 한 명도 함께) */
+  async undoPick(id: string, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.status !== 'DRAFTING') throw new BadRequestException('팀 뽑기 중이 아니에요');
+    const picked = m.participants.filter((p) => p.entryStatus === 'JOINED' && (p.pickNo ?? 0) > 0).sort((a, b) => (b.pickNo ?? 0) - (a.pickNo ?? 0));
+    if (!picked.length) throw new BadRequestException('되돌릴 뽑기가 없어요');
+    const undo = [picked[0]];
+    if (picked[0].pickedById === null && picked[1]) undo.push(picked[1]);
+    await this.prisma.$transaction([
+      this.prisma.matchParticipant.updateMany({ where: { id: { in: undo.map((p) => p.id) } }, data: { teamNo: null, pickNo: null, pickedById: null } }),
+      this.prisma.matchParticipant.updateMany({ where: { matchId: m.id }, data: { position: null } }),
+    ]);
+    return this.detail(id, user);
+  }
+
+  /** 뽑기를 처음부터 (팀장은 그대로, 참가 신청을 다시 연다) */
+  async resetDraft(id: string, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.status !== 'DRAFTING') throw new BadRequestException('팀 뽑기 중이 아니에요');
+    await this.prisma.$transaction([
+      this.prisma.match.update({ where: { id: m.id }, data: { status: 'OPEN' } }),
+      this.prisma.matchParticipant.updateMany({ where: { matchId: m.id, isCaptain: false }, data: { teamNo: null, pickNo: null, pickedById: null, position: null } }),
+      this.prisma.matchParticipant.updateMany({ where: { matchId: m.id, isCaptain: true }, data: { position: null } }),
+    ]);
+    return this.detail(id, user);
+  }
+
+  // ---------- 팀 확정 ----------
+  /** 팀 확정: 그 시점의 내전레이팅과 주·부 포지션을 저장하고 대회 코드를 발급한다. 20·30명 방은 경기마다 하위 내전을 만든다 */
   async lock(id: string, slots: SlotDto[] | undefined, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
-    if (m.status !== 'OPEN') throw new BadRequestException('참가 신청 중인 내전만 확정할 수 있어요');
-    const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
+    if (m.parentId) throw new BadRequestException('팀 확정은 방에서 해 주세요');
+    if (!this.canEditTeams(m)) throw new BadRequestException(m.teamMode === 'RELAY' ? '팀 뽑기가 끝나야 확정할 수 있어요' : '참가 신청 중인 내전만 확정할 수 있어요');
+    const joined = this.assertFull(m);
     const finalSlots: SlotDto[] =
-      slots && slots.length
-        ? slots
-        : joined.map((p) => ({ userId: p.userId.toString(), team: p.team as any, position: p.position as any }));
-    if (finalSlots.some((s) => !s.team || !s.position)) throw new BadRequestException('먼저 팀을 나눠 주세요');
+      slots && slots.length ? slots : joined.map((p) => ({ userId: p.userId.toString(), teamNo: p.teamNo as number, position: p.position as any }));
+    if (finalSlots.some((s) => !s.teamNo || !s.position)) throw new BadRequestException('먼저 팀을 나눠 주세요');
     this.validateSlots(m, finalSlots);
 
     const byId = new Map(joined.map((p) => [p.userId.toString(), p]));
-    const sum = (team: string) => finalSlots.filter((s) => s.team === team).reduce((acc, s) => acc + byId.get(s.userId)!.user.mmr, 0);
+    const sum = (teamNo: number) => finalSlots.filter((s) => s.teamNo === teamNo).reduce((acc, s) => acc + byId.get(s.userId)!.user.mmr, 0);
+    const n = teamCount(m.capacity);
+    const fromStatus = m.status;
+    const lockData = (p: (typeof joined)[number], s: SlotDto) => ({
+      teamNo: s.teamNo,
+      position: s.position as Position,
+      mmrBefore: p.user.mmr,
+      mainPositionAtLock: p.user.mainPosition,
+      subPositionAtLock: p.user.subPosition,
+    });
 
+    const gameIds: bigint[] = [];
     await this.prisma.$transaction(async (tx) => {
+      const multi = this.isMultiRoom(m);
       const res = await tx.match.updateMany({
-        where: { id: m.id, status: 'OPEN' },
-        data: { status: 'LOCKED', lockedAt: new Date(), blueMmrSum: sum('BLUE'), redMmrSum: sum('RED'), tournamentCode: null, tournamentId: null, resultReadyAt: null },
+        where: { id: m.id, status: fromStatus },
+        data: multi
+          ? { status: 'LOCKED', lockedAt: new Date() }
+          : { status: 'LOCKED', lockedAt: new Date(), blueMmrSum: sum(1), redMmrSum: sum(2), tournamentCode: null, tournamentId: null, resultReadyAt: null },
       });
       if (res.count !== 1) throw new BadRequestException('다른 사람이 먼저 확정했어요. 새로고침해 주세요');
       for (const s of finalSlots) {
         const p = byId.get(s.userId)!;
-        await tx.matchParticipant.update({
-          where: { id: p.id },
+        await tx.matchParticipant.update({ where: { id: p.id }, data: { ...lockData(p, s), team: multi ? null : teamColor(s.teamNo) } });
+      }
+      if (!multi) return;
+      for (let g = 1; g <= n / 2; g++) {
+        const blueNo = g * 2 - 1;
+        const redNo = g * 2;
+        const game = await tx.match.create({
           data: {
-            team: s.team,
-            position: s.position as Position,
-            mmrBefore: p.user.mmr,
-            mainPositionAtLock: p.user.mainPosition,
-            subPositionAtLock: p.user.subPosition,
+            title: `${m.title} ${g}경기`,
+            scheduledAt: m.scheduledAt,
+            pickType: m.pickType,
+            createdById: m.createdById,
+            capacity: 10,
+            teamMode: m.teamMode,
+            parentId: m.id,
+            gameNo: g,
+            status: 'LOCKED',
+            lockedAt: new Date(),
+            blueMmrSum: sum(blueNo),
+            redMmrSum: sum(redNo),
           },
         });
+        gameIds.push(game.id);
+        for (const s of finalSlots.filter((x) => x.teamNo === blueNo || x.teamNo === redNo)) {
+          const p = byId.get(s.userId)!;
+          await tx.matchParticipant.create({
+            data: {
+              matchId: game.id,
+              userId: p.userId,
+              entryStatus: 'JOINED',
+              joinedAt: p.joinedAt,
+              team: teamColor(s.teamNo),
+              isCaptain: p.isCaptain,
+              pickNo: p.pickNo,
+              pickedById: p.pickedById,
+              ...lockData(p, s),
+            },
+          });
+        }
       }
     });
 
-    let codeError: string | null = null;
+    const errors: string[] = [];
     if (this.tournament.canIssueCodes) {
-      codeError = await this.issueCode(m.id.toString()).then(
-        () => null,
-        (e) => this.riot.describe(e) || (e as Error).message,
-      );
+      const targets = gameIds.length ? gameIds.map(String) : [m.id.toString()];
+      for (const [i, gid] of targets.entries()) {
+        await this.issueCode(gid).catch((e) => errors.push(`${gameIds.length ? `${i + 1}경기: ` : ''}${this.riot.describe(e) || (e as Error).message}`));
+      }
     }
-    return { ...(await this.detail(id, user)), codeError };
+    return { ...(await this.detail(id, user)), codeError: errors.length ? errors.join(' / ') : null };
   }
 
   async issueCode(id: string) {
     const m = await this.load(id);
     if (m.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 내전만 코드를 만들 수 있어요');
+    if (this.isMultiRoom(m)) throw new BadRequestException('대회 코드는 경기마다 만들어요');
     const players = m.participants.filter((p) => p.entryStatus === 'JOINED');
     const missing = players.filter((p) => !p.user.riotPuuid).map((p) => p.user.nickname);
     if (missing.length) throw new BadRequestException(`라이엇 계정이 연결되지 않은 참가자가 있어요: ${missing.join(', ')}`);
@@ -319,10 +620,23 @@ export class MatchesService {
   async unlock(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
+    if (m.parentId) throw new BadRequestException('팀 확정은 방에서 풀어 주세요');
     if (m.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 내전만 풀 수 있어요');
+    const back = m.teamMode === 'RELAY' ? 'DRAFTING' : 'OPEN';
+    if (this.isMultiRoom(m)) {
+      if (m.games.some((g) => g.resultReadyAt || g.status === 'COMPLETED')) throw new BadRequestException('결과가 도착했거나 끝난 경기가 있어 풀 수 없어요');
+      const ids = m.games.map((g) => g.id);
+      await this.prisma.$transaction([
+        this.prisma.matchParticipant.deleteMany({ where: { matchId: { in: ids } } }),
+        this.prisma.match.deleteMany({ where: { id: { in: ids } } }),
+        this.prisma.match.update({ where: { id: m.id }, data: { status: back, lockedAt: null } }),
+        this.prisma.matchParticipant.updateMany({ where: { matchId: m.id }, data: { mmrBefore: null, mainPositionAtLock: null, subPositionAtLock: null } }),
+      ]);
+      return this.detail(id, user);
+    }
     if (m.resultReadyAt) throw new BadRequestException('이미 경기 결과가 도착한 내전이에요. 관리자가 결과를 반영해 주세요');
     await this.prisma.$transaction([
-      this.prisma.match.update({ where: { id: m.id }, data: { status: 'OPEN', lockedAt: null, tournamentCode: null, tournamentId: null } }),
+      this.prisma.match.update({ where: { id: m.id }, data: { status: back, lockedAt: null, tournamentCode: null, tournamentId: null } }),
       this.prisma.matchParticipant.updateMany({ where: { matchId: m.id }, data: { mmrBefore: null, mainPositionAtLock: null, subPositionAtLock: null } }),
     ]);
     return this.detail(id, user);
@@ -331,8 +645,13 @@ export class MatchesService {
   async cancel(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
+    if (m.parentId) throw new BadRequestException('경기 취소는 방에서 해 주세요');
     if (m.status === 'COMPLETED' || m.status === 'CANCELED') throw new BadRequestException('이미 끝났거나 취소된 내전이에요');
-    await this.prisma.match.update({ where: { id: m.id }, data: { status: 'CANCELED' } });
+    if (m.games.some((g) => g.status === 'COMPLETED')) throw new BadRequestException('이미 끝난 경기가 있는 방은 취소할 수 없어요');
+    await this.prisma.$transaction([
+      this.prisma.match.updateMany({ where: { parentId: m.id }, data: { status: 'CANCELED' } }),
+      this.prisma.match.update({ where: { id: m.id }, data: { status: 'CANCELED' } }),
+    ]);
     return { ok: true };
   }
 

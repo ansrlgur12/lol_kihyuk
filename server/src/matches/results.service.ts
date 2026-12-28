@@ -59,6 +59,7 @@ export class ResultsService {
       return { ready: false, reason: '운영 키 승인 전이라 결과 불러오기가 꺼져 있어요. 승인되면 이 버튼으로 결과를 가져와요' };
     }
     const m = await this.matches.load(matchId);
+    if (m.capacity > 10 && !m.parentId) throw new BadRequestException('결과는 경기별로 불러와요');
     if (m.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 내전만 결과를 불러올 수 있어요');
     if (!m.tournamentCode) return { ready: false, reason: '대회 코드가 아직 없어요. 코드를 먼저 만들어 주세요' };
 
@@ -155,6 +156,12 @@ export class ResultsService {
       });
       if (res.count !== 1) throw new BadRequestException('이미 반영됐거나 상태가 바뀐 내전이에요');
       await this.applyRows(tx, BigInt(matchId), rows, admin, true);
+      // 20·30명 방의 한 경기면, 모든 경기가 끝났을 때 방도 끝난 것으로
+      const me = await tx.match.findUnique({ where: { id: BigInt(matchId) }, select: { parentId: true } });
+      if (me?.parentId) {
+        const left = await tx.match.count({ where: { parentId: me.parentId, status: { notIn: ['COMPLETED', 'CANCELED'] } } });
+        if (left === 0) await tx.match.updateMany({ where: { id: me.parentId, status: 'LOCKED' }, data: { status: 'COMPLETED', completedAt: new Date() } });
+      }
     });
     return { ok: true };
   }

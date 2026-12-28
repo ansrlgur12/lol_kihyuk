@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsDateString, IsIn, IsObject, IsOptional, IsString, Length, Matches, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { LANES } from '../domain/positions';
 import { PICK_TYPES } from '../riot/tournament.service';
 
@@ -19,6 +19,42 @@ export class CreateMatchDto {
   @IsOptional()
   @IsIn(PICK_TYPES as unknown as string[])
   pickType?: string;
+
+  @IsOptional()
+  @IsIn([10, 20, 30])
+  capacity?: number;
+
+  @IsOptional()
+  @IsIn(['AUTO', 'RELAY'])
+  teamMode?: 'AUTO' | 'RELAY';
+}
+
+export class UpdateMatchDto {
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  title?: string;
+
+  @IsOptional()
+  @IsDateString()
+  scheduledAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 1000)
+  memo?: string;
+
+  @IsOptional()
+  @IsIn(PICK_TYPES as unknown as string[])
+  pickType?: string;
+
+  @IsOptional()
+  @IsIn([10, 20, 30])
+  capacity?: number;
+
+  @IsOptional()
+  @IsIn(['AUTO', 'RELAY'])
+  teamMode?: 'AUTO' | 'RELAY';
 }
 
 export class SlotDto {
@@ -26,8 +62,11 @@ export class SlotDto {
   @Matches(/^\d+$/)
   userId: string;
 
-  @IsIn(['BLUE', 'RED'])
-  team: 'BLUE' | 'RED';
+  /** 팀 번호 1~6 (1·3·5팀은 블루, 2·4·6팀은 레드) */
+  @IsInt()
+  @Min(1)
+  @Max(6)
+  teamNo: number;
 
   @IsIn(LANES as unknown as string[])
   position: string;
@@ -37,8 +76,17 @@ export class TeamsDto {
   @ValidateNested({ each: true })
   @Type(() => SlotDto)
   @ArrayMinSize(10)
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(30)
   slots: SlotDto[];
+}
+
+export class CaptainsDto {
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @Matches(/^\d+$/, { each: true })
+  userIds: string[];
 }
 
 export class ApplyResultDto {

@@ -30,6 +30,7 @@ export const STATUS_LABEL: Record<string, string> = {
   REJECTED: '거절',
   LEFT: '탈퇴',
   OPEN: '참가 신청 중',
+  DRAFTING: '팀 뽑는 중',
   LOCKED: '팀 확정',
   COMPLETED: '완료',
   CANCELED: '취소',

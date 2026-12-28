@@ -430,3 +430,57 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .auth-hero .brand { color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.4); }
 .auth-hero p { color: rgba(255, 255, 255, 0.82) !important; }
 .auth .card { box-shadow: 0 16px 40px rgba(11, 23, 41, 0.18); }
+
+/* ---------- 팀 나누기 (자동·릴레이) ---------- */
+.st-drafting { background: var(--gold-soft); color: var(--gold-ink); }
+.field-label { color: var(--muted); font-size: 13px; font-weight: 600; margin-bottom: -6px; }
+.seg-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.seg-choice button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.seg-choice button b { font-size: 15px; }
+.seg-choice button span { font-size: 11.5px; color: var(--muted); }
+.seg-choice button.on { border-color: var(--navy-2); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--navy-2); }
+.cap-mark { display: inline-flex; align-items: center; margin-right: 5px; padding: 1px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 800; vertical-align: 1px;
+  background: var(--gold-soft); color: var(--gold-ink); }
+.cap-mark.blue { background: var(--blue-soft); color: var(--blue); }
+.cap-mark.red { background: var(--red-soft); color: var(--red); }
+.game-block { display: flex; flex-direction: column; gap: 8px; }
+.game-head { display: flex; justify-content: space-between; align-items: center; padding: 0 2px; }
+.game-head b { font-size: 15px; }
+.game-no { width: 30px; height: 30px; flex: none; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900;
+  background: var(--navy-2); color: var(--gold-2); }
+
+/* 팀장 고르기 */
+.captain-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 640px) { .captain-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.captain-pick { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 10px 10px 9px; border-radius: 12px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.captain-pick b { max-width: 100%; }
+.captain-pick .cap-no { position: absolute; top: 8px; right: 8px; font-size: 11px; font-weight: 800; }
+.captain-pick.on { border-color: var(--gold); background: var(--gold-soft); }
+.captain-pick.on.blue .cap-no { color: var(--blue); }
+.captain-pick.on.red .cap-no { color: var(--red); }
+
+/* 릴레이 뽑기 */
+.turn-banner { position: sticky; top: 62px; z-index: 6; border-radius: var(--radius); padding: 12px 16px; color: #fff; text-align: center;
+  background: linear-gradient(120deg, var(--navy-2), var(--navy)); border: 1px solid rgba(200, 160, 78, 0.45); box-shadow: 0 8px 22px rgba(11, 23, 41, 0.2); }
+.turn-banner .small { color: rgba(255, 255, 255, 0.72); }
+.turn-who { display: block; font-size: 19px; margin: 2px 0; }
+.turn-banner.blue { border-left: 5px solid #5b9bf0; }
+.turn-banner.red { border-left: 5px solid #f06b6f; }
+.turn-banner.mine { background: linear-gradient(120deg, #8a6420, #c8a04e); animation: turn-pulse 1.6s ease-in-out infinite; }
+.turn-banner.mine .small { color: rgba(255, 255, 255, 0.85); }
+.turn-banner.done { background: var(--surface); color: var(--text); border-color: var(--line); box-shadow: var(--shadow); }
+@keyframes turn-pulse { 0%, 100% { box-shadow: 0 8px 22px rgba(200, 160, 78, 0.25); } 50% { box-shadow: 0 8px 30px rgba(200, 160, 78, 0.6); } }
+.draft-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 900px) { .draft-teams { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.draft-team { border-radius: 12px; padding: 8px; border: 2px solid transparent; transition: border-color 0.2s; }
+.draft-team.active { border-color: var(--gold); }
+.draft-team .team-head { margin-bottom: 6px; font-size: 13px; }
+.draft-member { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 5px 7px; margin-bottom: 4px; border-radius: 9px; background: var(--surface); }
+.draft-member:last-child { margin-bottom: 0; }
+.draft-member.empty { background: rgba(255, 255, 255, 0.5); border: 1px dashed rgba(0, 0, 0, 0.08); }
+.draft-member.picking { box-shadow: inset 0 0 0 2px var(--gold); }
+.draft-member .tiny { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pick-no { flex: none; min-width: 24px; text-align: center; font-size: 10.5px; font-weight: 800; color: var(--muted); }
+.draft-member:first-of-type .pick-no { color: var(--gold-ink); }

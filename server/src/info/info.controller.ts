@@ -22,23 +22,23 @@ export class InfoController {
     const now = new Date();
     const [upcoming, recent, top, myNext, memberCount, totalMatches] = await Promise.all([
       this.prisma.match.findMany({
-        where: { status: { in: ['OPEN', 'LOCKED'] } },
+        where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null },
         orderBy: { scheduledAt: 'asc' },
         take: 5,
         include: { participants: { where: { entryStatus: 'JOINED' }, select: { userId: true } } },
       }),
-      this.prisma.match.findMany({ where: { status: 'COMPLETED' }, orderBy: { completedAt: 'desc' }, take: 5 }),
+      this.prisma.match.findMany({ where: { status: 'COMPLETED', winnerTeam: { not: null } }, orderBy: { completedAt: 'desc' }, take: 5 }),
       this.prisma.user.findMany({
         where: { status: 'ACTIVE', games: { gte: config.rankingMinGames } },
         orderBy: [{ mmr: 'desc' }, { wins: 'desc' }],
         take: 5,
       }),
       this.prisma.match.findFirst({
-        where: { status: { in: ['OPEN', 'LOCKED'] }, participants: { some: { userId: me.id, entryStatus: { in: ['JOINED', 'WAITING'] } } } },
+        where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null, participants: { some: { userId: me.id, entryStatus: { in: ['JOINED', 'WAITING'] } } } },
         orderBy: { scheduledAt: 'asc' },
       }),
       this.prisma.user.count({ where: { status: 'ACTIVE' } }),
-      this.prisma.match.count({ where: { status: 'COMPLETED' } }),
+      this.prisma.match.count({ where: { status: 'COMPLETED', winnerTeam: { not: null } } }),
     ]);
 
     const riotInfo: any = { enabled: this.riot.enabled, errors: [] as string[] };
@@ -51,7 +51,7 @@ export class InfoController {
       now,
       memberCount,
       totalMatches,
-      upcoming: upcoming.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, status: m.status, joined: m.participants.length })),
+      upcoming: upcoming.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, status: m.status, joined: m.participants.length, capacity: m.capacity })),
       recent: recent.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, winnerTeam: m.winnerTeam, blueMmrSum: m.blueMmrSum, redMmrSum: m.redMmrSum })),
       top: top.map((u, i) => ({ rank: i + 1, id: u.id.toString(), nickname: u.nickname, mmr: u.mmr, games: u.games, wins: u.wins })),
       myNext: myNext ? { id: myNext.id.toString(), title: myNext.title, scheduledAt: myNext.scheduledAt, status: myNext.status } : null,

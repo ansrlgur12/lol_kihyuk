@@ -24,7 +24,7 @@ function defaultTime() {
 function CreateForm({ onDone }: { onDone: () => void }) {
   const nav = useNavigate();
   const toast = useToast();
-  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT' });
+  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: 10, teamMode: 'AUTO' });
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -58,6 +58,27 @@ function CreateForm({ onDone }: { onDone: () => void }) {
               {Object.entries(PICK_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
+        </div>
+        <div className="field-label">인원</div>
+        <div className="seg-choice">
+          {[10, 20, 30].map((c) => (
+            <button type="button" key={c} className={f.capacity === c ? 'on' : ''} onClick={() => setF({ ...f, capacity: c })}>
+              <b>{c}명</b>
+              <span>{c / 5}팀 · {c / 10}경기</span>
+            </button>
+          ))}
+        </div>
+        <div className="field-label">팀 나누기</div>
+        <div className="seg-choice">
+          {[
+            ['AUTO', '자동 배정', '레이팅·티어·포지션'],
+            ['RELAY', '릴레이 뽑기', '팀장부터 한 명씩'],
+          ].map(([k, label, sub]) => (
+            <button type="button" key={k} className={f.teamMode === k ? 'on' : ''} onClick={() => setF({ ...f, teamMode: k })}>
+              <b>{label}</b>
+              <span>{sub}</span>
+            </button>
+          ))}
         </div>
         <label>
           메모 (선택)
@@ -106,14 +127,20 @@ export default function MatchesPage() {
                 <span className="muted small">{dateTime(m.scheduledAt)}</span>
               </div>
               <div className="match-title">{m.title}</div>
+              <div className="muted tiny" style={{ marginBottom: 4 }}>
+                {m.capacity}명 · {m.teamMode === 'RELAY' ? '릴레이 뽑기' : '자동 배정'}
+                {m.gamesTotal > 0 && ` · ${m.gamesTotal}경기 중 ${m.gamesDone}경기 끝`}
+              </div>
               {m.status === 'OPEN' ? (
                 <div className="fill-line">
-                  <Bar value={m.joined} max={10} tone="primary" />
+                  <Bar value={m.joined} max={m.capacity} tone="primary" />
                   <span>
-                    {m.joined}/10{m.waiting ? ` · 대기 ${m.waiting}` : ''}
+                    {m.joined}/{m.capacity}{m.waiting ? ` · 대기 ${m.waiting}` : ''}
                   </span>
                 </div>
-              ) : m.status === 'COMPLETED' ? (
+              ) : m.status === 'DRAFTING' ? (
+                <div className="small"><span className="badge warn">팀 뽑는 중</span></div>
+              ) : m.gamesTotal > 0 ? null : m.status === 'COMPLETED' ? (
                 <div className="small">
                   <span className={m.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{m.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</span>
                   <span className="muted"> · {RATING_SHORT} 합 {m.blueMmrSum} : {m.redMmrSum}</span>

@@ -59,14 +59,15 @@ const at = (d: number, h: number) => {
   return t.toISOString();
 };
 
+const base = { capacity: 10, teamMode: 'AUTO', gamesTotal: 0, gamesDone: 0 };
 const matches = [
-  { id: -1, title: '목요일 정기 내전 1경기', status: 'OPEN', scheduledAt: at(1, 21), joined: 8, waiting: 0, createdBy: '새벽감성정글#KR1' },
-  { id: -2, title: '주말 내전 1경기', status: 'OPEN', scheduledAt: at(4, 20), joined: 10, waiting: 3, createdBy: '미드는내꺼#KR2' },
-  { id: -3, title: '화요일 정기 내전 2경기', status: 'LOCKED', scheduledAt: at(0, 22), blueMmrSum: 5937, redMmrSum: 5941, createdBy: '탑솔로몬#KR1' },
-  { id: -4, title: '화요일 정기 내전 1경기', status: 'COMPLETED', scheduledAt: at(-1, 21), winnerTeam: 'BLUE', blueMmrSum: 5980, redMmrSum: 5972, createdBy: '탑솔로몬#KR1' },
-  { id: -5, title: '일요일 내전 3경기', status: 'COMPLETED', scheduledAt: at(-3, 23), winnerTeam: 'RED', blueMmrSum: 5911, redMmrSum: 5925, createdBy: '서폿은사랑#KR1' },
-  { id: -6, title: '일요일 내전 2경기', status: 'COMPLETED', scheduledAt: at(-3, 22), winnerTeam: 'BLUE', blueMmrSum: 5950, redMmrSum: 5946, createdBy: '서폿은사랑#KR1' },
-  { id: -7, title: '토요일 번개 내전', status: 'CANCELED', scheduledAt: at(-4, 20), createdBy: '갱킹요정#KR3' },
+  { ...base, id: -1, title: '목요일 정기 내전', status: 'OPEN', scheduledAt: at(1, 21), joined: 17, waiting: 0, capacity: 20, teamMode: 'RELAY', createdBy: '새벽감성정글#KR1' },
+  { ...base, id: -2, title: '주말 내전 1경기', status: 'OPEN', scheduledAt: at(4, 20), joined: 10, waiting: 3, createdBy: '미드는내꺼#KR2' },
+  { ...base, id: -3, title: '화요일 정기 내전 2경기', status: 'LOCKED', scheduledAt: at(0, 22), blueMmrSum: 5937, redMmrSum: 5941, createdBy: '탑솔로몬#KR1' },
+  { ...base, id: -4, title: '화요일 정기 내전 1경기', status: 'COMPLETED', scheduledAt: at(-1, 21), winnerTeam: 'BLUE', blueMmrSum: 5980, redMmrSum: 5972, createdBy: '탑솔로몬#KR1' },
+  { ...base, id: -5, title: '일요일 내전 3경기', status: 'COMPLETED', scheduledAt: at(-3, 23), winnerTeam: 'RED', blueMmrSum: 5911, redMmrSum: 5925, createdBy: '서폿은사랑#KR1' },
+  { ...base, id: -6, title: '일요일 내전 2경기', status: 'COMPLETED', scheduledAt: at(-3, 22), winnerTeam: 'BLUE', blueMmrSum: 5950, redMmrSum: 5946, createdBy: '서폿은사랑#KR1' },
+  { ...base, id: -7, title: '토요일 번개 내전', status: 'CANCELED', scheduledAt: at(-4, 20), createdBy: '갱킹요정#KR3' },
 ];
 
 const DATA: Demo = {

@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Logger, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Logger, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import { AdminOnly, CurrentUser, Public } from '../common/auth';
-import { ApplyResultDto, CreateMatchDto, EditResultDto, TeamsDto } from './matches.dto';
+import { ApplyResultDto, CaptainsDto, CreateMatchDto, EditResultDto, TeamsDto, UpdateMatchDto } from './matches.dto';
 import { MatchesService } from './matches.service';
 import { ResultsService } from './results.service';
 
@@ -22,6 +22,41 @@ export class MatchesController {
   @Get(':id')
   detail(@Param('id') id: string, @CurrentUser() user: User) {
     return this.matches.detail(id, user);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateMatchDto, @CurrentUser() user: User) {
+    return this.matches.update(id, dto, user);
+  }
+
+  @Post(':id/captains')
+  @HttpCode(200)
+  captains(@Param('id') id: string, @Body() dto: CaptainsDto, @CurrentUser() user: User) {
+    return this.matches.setCaptains(id, dto.userIds, user);
+  }
+
+  @Post(':id/draft/start')
+  @HttpCode(200)
+  startDraft(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.startDraft(id, user);
+  }
+
+  @Post(':id/draft/pick/:userId')
+  @HttpCode(200)
+  pick(@Param('id') id: string, @Param('userId') userId: string, @CurrentUser() user: User) {
+    return this.matches.pick(id, userId, user);
+  }
+
+  @Post(':id/draft/undo')
+  @HttpCode(200)
+  undoPick(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.undoPick(id, user);
+  }
+
+  @Post(':id/draft/reset')
+  @HttpCode(200)
+  resetDraft(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.resetDraft(id, user);
   }
 
   @Get(':id/riot')
