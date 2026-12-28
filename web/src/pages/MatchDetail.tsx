@@ -73,7 +73,7 @@ export default function MatchDetailPage() {
           <div className="fill-line" style={{ marginTop: 10 }}>
             <Bar value={m.joined.length} max={m.capacity} tone="primary" />
             <span>
-              {m.joined.length}/{m.capacity}{m.waiting.length ? ` · 대기 ${m.waiting.length}` : ''}
+              {m.joined.length}/{m.capacity} · 대기 {m.waiting.length}/{m.waitingLimit}
             </span>
           </div>
         )}
