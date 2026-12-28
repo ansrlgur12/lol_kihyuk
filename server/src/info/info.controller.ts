@@ -44,17 +44,6 @@ export class InfoController {
     const riotInfo: any = { enabled: this.riot.enabled, errors: [] as string[] };
     riotInfo.version = await this.dd.version();
     if (this.riot.enabled) {
-      try {
-        const rot = await this.riot.rotation();
-        riotInfo.freeChampions = rot ? await Promise.all(rot.freeChampionIds.map((id) => this.dd.champion(id))) : [];
-      } catch (e) {
-        riotInfo.errors.push(`무료 챔피언: ${this.riot.describe(e)}`);
-      }
-      try {
-        riotInfo.status = await this.riot.statusSummary();
-      } catch (e) {
-        riotInfo.errors.push(`서버 상태: ${this.riot.describe(e)}`);
-      }
       riotInfo.liveMembers = await this.liveMembers();
     }
 

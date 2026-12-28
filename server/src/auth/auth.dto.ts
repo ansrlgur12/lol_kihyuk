@@ -17,10 +17,6 @@ export class SignupDto {
   password: string;
 
   @IsString()
-  @Matches(/^[\p{L}\p{N}_ ]{2,16}$/u, { message: '닉네임은 2~16자, 글자·숫자·밑줄·띄어쓰기만 돼요' })
-  nickname: string;
-
-  @IsString()
   @Length(5, 30)
   riotId: string;
 

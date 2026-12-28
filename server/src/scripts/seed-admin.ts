@@ -1,6 +1,6 @@
 /**
  * 첫 관리자 계정 만들기 (설계 문서: "첫 관리자 계정은 배포할 때 시드 스크립트나 환경 변수로 만듭니다")
- * 사용: ADMIN_LOGIN_ID=... ADMIN_PASSWORD=... ADMIN_NICKNAME=... ADMIN_RIOT_ID='닉네임#태그' ADMIN_MAIN=MID ADMIN_SUB=TOP npm run seed:admin
+ * 사용: ADMIN_LOGIN_ID=... ADMIN_PASSWORD=... ADMIN_RIOT_ID='닉네임#태그' ADMIN_MAIN=MID ADMIN_SUB=TOP npm run seed:admin
  * 이미 있는 아이디면 관리자 권한과 활동 상태만 준다.
  */
 import '../common/config';
@@ -12,7 +12,6 @@ async function main() {
   const prisma = new PrismaClient();
   const loginId = process.env.ADMIN_LOGIN_ID;
   const password = process.env.ADMIN_PASSWORD;
-  const nickname = process.env.ADMIN_NICKNAME || loginId;
   const riot = parseRiotId(process.env.ADMIN_RIOT_ID || '');
   const main = (process.env.ADMIN_MAIN || 'FILL') as Position;
   const sub = (process.env.ADMIN_SUB || 'FILL') as Position;
@@ -29,7 +28,7 @@ async function main() {
       data: {
         loginId,
         passwordHash: await bcrypt.hash(password, 10),
-        nickname: nickname!,
+        nickname: `${riot.gameName}#${riot.tagLine}`,
         riotGameName: riot.gameName,
         riotTagLine: riot.tagLine,
         mainPosition: main,

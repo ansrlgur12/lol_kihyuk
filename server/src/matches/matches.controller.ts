@@ -29,6 +29,11 @@ export class MatchesController {
     return this.matches.riotDetail(id);
   }
 
+  @Get(':id/build/:userId')
+  build(@Param('id') id: string, @Param('userId') userId: string) {
+    return this.matches.build(id, userId);
+  }
+
   @Post(':id/join')
   @HttpCode(200)
   join(@Param('id') id: string, @CurrentUser() user: User) {

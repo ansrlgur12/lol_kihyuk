@@ -1,9 +1,9 @@
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
-import { IsIn, IsString, Matches } from 'class-validator';
+import { IsIn, IsString, Length } from 'class-validator';
 import type { Position, User } from '@prisma/client';
 import { CurrentUser } from '../common/auth';
 import { config } from '../common/config';
-import { publicUser, selfUser } from '../common/serialize';
+import { parseRiotId, publicUser, riotIdOf, selfUser } from '../common/serialize';
 import { POSITIONS } from '../domain/positions';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotService } from '../riot/riot.service';
@@ -16,10 +16,11 @@ class PositionsDto {
   subPosition: string;
 }
 
-class NicknameRequestDto {
+/** 롤에서 라이엇 ID를 바꿨을 때 사이트에도 반영해 달라는 신청 */
+class RiotIdChangeDto {
   @IsString()
-  @Matches(/^[\p{L}\p{N}_ ]{2,16}$/u, { message: '닉네임은 2~16자, 글자·숫자·밑줄·띄어쓰기만 돼요' })
-  newNickname: string;
+  @Length(5, 30)
+  newRiotId: string;
 }
 
 @Controller()
@@ -47,7 +48,7 @@ export class MembersController {
 
   @Get('members')
   async list() {
-    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: { nickname: 'asc' } });
+    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: { riotGameName: 'asc' } });
     return users.map(publicUser);
   }
 
@@ -72,15 +73,36 @@ export class MembersController {
     return selfUser(u);
   }
 
+  /**
+   * 라이엇 ID 변경 반영 신청. 새 라이엇 ID가 실제로 있고, 지금 연결된 계정(puuid)과 같은 계정인지 확인한 뒤
+   * 관리자 승인을 기다린다.
+   */
   @Post('members/me/nickname-request')
-  async requestNickname(@CurrentUser() user: User, @Body() dto: NicknameRequestDto) {
-    const nick = dto.newNickname.trim();
-    if (nick === user.nickname) throw new BadRequestException('지금 닉네임과 같아요');
-    if (await this.prisma.user.findFirst({ where: { nickname: nick } })) throw new BadRequestException('이미 쓰는 닉네임이에요');
+  async requestRiotIdChange(@CurrentUser() user: User, @Body() dto: RiotIdChangeDto) {
+    const parsed = parseRiotId(dto.newRiotId);
+    if (!parsed) throw new BadRequestException('라이엇 ID는 닉네임#태그 형식으로 적어 주세요');
+    let gameName = parsed.gameName;
+    let tagLine = parsed.tagLine;
+    if (`${gameName}#${tagLine}`.toLowerCase() === riotIdOf(user).toLowerCase()) throw new BadRequestException('지금 라이엇 ID와 같아요');
     if (await this.prisma.nicknameRequest.findFirst({ where: { userId: user.id, status: 'PENDING' } })) {
-      throw new BadRequestException('처리 중인 닉네임 변경 신청이 있어요');
+      throw new BadRequestException('처리 중인 변경 신청이 있어요');
     }
-    const r = await this.prisma.nicknameRequest.create({ data: { userId: user.id, oldNickname: user.nickname, newNickname: nick } });
+    if (this.riot.enabled) {
+      const look = await this.riot.lookupTier(gameName, tagLine, true);
+      if (look.exists === false) throw new BadRequestException('라이엇 ID를 찾을 수 없어요. 롤에서 바꾼 ID를 정확히 적어 주세요');
+      if (look.account) {
+        if (user.riotPuuid && look.account.puuid !== user.riotPuuid) {
+          throw new BadRequestException('지금 연결된 계정과 다른 라이엇 계정이에요. 같은 계정에서 바꾼 ID만 반영할 수 있어요');
+        }
+        gameName = look.account.gameName;
+        tagLine = look.account.tagLine;
+      }
+    }
+    const taken = await this.prisma.user.findFirst({ where: { riotGameName: gameName, riotTagLine: tagLine, NOT: { id: user.id } } });
+    if (taken) throw new BadRequestException('그 라이엇 ID로 가입한 다른 회원이 있어요');
+    const r = await this.prisma.nicknameRequest.create({
+      data: { userId: user.id, oldNickname: riotIdOf(user), newNickname: `${gameName}#${tagLine}` },
+    });
     return { id: r.id.toString(), newNickname: r.newNickname };
   }
 

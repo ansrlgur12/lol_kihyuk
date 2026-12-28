@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { POSITION_LABEL, signed, tierText } from '../format';
 
 export function TierBadge({ tier, rank, lp, status }: { tier?: string | null; rank?: string | null; lp?: number | null; status?: string }) {
-  if (status === 'FAILED') return <span className="badge tier-none">조회 실패</span>;
-  return <span className={`badge tier-${(tier || 'none').toLowerCase()}`}>{tierText(tier, rank, lp)}</span>;
+  if (status === 'FAILED') return <span className="tier tier-none small">조회 실패</span>;
+  return <span className={`tier small tier-${(tier || 'none').toLowerCase()}`}>{tierText(tier, rank, lp)}</span>;
 }
 
 export function Pos({ p, dim }: { p?: string | null; dim?: boolean }) {
-  if (!p) return <span className="pos muted">-</span>;
-  return <span className={`pos pos-${p.toLowerCase()}${dim ? ' muted' : ''}`}>{POSITION_LABEL[p] || p}</span>;
+  if (!p) return <span className="pos dim">-</span>;
+  return <span className={`pos${dim ? ' dim' : ''}`}>{POSITION_LABEL[p] || p}</span>;
 }
 
 export function Delta({ v }: { v?: number | null }) {
@@ -16,7 +16,7 @@ export function Delta({ v }: { v?: number | null }) {
   return <span className={v > 0 ? 'up' : v < 0 ? 'down' : 'muted'}>{signed(v)}</span>;
 }
 
-export function Champ({ c, size = 28, title }: { c?: { name: string; image: string } | null; size?: number; title?: string }) {
+export function Champ({ c, size = 32, title }: { c?: { name: string; image: string } | null; size?: number; title?: string }) {
   if (!c) return <span className="champ empty" style={{ width: size, height: size }} />;
   return (
     <img
@@ -27,6 +27,7 @@ export function Champ({ c, size = 28, title }: { c?: { name: string; image: stri
       width={size}
       height={size}
       loading="lazy"
+      style={{ borderRadius: Math.round(size / 3.5) }}
       onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')}
     />
   );
@@ -57,50 +58,95 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
 }
 
 export function Loading({ text = '불러오는 중…' }: { text?: string }) {
-  return <div className="muted pad">{text}</div>;
+  return <div className="empty">{text}</div>;
 }
 
+/** 화면을 못 불러왔을 때만 쓴다. 버튼 결과는 토스트로 알린다. */
 export function ErrorBox({ error }: { error?: string | null }) {
   if (!error) return null;
   return <div className="error">{error}</div>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="muted pad">{children}</div>;
+  return <div className="empty">{children}</div>;
 }
 
-/** 내전MMR 추이 그래프 (외부 라이브러리 없이 SVG) */
-export function MmrChart({ points }: { points: { after: number; at: string; type: string; delta: number; matchTitle?: string | null }[] }) {
-  if (points.length < 2) return <Empty>경기를 치르면 내전MMR 추이가 여기에 그려져요.</Empty>;
-  const W = 640;
-  const H = 180;
-  const P = 28;
-  const vals = points.map((p) => p.after);
-  const min = Math.min(...vals) - 10;
-  const max = Math.max(...vals) + 10;
-  const x = (i: number) => P + (i * (W - P * 2)) / (points.length - 1);
-  const y = (v: number) => H - P - ((v - min) * (H - P * 2)) / Math.max(1, max - min);
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.after).toFixed(1)}`).join(' ');
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="내전MMR 추이">
-      <line x1={P} x2={W - P} y1={y(max - 10)} y2={y(max - 10)} className="grid" />
-      <line x1={P} x2={W - P} y1={y(min + 10)} y2={y(min + 10)} className="grid" />
-      <text x={4} y={y(max - 10) + 4} className="axis">{max - 10}</text>
-      <text x={4} y={y(min + 10) + 4} className="axis">{min + 10}</text>
-      <path d={d} className="line" />
-      {points.map((p, i) => (
-        <circle key={i} cx={x(i)} cy={y(p.after)} r={3.5} className={p.delta > 0 ? 'dot up' : p.delta < 0 ? 'dot down' : 'dot'}>
-          <title>{`${p.after} (${signed(p.delta)}) ${p.matchTitle || p.type}`}</title>
-        </circle>
-      ))}
-    </svg>
-  );
-}
-
-export function Bar({ value, max = 100, tone }: { value: number; max?: number; tone?: 'blue' | 'red' | 'gold' }) {
+export function Bar({ value, max = 100, tone }: { value: number; max?: number; tone?: 'blue' | 'red' | 'primary' }) {
   return (
     <div className="bar">
       <div className={`bar-fill ${tone || ''}`} style={{ width: `${Math.min(100, (value / Math.max(1, max)) * 100)}%` }} />
     </div>
+  );
+}
+
+export function StatusBadge({ status, label }: { status: string; label: string }) {
+  return <span className={`badge st-${status.toLowerCase()}`}>{label}</span>;
+}
+
+/** 내전MMR 추이 그래프 (SVG) */
+export function MmrChart({ points }: { points: { after: number; at: string; type: string; delta: number; matchTitle?: string | null }[] }) {
+  if (points.length < 2) return <Empty>경기를 치르면 내전MMR 추이가 여기에 그려져요.</Empty>;
+  const W = 600;
+  const H = 200;
+  const P = 30;
+  const vals = points.map((p) => p.after);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const min = lo - 10;
+  const max = hi + 10;
+  const x = (i: number) => P + (i * (W - P * 1.5)) / (points.length - 1);
+  const y = (v: number) => H - P - ((v - min) * (H - P * 2)) / Math.max(1, max - min);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.after).toFixed(1)}`).join(' ');
+  const area = `${d} L${x(points.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="내전MMR 추이">
+      <line x1={P} x2={W - P / 2} y1={y(hi)} y2={y(hi)} className="grid" />
+      <line x1={P} x2={W - P / 2} y1={y(lo)} y2={y(lo)} className="grid" />
+      <text x={0} y={y(hi) + 4} className="axis">{hi}</text>
+      <text x={0} y={y(lo) + 4} className="axis">{lo}</text>
+      <path d={area} className="area" />
+      <path d={d} className="line" />
+      {points.length <= 60 &&
+        points.map((p, i) => (
+          <circle key={i} cx={x(i)} cy={y(p.after)} r={4} className={p.delta > 0 ? 'dot up' : p.delta < 0 ? 'dot down' : 'dot'}>
+            <title>{`${p.after} (${signed(p.delta)}) ${p.matchTitle || p.type}`}</title>
+          </circle>
+        ))}
+    </svg>
+  );
+}
+
+/** 아이콘 (외부 의존 없이 SVG) */
+export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus'; size?: number }) {
+  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  switch (name) {
+    case 'home':
+      return <svg {...p}><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>;
+    case 'trophy':
+      return <svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>;
+    case 'swords':
+      return <svg {...p}><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5" /></svg>;
+    case 'users':
+      return <svg {...p}><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 9M22 21a7 7 0 0 0-4-6.3" /></svg>;
+    case 'user':
+      return <svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>;
+    case 'shield':
+      return <svg {...p}><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>;
+    case 'logout':
+      return <svg {...p}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" /></svg>;
+    case 'copy':
+      return <svg {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>;
+    case 'refresh':
+      return <svg {...p}><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5" /></svg>;
+    case 'plus':
+      return <svg {...p}><path d="M12 5v14M5 12h14" /></svg>;
+  }
+}
+
+export function Brand() {
+  return (
+    <span className="brand">
+      JUYEOP<b>.LOL</b>
+    </span>
   );
 }

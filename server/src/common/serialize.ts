@@ -4,7 +4,8 @@ import type { User } from '@prisma/client';
 export function publicUser(u: User) {
   return {
     id: u.id.toString(),
-    nickname: u.nickname,
+    // 사이트 이름은 라이엇 ID(닉네임#태그)로 통일한다
+    nickname: riotIdOf(u),
     riotId: `${u.riotGameName}#${u.riotTagLine}`,
     riotGameName: u.riotGameName,
     riotTagLine: u.riotTagLine,
@@ -24,6 +25,10 @@ export function publicUser(u: User) {
     losses: u.losses,
     createdAt: u.createdAt,
   };
+}
+
+export function riotIdOf(u: Pick<User, 'riotGameName' | 'riotTagLine'>) {
+  return `${u.riotGameName}#${u.riotTagLine}`;
 }
 
 export function selfUser(u: User) {

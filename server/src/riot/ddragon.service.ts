@@ -23,6 +23,15 @@ export interface SimpleAsset {
   name: string;
   image: string;
   description?: string;
+  /** 아이템만: 상위 아이템, 가격, 태그 (완성 아이템 판별용) */
+  into?: string[];
+  gold?: number;
+  tags?: string[];
+}
+
+export interface ChampionSpells {
+  passive: SimpleAsset | null;
+  spells: (SimpleAsset & { key: 'Q' | 'W' | 'E' | 'R' })[];
 }
 
 const QUEUE_KO: Record<number, string> = {
@@ -166,7 +175,15 @@ export class DdragonService {
     const file = await this.dataFile<{ data: Record<string, any> }>('item');
     const map = new Map<string, SimpleAsset>();
     for (const [id, it] of Object.entries(file?.data || {})) {
-      map.set(id, { id, name: it.name, image: `${DDRAGON}/cdn/${v}/img/item/${id}.png`, description: it.plaintext });
+      map.set(id, {
+        id,
+        name: it.name,
+        image: `${DDRAGON}/cdn/${v}/img/item/${id}.png`,
+        description: it.plaintext,
+        into: it.into || [],
+        gold: it.gold?.total ?? 0,
+        tags: it.tags || [],
+      });
     }
     return map;
   }
@@ -184,6 +201,21 @@ export class DdragonService {
       }
     }
     return map;
+  }
+
+  /** 챔피언 스킬(Q·W·E·R)과 패시브 이름·아이콘 */
+  async championSpells(championId: string): Promise<ChampionSpells> {
+    const v = await this.version();
+    const file = await this.dataFile<{ data: Record<string, any> }>(`champion/${championId}`);
+    const c = file?.data?.[championId];
+    const keys = ['Q', 'W', 'E', 'R'] as const;
+    return {
+      passive: c?.passive ? { id: 'P', name: c.passive.name, image: `${DDRAGON}/cdn/${v}/img/passive/${c.passive.image?.full}` } : null,
+      spells: keys.map((key, i) => {
+        const s = c?.spells?.[i];
+        return { key, id: s?.id || key, name: s?.name || key, image: s ? `${DDRAGON}/cdn/${v}/img/spell/${s.image?.full}` : '' };
+      }),
+    };
   }
 
   queueName(queueId: number): string {

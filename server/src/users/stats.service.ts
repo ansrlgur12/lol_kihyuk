@@ -31,7 +31,7 @@ export class StatsService {
   async memberStats(userId: bigint) {
     const mine = await this.prisma.matchParticipant.findMany({
       where: { userId, result: { not: null }, match: { status: 'COMPLETED' } },
-      include: { match: { select: { id: true, title: true, scheduledAt: true, completedAt: true, winnerTeam: true } } },
+      include: { match: { select: { id: true, title: true, scheduledAt: true, completedAt: true, winnerTeam: true, riotMatchId: true } } },
       orderBy: [{ match: { completedAt: 'desc' } }, { matchId: 'desc' }],
     });
     const games = mine.length;
@@ -98,6 +98,7 @@ export class StatsService {
         position: m.position,
         result: m.result,
         mmrDelta: m.mmrDelta,
+        hasDetail: !!m.match.riotMatchId,
         champion: m.championKey ? await this.dd.champion(m.championKey) : null,
         kills: m.kills,
         deaths: m.deaths,

@@ -52,17 +52,19 @@ export class RiotRefreshService {
           soloRank: solo?.rank ?? null,
           soloLp: solo?.leaguePoints ?? null,
         };
+        // 롤에서 라이엇 ID를 바꾼 회원은 바로 바꾸지 않고, 관리자 승인용 변경 신청을 대신 만들어 둔다
         if (acc && (acc.gameName !== u.riotGameName || acc.tagLine !== u.riotTagLine)) {
-          const clash = await this.prisma.user.findFirst({ where: { riotGameName: acc.gameName, riotTagLine: acc.tagLine, NOT: { id: u.id } } });
-          if (!clash) {
-            data.riotGameName = acc.gameName;
-            data.riotTagLine = acc.tagLine;
+          const pending = await this.prisma.nicknameRequest.findFirst({ where: { userId: u.id, status: 'PENDING' } });
+          if (!pending) {
+            await this.prisma.nicknameRequest.create({
+              data: { userId: u.id, oldNickname: `${u.riotGameName}#${u.riotTagLine}`, newNickname: `${acc.gameName}#${acc.tagLine}` },
+            });
           }
         }
         await this.prisma.user.update({ where: { id: u.id }, data });
         updated++;
       } catch (e) {
-        this.log.warn(`${u.nickname} 갱신 실패: ${this.riot.describe(e)}`);
+        this.log.warn(`${u.riotGameName}#${u.riotTagLine} 갱신 실패: ${this.riot.describe(e)}`);
       }
     }
     this.log.log(`솔로 랭크 갱신 ${updated}/${users.length}명`);

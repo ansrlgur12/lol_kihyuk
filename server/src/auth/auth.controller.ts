@@ -56,14 +56,8 @@ export class AuthController {
     if (dto.mainPosition === dto.subPosition && dto.mainPosition !== 'FILL') {
       throw new BadRequestException('주 포지션과 부 포지션을 다르게 골라 주세요');
     }
-    const nickname = dto.nickname.trim();
-
-    const dup = await this.prisma.user.findFirst({
-      where: { OR: [{ loginId: dto.loginId }, { nickname }] },
-      select: { loginId: true, nickname: true },
-    });
-    if (dup?.loginId === dto.loginId) throw new ConflictException('이미 쓰는 아이디예요');
-    if (dup?.nickname === nickname) throw new ConflictException('이미 쓰는 닉네임이에요');
+    const dup = await this.prisma.user.findUnique({ where: { loginId: dto.loginId }, select: { id: true } });
+    if (dup) throw new ConflictException('이미 쓰는 아이디예요');
 
     const look = await this.riot.lookupTier(parsed.gameName, parsed.tagLine, true);
     if (look.exists === false) throw new BadRequestException('라이엇 ID를 찾을 수 없어요. 닉네임#태그를 다시 확인해 주세요');
@@ -85,7 +79,7 @@ export class AuthController {
       data: {
         loginId: dto.loginId,
         passwordHash: await bcrypt.hash(dto.password, 10),
-        nickname,
+        nickname: `${gameName}#${tagLine}`,
         riotGameName: gameName,
         riotTagLine: tagLine,
         riotPuuid: look.account?.puuid ?? null,

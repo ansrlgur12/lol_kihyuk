@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException
 import type { User, UserStatus } from '@prisma/client';
 import { AdminOnly, CurrentUser } from '../common/auth';
 import { config } from '../common/config';
-import { publicUser } from '../common/serialize';
+import { parseRiotId, publicUser, riotIdOf } from '../common/serialize';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotApiClient } from '../riot/riot-api.client';
 import { RiotService } from '../riot/riot.service';
@@ -84,10 +84,11 @@ export class AdminController {
     }
     if (look.account) {
       const clash = await this.prisma.user.findFirst({ where: { riotPuuid: look.account.puuid, NOT: { id: u.id } } });
-      if (clash) return { ...look, message: `이 라이엇 계정은 이미 ${clash.nickname} 회원이 쓰고 있어요` };
+      if (clash) return { ...look, message: `이 라이엇 계정은 이미 다른 회원(${riotIdOf(clash)})이 쓰고 있어요` };
       data.riotPuuid = look.account.puuid;
       data.riotGameName = look.account.gameName;
       data.riotTagLine = look.account.tagLine;
+      data.nickname = `${look.account.gameName}#${look.account.tagLine}`;
     }
     // 승인 전이면 제안 점수도 다시 맞춘다. 승인된 회원의 내전MMR은 바꾸지 않는다.
     if (u.status === 'PENDING' && look.tierStatus !== 'FAILED') data.mmr = look.initialMmr;
@@ -188,16 +189,16 @@ export class AdminController {
       where: all ? {} : { status: 'PENDING' },
       orderBy: { createdAt: 'desc' },
       take: 100,
-      include: { user: { select: { id: true, nickname: true } }, reviewedBy: { select: { nickname: true } } },
+      include: { user: { select: { id: true, riotGameName: true, riotTagLine: true } }, reviewedBy: { select: { riotGameName: true, riotTagLine: true } } },
     });
     return list.map((r) => ({
       id: r.id.toString(),
       userId: r.userId.toString(),
-      currentNickname: r.user.nickname,
+      currentNickname: riotIdOf(r.user),
       oldNickname: r.oldNickname,
       newNickname: r.newNickname,
       status: r.status,
-      reviewedBy: r.reviewedBy?.nickname ?? null,
+      reviewedBy: r.reviewedBy ? riotIdOf(r.reviewedBy) : null,
       reviewedAt: r.reviewedAt,
       rejectReason: r.rejectReason,
       createdAt: r.createdAt,
@@ -209,10 +210,15 @@ export class AdminController {
   async approveNickname(@CurrentUser() admin: User, @Param('id') id: string) {
     const req = await this.prisma.nicknameRequest.findUnique({ where: { id: BigInt(id) } });
     if (!req || req.status !== 'PENDING') throw new NotFoundException('처리할 신청이 없어요');
-    const taken = await this.prisma.user.findFirst({ where: { nickname: req.newNickname, NOT: { id: req.userId } } });
-    if (taken) throw new BadRequestException('그 닉네임은 이미 다른 회원이 쓰고 있어요. 거절해 주세요');
+    const parsed = parseRiotId(req.newNickname);
+    if (!parsed) throw new BadRequestException('라이엇 ID 형식이 올바르지 않아요. 거절해 주세요');
+    const taken = await this.prisma.user.findFirst({ where: { riotGameName: parsed.gameName, riotTagLine: parsed.tagLine, NOT: { id: req.userId } } });
+    if (taken) throw new BadRequestException('그 라이엇 ID로 가입한 다른 회원이 있어요. 거절해 주세요');
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: req.userId }, data: { nickname: req.newNickname } }),
+      this.prisma.user.update({
+        where: { id: req.userId },
+        data: { riotGameName: parsed.gameName, riotTagLine: parsed.tagLine, nickname: req.newNickname },
+      }),
       this.prisma.nicknameRequest.update({ where: { id: req.id }, data: { status: 'APPROVED', reviewedById: admin.id, reviewedAt: new Date() } }),
     ]);
     return { ok: true };

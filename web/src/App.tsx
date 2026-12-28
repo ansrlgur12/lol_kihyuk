@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
-import { Loading } from './components/ui';
+import { Brand, Icon, Loading } from './components/ui';
+import { SITE_NAME } from './format';
 import LoginPage from './pages/Login';
 import SignupPage from './pages/Signup';
 import PendingPage from './pages/Pending';
@@ -14,51 +15,72 @@ import MemberPage from './pages/Member';
 import MyPage from './pages/MyPage';
 import AdminPage from './pages/Admin';
 
-function Footer() {
+
+const NAV = [
+  { to: '/', label: '홈', icon: 'home' as const, end: true },
+  { to: '/ranking', label: '랭킹', icon: 'trophy' as const },
+  { to: '/matches', label: '내전', icon: 'swords' as const },
+  { to: '/members', label: '회원', icon: 'users' as const },
+  { to: '/me', label: '내 정보', icon: 'user' as const },
+];
+
+function Footer({ withTabbar }: { withTabbar: boolean }) {
   return (
-    <footer className="footer">
+    <footer className={`footer${withTabbar ? '' : ' no-tabbar'}`}>
+      <p>내전MMR은 라이엇 공식 MMR이 아니라 클랜 내전 기록으로만 계산한 점수예요. 승인된 클랜원만 볼 수 있어요.</p>
       <p>
-        내전MMR은 라이엇 공식 MMR이 아니라 클랜 내전 기록으로만 계산한 점수예요. 사이트는 승인된 클랜원만 볼 수 있어요.
-      </p>
-      <p>
-        이 사이트는 Riot Games의 &quot;Legal Jibber Jabber&quot; 정책에 따라 Riot Games 소유 자료를 사용해 만들었습니다. Riot Games는 이
-        사이트를 보증하거나 후원하지 않습니다. League of Legends와 Riot Games는 Riot Games, Inc.의 상표 또는 등록 상표입니다.
+        {SITE_NAME}는 Riot Games의 &quot;Legal Jibber Jabber&quot; 정책에 따라 Riot Games 소유 자료를 사용해 만들었습니다. Riot Games는 이 사이트를
+        보증하거나 후원하지 않습니다. League of Legends와 Riot Games는 Riot Games, Inc.의 상표 또는 등록 상표입니다.
       </p>
     </footer>
   );
 }
 
-function Header() {
+function TopBar({ active }: { active: boolean }) {
   const { me, logout } = useAuth();
-  const active = me?.status === 'ACTIVE';
   return (
-    <header className="header">
-      <div className="header-inner">
-        <NavLink to="/" className="brand">
-          클랜 내전
+    <header className="topbar">
+      <div className="topbar-inner">
+        <NavLink to="/">
+          <Brand />
         </NavLink>
         {active && (
-          <nav className="nav">
-            <NavLink to="/" end>홈</NavLink>
-            <NavLink to="/ranking">랭킹</NavLink>
-            <NavLink to="/matches">내전</NavLink>
-            <NavLink to="/members">회원</NavLink>
-            <NavLink to="/me">내 정보</NavLink>
+          <nav className="topnav">
+            {NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} end={n.end}>
+                {n.label}
+              </NavLink>
+            ))}
             {me?.role === 'ADMIN' && <NavLink to="/admin">관리자</NavLink>}
           </nav>
         )}
-        <div className="header-right">
-          {me ? (
-            <>
-              <span className="muted small">{me.nickname}</span>
-              <button className="btn ghost small" onClick={logout}>
-                로그아웃
-              </button>
-            </>
-          ) : null}
+        <div className="topbar-right">
+          {active && me?.role === 'ADMIN' && (
+            <NavLink to="/admin" className={({ isActive }) => `icon-btn${isActive ? ' active' : ''}`} title="관리자" aria-label="관리자">
+              <Icon name="shield" />
+            </NavLink>
+          )}
+          {me && (
+            <button className="icon-btn" onClick={logout} title="로그아웃" aria-label="로그아웃">
+              <Icon name="logout" />
+            </button>
+          )}
         </div>
       </div>
     </header>
+  );
+}
+
+function TabBar() {
+  return (
+    <nav className="tabbar">
+      {NAV.map((n) => (
+        <NavLink key={n.to} to={n.to} end={n.end}>
+          <Icon name={n.icon} size={22} />
+          {n.label}
+        </NavLink>
+      ))}
+    </nav>
   );
 }
 
@@ -74,12 +96,13 @@ function Guard({ children, admin }: { children: ReactElement; admin?: boolean })
 
 export default function App() {
   const { me, loading } = useAuth();
+  const active = me?.status === 'ACTIVE';
   return (
     <div className="app">
-      <Header />
+      <TopBar active={active} />
       <main className="main">
         <Routes>
-          <Route path="/login" element={!loading && me ? <Navigate to={me.status === 'ACTIVE' ? '/' : '/pending'} replace /> : <LoginPage />} />
+          <Route path="/login" element={!loading && me ? <Navigate to={active ? '/' : '/pending'} replace /> : <LoginPage />} />
           <Route path="/signup" element={!loading && me ? <Navigate to="/" replace /> : <SignupPage />} />
           <Route path="/pending" element={<PendingPage />} />
           <Route path="/" element={<Guard><HomePage /></Guard>} />
@@ -93,7 +116,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <Footer />
+      <Footer withTabbar={active} />
+      {active && <TabBar />}
     </div>
   );
 }

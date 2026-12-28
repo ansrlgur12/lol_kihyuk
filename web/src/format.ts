@@ -73,3 +73,4 @@ export function signed(n: number | null | undefined) {
 export function winRate(w: number, g: number) {
   return g ? Math.round((w / g) * 100) : 0;
 }
+export const SITE_NAME = 'JUYEOP.LOL';

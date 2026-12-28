@@ -188,6 +188,14 @@ export class RiotService {
     );
   }
 
+  /** 경기 타임라인 (아이템 구매 순서, 스킬 찍은 순서). 끝난 경기라 오래 캐시한다. */
+  timeline(matchId: string) {
+    return this.cache.remember<any>(`timeline:${matchId}`, 30 * DAY, () =>
+      this.api.request(this.region, `/lol/match/v5/matches/${matchId}/timeline`, { nullOn404: true }),
+      60,
+    );
+  }
+
   // ---------- spectator-v5 ----------
   activeGame(puuid: string, ttlSec = 2 * MIN) {
     return this.cache.remember<any>(`spectator:${puuid}`, ttlSec, () =>
@@ -301,6 +309,130 @@ export class RiotService {
     };
   }
 
+  /**
+   * 한 참가자의 빌드 상세: 아이템 구매 순서(분 단위), 스킬 찍은 순서, 룬 전체, 스펠, 주요 수치.
+   * match-v5 경기 기록 + 타임라인(ITEM_PURCHASED, ITEM_UNDO, SKILL_LEVEL_UP 이벤트)으로 만든다.
+   */
+  async buildFor(match: any, timeline: any, puuid: string) {
+    const info = match?.info;
+    const p = info?.participants?.find((x: any) => x.puuid === puuid);
+    if (!info || !p) return null;
+    const [champ, items, runes, spells] = await Promise.all([this.dd.champion(p.championName), this.dd.items(), this.dd.runes(), this.dd.summonerSpells()]);
+    const champSpells = await this.dd.championSpells(champ?.id || p.championName);
+    const item = (id: number | string) => {
+      const it = items.get(String(id));
+      return it ? { id: String(id), name: it.name, image: it.image } : { id: String(id), name: String(id), image: '' };
+    };
+
+    // 타임라인의 participantId(1~10)
+    const pid: number | undefined =
+      timeline?.info?.participants?.find((x: any) => x.puuid === puuid)?.participantId ?? p.participantId;
+    const purchases: { t: number; id: number }[] = [];
+    const skills: { t: number; slot: number }[] = [];
+    for (const f of timeline?.info?.frames || []) {
+      for (const e of f.events || []) {
+        if (e.participantId !== pid) continue;
+        if (e.type === 'ITEM_PURCHASED') purchases.push({ t: e.timestamp, id: e.itemId });
+        else if (e.type === 'ITEM_UNDO' && e.beforeId) {
+          // 되돌린 구매는 지운다
+          for (let i = purchases.length - 1; i >= 0; i--) {
+            if (purchases[i].id === e.beforeId) {
+              purchases.splice(i, 1);
+              break;
+            }
+          }
+        } else if (e.type === 'SKILL_LEVEL_UP' && (e.levelUpType || 'NORMAL') === 'NORMAL') skills.push({ t: e.timestamp, slot: e.skillSlot });
+      }
+    }
+
+    const byMinute = new Map<number, ReturnType<typeof item>[]>();
+    for (const b of purchases) {
+      const m = Math.floor(b.t / 60000);
+      byMinute.set(m, [...(byMinute.get(m) || []), item(b.id)]);
+    }
+    const isCore = (id: number) => {
+      const it = items.get(String(id));
+      return !!it && !(it.into && it.into.length) && (it.gold ?? 0) >= 2200 && !(it.tags || []).includes('Consumable') && !(it.tags || []).includes('Trinket');
+    };
+    const isBoots = (id: number) => {
+      const it = items.get(String(id));
+      return !!it && (it.tags || []).includes('Boots') && !(it.into && it.into.length) && (it.gold ?? 0) >= 900;
+    };
+    const seen = new Set<number>();
+    const coreItems: (ReturnType<typeof item> & { minute: number })[] = [];
+    for (const b of purchases) {
+      if ((isCore(b.id) || isBoots(b.id)) && !seen.has(b.id)) {
+        seen.add(b.id);
+        coreItems.push({ ...item(b.id), minute: Math.floor(b.t / 60000) });
+      }
+    }
+
+    const keys = ['Q', 'W', 'E', 'R'];
+    const skillOrder = skills.map((s, i) => ({ level: i + 1, key: keys[s.slot - 1] || '?' }));
+    // 먼저 5레벨(마스터)을 찍은 스킬 순서
+    const counts: Record<string, number> = { Q: 0, W: 0, E: 0 };
+    const maxedAt: Record<string, number> = {};
+    skillOrder.forEach((s, i) => {
+      if (s.key in counts) {
+        counts[s.key]++;
+        if (counts[s.key] === 5 && maxedAt[s.key] === undefined) maxedAt[s.key] = i;
+      }
+    });
+    const skillMaxOrder = ['Q', 'W', 'E'].sort((a, b) => (maxedAt[a] ?? 99 + (5 - counts[a])) - (maxedAt[b] ?? 99 + (5 - counts[b])));
+
+    const style = (s: any) =>
+      s
+        ? {
+            style: runes.get(String(s.style)) || null,
+            perks: (s.selections || []).map((x: any) => runes.get(String(x.perk)) || { id: String(x.perk), name: String(x.perk), image: '' }),
+          }
+        : null;
+    const SHARDS: Record<number, string> = {
+      5008: '적응형 능력치',
+      5005: '공격 속도',
+      5007: '스킬 가속',
+      5002: '방어력',
+      5003: '마법 저항력',
+      5001: '체력 (성장)',
+      5010: '이동 속도',
+      5011: '체력',
+      5013: '강인함·둔화 저항',
+    };
+    const sp = p.perks?.statPerks || {};
+    const durationSec = info.gameDuration > 100000 ? Math.round(info.gameDuration / 1000) : info.gameDuration;
+    const cs = (p.totalMinionsKilled || 0) + (p.neutralMinionsKilled || 0);
+
+    return {
+      champion: champ,
+      championSpells: champSpells,
+      position: riotTeamPositionToLane(p.teamPosition),
+      win: !!p.win,
+      level: p.champLevel,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs,
+      csPerMin: durationSec ? +(cs / (durationSec / 60)).toFixed(1) : 0,
+      gold: p.goldEarned,
+      damage: p.totalDamageDealtToChampions,
+      damageTaken: p.totalDamageTaken,
+      visionScore: p.visionScore,
+      durationSec,
+      spells: [spells.get(String(p.summoner1Id)), spells.get(String(p.summoner2Id))].filter(Boolean),
+      finalItems: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6].filter((x: number) => x).map(item),
+      coreItems,
+      itemTimeline: [...byMinute.entries()].map(([minute, list]) => ({ minute, items: list })),
+      skillOrder,
+      skillMaxOrder,
+      runes: {
+        primary: style(p.perks?.styles?.[0]),
+        secondary: style(p.perks?.styles?.[1]),
+        shards: [sp.offense, sp.flex, sp.defense].filter(Boolean).map((id: number) => SHARDS[id] || String(id)),
+      },
+      timelineLoaded: !!timeline,
+    };
+  }
+
   /** 회원 한 명의 라이엇 정보 묶음 (프로필 화면) */
   async memberProfile(puuid: string) {
     const result: any = { ok: true, errors: [] as string[] };
@@ -354,39 +486,6 @@ export class RiotService {
       : [];
     result.liveGame = live ? await this.describeLiveGame(live, puuid) : null;
 
-    // 최근 경기 (match-v5): 목록 1회 + 경기마다 1회. 경기 상세는 오래 캐시된다.
-    const ids = await safe('최근 경기 목록', () => this.matchIds(puuid, config.riot.recentMatchCount));
-    const recent: any[] = [];
-    for (const id of ids || []) {
-      const m = await safe('경기 상세', () => this.match(id));
-      const s = m ? await this.summarizeMatchFor(m, puuid) : null;
-      if (s) recent.push(s);
-    }
-    result.recentMatches = recent;
-    const counted = recent.filter((r) => !r.remake);
-    const champCount = new Map<string, { champion: any; games: number; wins: number; k: number; d: number; a: number }>();
-    for (const r of counted) {
-      const k = r.champion?.id || '?';
-      const c = champCount.get(k) || { champion: r.champion, games: 0, wins: 0, k: 0, d: 0, a: 0 };
-      c.games++;
-      if (r.win) c.wins++;
-      c.k += r.kills;
-      c.d += r.deaths;
-      c.a += r.assists;
-      champCount.set(k, c);
-    }
-    const posCount: Record<string, number> = {};
-    for (const r of counted) if (r.position) posCount[r.position] = (posCount[r.position] || 0) + 1;
-    result.recentSummary = {
-      games: counted.length,
-      wins: counted.filter((r) => r.win).length,
-      avgKills: counted.length ? +(counted.reduce((s, r) => s + r.kills, 0) / counted.length).toFixed(1) : 0,
-      avgDeaths: counted.length ? +(counted.reduce((s, r) => s + r.deaths, 0) / counted.length).toFixed(1) : 0,
-      avgAssists: counted.length ? +(counted.reduce((s, r) => s + r.assists, 0) / counted.length).toFixed(1) : 0,
-      avgKillParticipation: counted.length ? Math.round(counted.reduce((s, r) => s + r.killParticipation, 0) / counted.length) : 0,
-      topChampions: [...champCount.values()].sort((a, b) => b.games - a.games).slice(0, 3),
-      positions: posCount,
-    };
     result.ok = result.errors.length === 0;
     return result;
   }

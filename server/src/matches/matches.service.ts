@@ -363,5 +363,23 @@ export class MatchesService {
     };
   }
 
+  /** 내전 한 경기에서 회원 한 명의 빌드 상세 (아이템 순서, 스킬트리, 룬) */
+  async build(id: string, userId: string) {
+    const m = await this.load(id);
+    const p = m.participants.find((x) => x.userId.toString() === userId && x.entryStatus === 'JOINED');
+    if (!p) throw new NotFoundException('이 내전 참가자가 아니에요');
+    if (!m.riotMatchId) return { available: false, reason: '대회 코드로 결과를 가져온 경기만 빌드를 볼 수 있어요' };
+    if (!p.user.riotPuuid) return { available: false, reason: '라이엇 계정이 연결되지 않은 회원이에요' };
+    try {
+      const [match, timeline] = await Promise.all([this.riot.match(m.riotMatchId), this.riot.timeline(m.riotMatchId).catch(() => null)]);
+      if (!match) return { available: false, reason: '라이엇에서 경기 기록을 아직 찾지 못했어요' };
+      const b = await this.riot.buildFor(match, timeline, p.user.riotPuuid);
+      if (!b) return { available: false, reason: '경기 기록에서 이 회원을 찾지 못했어요' };
+      return { available: true, matchId: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, riotId: p.user.nickname, mmrDelta: p.mmrDelta, ...b };
+    } catch (e) {
+      return { available: false, reason: this.riot.describe(e) };
+    }
+  }
+
   static lanes = LANES;
 }
