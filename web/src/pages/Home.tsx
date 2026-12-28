@@ -14,7 +14,7 @@ export default function HomePage() {
     <div className="stack">
       <div>
         <h2>안녕하세요, {me?.nickname ?? data.demoName}님</h2>
-        <div className="muted small my-line">
+        <div className="muted small pii">
           {RATING} {me?.mmr ?? data.demoMmr} · {RATING_NOTE}
         </div>
       </div>
@@ -66,12 +66,12 @@ export default function HomePage() {
                 <Link key={u.id} to={`/members/${u.id}`} className="item">
                   <span className={`rank-num${u.rank <= 3 ? ' top' : ''}`}>{u.rank}</span>
                   <div className="item-main">
-                    <span className="item-title">{u.nickname}</span>
-                    <span className="item-sub">
+                    <span className="item-title pii">{u.nickname}</span>
+                    <span className="item-sub pii">
                       {u.wins}승 {u.games - u.wins}패
                     </span>
                   </div>
-                  <span className="mmr">{u.mmr}</span>
+                  <span className="mmr pii">{u.mmr}</span>
                 </Link>
               ))}
             </div>

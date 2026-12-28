@@ -18,14 +18,14 @@ export default function MembersPage() {
           <div className="member-grid">
             {list.map((u) => (
               <Link key={u.id} to={`/members/${u.id}`} className="item">
-                <div className="avatar" style={{ width: 40, height: 40, fontSize: 16, borderRadius: 12 }}>{u.nickname.slice(0, 1)}</div>
+                <div className="avatar pii" style={{ width: 40, height: 40, fontSize: 16, borderRadius: 12 }}>{u.nickname.slice(0, 1)}</div>
                 <div className="item-main">
-                  <span className="item-title">{u.nickname}</span>
-                  <span className="item-sub">
+                  <span className="item-title pii">{u.nickname}</span>
+                  <span className="item-sub pii">
                     <Pos p={u.mainPosition} /> <Pos p={u.subPosition} dim /> <TierBadge tier={u.soloTier} rank={u.soloRank} status={u.tierStatus} />
                   </span>
                 </div>
-                <div className="item-end">
+                <div className="item-end pii">
                   <span className="mmr">{u.mmr}</span>
                   <span className="muted tiny">
                     {u.wins}승 {u.losses}패

@@ -364,16 +364,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .api-name { flex: none; width: 150px; font-size: 12.5px; font-weight: 700; color: var(--primary); background: var(--primary-soft); padding: 2px 6px; border-radius: 6px; }
 @media (max-width: 480px) { .about .item { flex-direction: column; gap: 4px; } .api-name { width: auto; } }
 
-/* 로그인 전 미리보기: 제목·카드 제목·필터는 그대로, 안의 세부 내용만 흐리게. 누르면 로그인 안내 */
+/* 로그인 전 미리보기: 제목·부제목·내전 정보는 그대로, 회원 정보(.pii)만 흐리게. 누르면 로그인 안내 */
 .wall { cursor: pointer; }
 .wall-content * { cursor: pointer !important; }
-.wall-content .list > *,
-.wall-content .member-grid > *,
-.wall-content .podium > *,
-.wall-content .stat-value,
-.wall-content .my-line,
-.wall-content .match-card .match-title,
-.wall-content .match-card .fill-line,
-.wall-content .match-card > .small,
-.wall-content .match-card > .muted,
-.wall-content .match-card .row > .muted { filter: blur(5px); user-select: none; -webkit-user-select: none; }
+.wall-content .pii { filter: blur(5px); user-select: none; -webkit-user-select: none; }

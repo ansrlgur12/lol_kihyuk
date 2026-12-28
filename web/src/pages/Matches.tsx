@@ -123,7 +123,7 @@ export default function MatchesPage() {
                   {RATING_SHORT} 합 {m.blueMmrSum} : {m.redMmrSum}
                 </div>
               ) : null}
-              <div className="muted tiny" style={{ marginTop: 4 }}>만든 사람 {m.createdBy}</div>
+              <div className="muted tiny" style={{ marginTop: 4 }}>만든 사람 <span className="pii">{m.createdBy}</span></div>
             </Link>
           ))}
         </div>

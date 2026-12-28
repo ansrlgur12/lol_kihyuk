@@ -8,15 +8,15 @@ function Row({ u, ranked }: { u: any; ranked: boolean }) {
     <Link to={`/members/${u.id}`} className="item">
       <span className={`rank-num${ranked && u.rank <= 3 ? ' top' : ''}`}>{ranked ? u.rank : '-'}</span>
       <div className="item-main">
-        <span className="item-title">{u.nickname}</span>
-        <span className="item-sub">
+        <span className="item-title pii">{u.nickname}</span>
+        <span className="item-sub pii">
           <Pos p={u.mainPosition} />
           <TierBadge tier={u.soloTier} rank={u.soloRank} status={u.tierStatus} />
           {u.streak > 1 && <span className="up">{u.streak}연승</span>}
           {u.streak < -1 && <span className="down">{-u.streak}연패</span>}
         </span>
       </div>
-      <div className="item-end">
+      <div className="item-end pii">
         <span className="mmr">{u.mmr}</span>
         <span className="muted tiny">
           {u.wins}승 {u.losses}패{u.games ? ` · ${u.winRate}%` : ''}
@@ -43,9 +43,9 @@ export default function RankingPage() {
           {[1, 0, 2].map((i) => (
             <Link key={top3[i].id} to={`/members/${top3[i].id}`} className={i === 0 ? 'p1' : ''}>
               <span className="medal">{medals[i]}</span>
-              <b>{top3[i].nickname}</b>
-              <span className="mmr">{top3[i].mmr}</span>
-              <span className="muted tiny">{top3[i].winRate}%</span>
+              <b className="pii">{top3[i].nickname}</b>
+              <span className="mmr pii">{top3[i].mmr}</span>
+              <span className="muted tiny pii">{top3[i].winRate}%</span>
             </Link>
           ))}
         </div>
