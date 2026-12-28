@@ -16,7 +16,26 @@ export class RiotRefreshService implements OnApplicationBootstrap {
 
   /** 서버를 켤 때 프로필 아이콘이 비어 있는 회원만 채운다 (한 번) */
   onApplicationBootstrap() {
-    setTimeout(() => this.fillProfileIcons().catch((e) => this.log.warn(`프로필 아이콘 채우기 실패: ${(e as Error).message}`)), 5000);
+    setTimeout(async () => {
+      await this.fillPuuids().catch((e) => this.log.warn(`PUUID 채우기 실패: ${(e as Error).message}`));
+      await this.fillProfileIcons().catch((e) => this.log.warn(`프로필 아이콘 채우기 실패: ${(e as Error).message}`));
+    }, 5000);
+  }
+
+  /** 라이엇 ID만 있고 PUUID가 없는 회원(예: 시드로 만든 첫 관리자)은 게임 중·전적 확인이 안 돼서 채워 준다 */
+  async fillPuuids() {
+    if (!this.riot.enabled) return;
+    const users = await this.prisma.user.findMany({ where: { riotPuuid: null, status: { in: ['ACTIVE', 'PENDING', 'SUSPENDED'] } }, select: { id: true, riotGameName: true, riotTagLine: true } });
+    let n = 0;
+    for (const u of users) {
+      const acc = await this.riot.accountByRiotId(u.riotGameName, u.riotTagLine).catch(() => null);
+      if (!acc?.puuid) continue;
+      const taken = await this.prisma.user.findFirst({ where: { riotPuuid: acc.puuid }, select: { id: true } });
+      if (taken) continue;
+      await this.prisma.user.update({ where: { id: u.id }, data: { riotPuuid: acc.puuid } });
+      n++;
+    }
+    if (users.length) this.log.log(`PUUID ${n}/${users.length}명 채움`);
   }
 
   async fillProfileIcons() {
@@ -58,6 +77,7 @@ export class RiotRefreshService implements OnApplicationBootstrap {
   @Cron('0 0 5 * * *')
   async refreshTiers() {
     if (!this.riot.enabled) return;
+    await this.fillPuuids().catch(() => undefined);
     const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', riotPuuid: { not: null } } });
     let updated = 0;
     for (const u of users) {

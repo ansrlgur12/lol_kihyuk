@@ -82,6 +82,7 @@ export class InfoController {
     const riotInfo: any = { enabled: this.riot.enabled, errors: [] as string[] };
     riotInfo.version = await this.dd.version();
     if (this.riot.enabled) {
+      await this.checkSelf(me).catch(() => undefined);
       riotInfo.liveMembers = await this.liveMembers();
     }
 
@@ -118,6 +119,16 @@ export class InfoController {
   }
 
   /** 정기 확인(5분마다)으로 캐시된 관전 정보에서 지금 게임 중인 회원만 고른다. 여기서는 라이엇을 새로 부르지 않는다. */
+  /** 홈을 연 본인은 5분 주기를 기다리지 않고 1분마다 바로 확인 */
+  private async checkSelf(me: User) {
+    if (!me?.riotPuuid) return;
+    const key = `spectator:${me.riotPuuid}`;
+    const row = await this.prisma.riotCache.findUnique({ where: { cacheKey: key }, select: { updatedAt: true } });
+    if (row && Date.now() - row.updatedAt.getTime() < 60_000) return;
+    await this.cache.invalidate(key);
+    await this.riot.activeGame(me.riotPuuid, 6 * 60);
+  }
+
   private async liveMembers() {
     const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', riotPuuid: { not: null } }, select: { id: true, nickname: true, riotPuuid: true } });
     const out: any[] = [];
