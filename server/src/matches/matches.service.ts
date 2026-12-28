@@ -237,7 +237,7 @@ export class MatchesService {
             total: ds.total,
             done: ds.done,
             turn: ds.turn && ds.picker ? { ...ds.turn, pickerUserId: ds.picker.userId.toString(), pickerNickname: ds.picker.user.nickname } : null,
-            canPick: !!ds.turn && !!ds.picker && (manage || ds.picker.userId === viewer.id),
+            canPick: !!ds.turn && !!ds.picker && manage,
             order: draftOrder(ds.n),
           }
         : null,
@@ -444,7 +444,7 @@ export class MatchesService {
       if (m.status !== 'DRAFTING') throw new BadRequestException('팀 뽑기 중이 아니에요');
       const ds = this.draftState(m);
       if (!ds.turn || !ds.picker) throw new BadRequestException('이미 다 뽑았어요');
-      if (ds.picker.userId !== user.id && !this.canManage(m, user)) throw new ForbiddenException(`지금은 ${ds.picker.user.nickname}님 차례예요`);
+      if (!this.canManage(m, user)) throw new ForbiddenException('뽑기는 방장이 해요');
       const target = ds.joined.find((p) => p.userId.toString() === targetUserId);
       if (!target) throw new BadRequestException('참가자가 아니에요');
       if (target.teamNo) throw new BadRequestException('이미 뽑힌 회원이에요');

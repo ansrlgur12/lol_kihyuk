@@ -300,19 +300,18 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
   const perm = m.permissions;
   const pool = m.joined.filter((p: any) => !p.teamNo).sort((a: any, b: any) => b.mmr - a.mmr);
   const teams = [...Array(n)].map((_, i) => m.joined.filter((p: any) => p.teamNo === i + 1).sort((a: any, b: any) => (a.pickNo ?? 0) - (b.pickNo ?? 0)));
-  const myTurn = d.turn && d.turn.pickerUserId === myId;
   const pick = (p: any) => act(() => post(`/matches/${m.id}/draft/pick/${p.userId}`), `${p.nickname}님을 ${d.turn.teamNo}팀으로 뽑았어요`);
 
   return (
     <div className="draft-wide">
       {!d.done ? (
-        <div className={`turn-banner${myTurn ? ' mine' : ''}`}>
+        <div className="turn-banner">
           <div className="turn-main">
             <div className="small">
               {d.turn.round}라운드 · {d.picksMade + 1}/{d.total}번째
             </div>
             <b className="turn-who">
-              {d.turn.teamNo}팀 · {myTurn ? '내 차례예요' : `${d.turn.pickerNickname}님 차례`}
+              {d.turn.teamNo}팀 · {d.turn.pickerNickname}님 차례
             </b>
           </div>
         </div>
