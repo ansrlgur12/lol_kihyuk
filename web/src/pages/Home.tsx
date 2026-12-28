@@ -64,7 +64,7 @@ export default function HomePage() {
           )}
         </Card>
 
-        <Card title={`${RATING} 톱 5`} right={<Link to="/ranking">랭킹</Link>}>
+        <Card title={`${RATING} TOP 5`} right={<Link to="/ranking">랭킹</Link>}>
           {data.top.length ? (
             <div className="list">
               {data.top.map((u: any) => (
