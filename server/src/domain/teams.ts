@@ -185,8 +185,8 @@ export function draftOrder(nTeams: number) {
   return out;
 }
 
-/** 토너먼트는 2·4·8팀 */
-export const TOURNAMENT_CAPACITIES = [10, 20, 40] as const;
+/** 토너먼트는 4·8팀 */
+export const TOURNAMENT_CAPACITIES = [20, 40] as const;
 export const capacitiesOf = (kind: string): readonly number[] => (kind === 'TOURNAMENT' ? TOURNAMENT_CAPACITIES : CAPACITIES);
 
 /** 토너먼트 라운드 이름: 그 라운드 경기 수로 정한다 (1경기 결승, 2경기 4강, 4경기 8강) */

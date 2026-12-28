@@ -27,7 +27,7 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
   const noun = tourney ? '토너먼트' : '내전';
   const nav = useNavigate();
   const toast = useToast();
-  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: 10, teamMode: 'AUTO' });
+  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: tourney ? 20 : 10, teamMode: 'AUTO' });
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -64,7 +64,7 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
         </div>
         <div className="field-label">{tourney ? '팀 수' : '인원'}</div>
         <div className="seg-choice">
-          {(tourney ? [10, 20, 40] : [10, 20, 30]).map((c) => (
+          {(tourney ? [20, 40] : [10, 20, 30]).map((c) => (
             <button type="button" key={c} className={f.capacity === c ? 'on' : ''} onClick={() => setF({ ...f, capacity: c })}>
               <b>{tourney ? `${c / 5}팀` : `${c}명`}</b>
               <span>{tourney ? `${c}명 · ${c / 5 - 1}경기` : `${c / 5}팀 · ${c / 10}경기`}</span>

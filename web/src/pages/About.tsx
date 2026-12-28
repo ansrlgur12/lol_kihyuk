@@ -64,7 +64,7 @@ export default function AboutPage() {
           <li>Members sign up with their Riot ID. A clan admin approves each account before it can see any member data.</li>
           <li>Any member can open a room for 10, 20 or 30 players. A 20- or 30-player room is split into separate 10-player games.</li>
           <li>Teams are split 5v5 by an in-house rating and each player’s main and secondary role. The admin can swap players before locking the teams.</li>
-          <li>Admins can also run a single-elimination tournament for 2, 4 or 8 teams. Winners move on to the next round.</li>
+          <li>Admins can also run a single-elimination tournament for 4 or 8 teams. Winners move on to the next round.</li>
           <li>When teams are locked, the site creates a tournament code that only those 10 players can use.</li>
           <li>After the game the admin presses refresh, the result comes back from the tournament API, and each member’s in-house record updates.</li>
         </ul>

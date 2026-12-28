@@ -121,8 +121,8 @@ export class MatchesService {
     if (isNaN(when.getTime())) throw new BadRequestException('경기 일시가 올바르지 않아요');
     const kind = dto.kind === 'TOURNAMENT' ? 'TOURNAMENT' : 'SCRIM';
     if (kind === 'TOURNAMENT' && user.role !== 'ADMIN') throw new ForbiddenException('토너먼트는 관리자만 만들 수 있어요');
-    const capacity = dto.capacity || 10;
-    if (!capacitiesOf(kind).includes(capacity)) throw new BadRequestException(kind === 'TOURNAMENT' ? '토너먼트는 2·4·8팀만 만들 수 있어요' : '내전은 10·20·30명만 만들 수 있어요');
+    const capacity = dto.capacity || (kind === 'TOURNAMENT' ? 20 : 10);
+    if (!capacitiesOf(kind).includes(capacity)) throw new BadRequestException(kind === 'TOURNAMENT' ? '토너먼트는 4·8팀만 만들 수 있어요' : '내전은 10·20·30명만 만들 수 있어요');
     const m = await this.prisma.match.create({
       data: {
         title: dto.title.trim(),
@@ -154,7 +154,7 @@ export class MatchesService {
     }
     const structural = (dto.capacity !== undefined && dto.capacity !== m.capacity) || (dto.teamMode !== undefined && dto.teamMode !== m.teamMode) || (dto.pickType !== undefined && dto.pickType !== m.pickType);
     if (structural && m.status !== 'OPEN') throw new BadRequestException('인원·팀 방식·픽 방식은 참가 신청 중에만 바꿀 수 있어요');
-    if (dto.capacity !== undefined && !capacitiesOf(m.kind).includes(dto.capacity)) throw new BadRequestException(m.kind === 'TOURNAMENT' ? '토너먼트는 2·4·8팀만 돼요' : '내전은 10·20·30명만 돼요');
+    if (dto.capacity !== undefined && !capacitiesOf(m.kind).includes(dto.capacity)) throw new BadRequestException(m.kind === 'TOURNAMENT' ? '토너먼트는 4·8팀만 돼요' : '내전은 10·20·30명만 돼요');
     if (dto.capacity !== undefined) data.capacity = dto.capacity;
     if (dto.teamMode !== undefined) data.teamMode = dto.teamMode;
     if (dto.pickType !== undefined) data.pickType = dto.pickType;

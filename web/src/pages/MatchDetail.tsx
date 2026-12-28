@@ -160,7 +160,7 @@ function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Ac
           <label>
             인원
             <select value={f.capacity} disabled={!open} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })}>
-              {(m.kind === 'TOURNAMENT' ? [10, 20, 40] : [10, 20, 30]).map((c) => (
+              {(m.kind === 'TOURNAMENT' ? [20, 40] : [10, 20, 30]).map((c) => (
                 <option key={c} value={c}>
                   {c}명 · {c / 5}팀
                 </option>
