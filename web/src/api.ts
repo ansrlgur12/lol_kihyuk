@@ -30,3 +30,4 @@ export const get = <T = any>(p: string, signal?: AbortSignal) => api<T>('GET', p
 export const post = <T = any>(p: string, b: unknown = {}) => api<T>('POST', p, b);
 export const put = <T = any>(p: string, b: unknown = {}) => api<T>('PUT', p, b);
 export const patch = <T = any>(p: string, b: unknown = {}) => api<T>('PATCH', p, b);
+export const del = <T = any>(p: string) => api<T>('DELETE', p);

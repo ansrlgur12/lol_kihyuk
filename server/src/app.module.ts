@@ -14,6 +14,7 @@ import { ResultsService } from './matches/results.service';
 import { InfoController } from './info/info.controller';
 import { RiotRefreshService } from './info/riot-refresh.service';
 import { HealthController } from './health.controller';
+import { NoticesController } from './notices/notices.controller';
 
 @Module({
   imports: [ScheduleModule.forRoot(), PrismaModule, RiotModule],
@@ -26,6 +27,7 @@ import { HealthController } from './health.controller';
     AdminResultsController,
     TournamentCallbackController,
     InfoController,
+    NoticesController,
   ],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }, StatsService, MatchesService, ResultsService, RiotRefreshService],
 })

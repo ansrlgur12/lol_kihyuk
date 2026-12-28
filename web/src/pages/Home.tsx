@@ -4,6 +4,7 @@ import { useFetch } from '../hooks';
 import { Card, Champ, Empty, ErrorBox, Loading, Stat, StatusBadge } from '../components/ui';
 import { ago, dateTime, STATUS_LABEL, RATING, RATING_NOTE } from '../format';
 import Hero, { champOfDay } from '../components/Hero';
+import { HomeNotices } from './Notices';
 
 export default function HomePage() {
   const { me } = useAuth();
@@ -30,6 +31,8 @@ export default function HomePage() {
           </div>
         </Link>
       )}
+
+      <HomeNotices />
 
       <div className="chips">
         <Stat label="활동 회원" value={data.memberCount} />

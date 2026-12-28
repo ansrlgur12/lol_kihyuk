@@ -16,6 +16,7 @@ import MembersPage from './pages/Members';
 import MemberPage from './pages/Member';
 import MyPage from './pages/MyPage';
 import AdminPage from './pages/Admin';
+import { NoticeDetailPage, NoticesPage } from './pages/Notices';
 import AboutPage from './pages/About';
 import ConsentPage from './pages/Consent';
 import { PrivacyPage, TermsPage } from './pages/Legal';
@@ -28,6 +29,7 @@ const NAV = [
   { to: '/matches', label: '내전', icon: 'swords' as const },
   { to: '/tournaments', label: '토너먼트', icon: 'bracket' as const },
   { to: '/members', label: '회원', icon: 'users' as const },
+  { to: '/notices', label: '공지', icon: 'megaphone' as const },
   { to: '/me', label: '내 정보', icon: 'user' as const },
 ];
 
@@ -165,6 +167,8 @@ export default function App() {
           <Route path="/signup" element={!loading && me ? <Navigate to="/" replace /> : <SignupPage />} />
           <Route path="/pending" element={<PendingPage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/notices" element={<NoticesPage />} />
+          <Route path="/notices/:id" element={<NoticeDetailPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/" element={<Guard preview><HomePage /></Guard>} />

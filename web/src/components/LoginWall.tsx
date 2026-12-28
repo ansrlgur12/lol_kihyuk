@@ -11,11 +11,14 @@ export default function LoginWall({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const nav = useNavigate();
   const toast = useToast();
+  const isPublic = (e: MouseEvent) => !!(e.target as HTMLElement).closest?.('[data-public]');
   const block = (e: MouseEvent) => {
+    if (isPublic(e)) return;
     e.preventDefault();
     e.stopPropagation();
   };
   const goLogin = (e: MouseEvent) => {
+    if (isPublic(e)) return;
     block(e);
     toast.info('로그인이 필요합니다');
     nav('/login', { state: { from: loc.pathname } });

@@ -144,6 +144,7 @@ model User {
   mmrHistoryCreated MmrHistory[]       @relation("MmrHistoryCreatedBy")
   nicknameRequests  NicknameRequest[]  @relation("NicknameRequestUser")
   nicknameReviewed  NicknameRequest[]  @relation("NicknameRequestReviewer")
+  notices           Notice[]
 
   @@unique([riotGameName, riotTagLine])
   @@index([status, mmr])
@@ -298,4 +299,21 @@ model AppSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")
+}
+
+/// 공지사항. 쓰기·수정·삭제·고정은 관리자만
+model Notice {
+  id        BigInt   @id @default(autoincrement())
+  title     String   @db.VarChar(200)
+  body      String   @db.Text
+  pinned    Boolean  @default(false)
+  views     Int      @default(0)
+  authorId  BigInt?  @map("author_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([pinned, createdAt])
+  @@map("notices")
 }
