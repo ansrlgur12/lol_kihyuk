@@ -51,7 +51,11 @@ export default function MemberPage() {
         <div className="stat-grid">
           <Stat label={RATING} value={u.mmr} sub={ranking ? `${ranking}위` : '판수 부족'} />
           <Stat label="내전 전적" value={`${s.wins}승 ${s.losses}패`} sub={`승률 ${s.winRate}%`} />
-          <Stat label="평균 KDA" value={s.avgKda ? `${s.avgKda.kills}/${s.avgKda.deaths}/${s.avgKda.assists}` : '-'} />
+          <Stat
+            label="평균 KDA"
+            value={s.avgKda ? (Number(s.avgKda.deaths) ? `${((Number(s.avgKda.kills) + Number(s.avgKda.assists)) / Number(s.avgKda.deaths)).toFixed(2)}:1` : 'Perfect') : '-'}
+            sub={s.avgKda ? `${s.avgKda.kills}/${s.avgKda.deaths}/${s.avgKda.assists}` : undefined}
+          />
         </div>
         <p className="muted tiny" style={{ margin: '6px 0 0' }}>{RATING_NOTE}</p>
         {r?.available && (

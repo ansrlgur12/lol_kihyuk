@@ -254,6 +254,8 @@ export class RiotService {
       damage: p.totalDamageDealtToChampions,
       visionScore: p.visionScore,
       items: items.filter(Boolean),
+      slots: items.map((x) => x || null),
+      level: p.champLevel,
       spells: [spells.get(String(p.summoner1Id)), spells.get(String(p.summoner2Id))].filter(Boolean),
       keystone: keystone ? runes.get(String(keystone)) || null : null,
       subStyle: subStyle ? runes.get(String(subStyle)) || null : null,
@@ -295,6 +297,7 @@ export class RiotService {
         inhibitor: t.objectives?.inhibitor?.kills ?? 0,
         champion: t.objectives?.champion?.kills ?? 0,
       },
+      gold: info.participants.filter((x: any) => x.teamId === t.teamId).reduce((a: number, x: any) => a + (x.goldEarned || 0), 0),
     }));
     for (const t of teams) {
       t.bans = await Promise.all(t.bans.map((id: number) => this.dd.champion(id)));
@@ -437,7 +440,7 @@ export class RiotService {
   /** 리플레이(.rofl) 경기 기록을 match-v5 화면과 같은 모양으로 */
   async describeReplay(info: ReplayInfo) {
     const durationSec = info.gameLength ? Math.round(info.gameLength / 1000) : null;
-    const items = await this.dd.items();
+    const [items, spellMap, runeMap] = await Promise.all([this.dd.items(), this.dd.summonerSpells(), this.dd.runes()]);
     const st = (p: ReplayPlayer, k: string) => p.stats?.[k] ?? null;
     const players = await Promise.all(
       info.players.map(async (p) => {
@@ -465,6 +468,16 @@ export class RiotService {
           wardsPlaced: st(p, 'WARD_PLACED'),
           wardsKilled: st(p, 'WARD_KILLED'),
           controlWards: st(p, 'VISION_WARDS_BOUGHT_IN_GAME'),
+          csPerMin: durationSec ? +(cs / (durationSec / 60)).toFixed(1) : null,
+          spells: [st(p, 'SUMMONER_SPELL_1') ?? st(p, 'SUMMONER1_ID'), st(p, 'SUMMONER_SPELL_2') ?? st(p, 'SUMMONER2_ID')]
+            .map((id) => (id ? spellMap.get(String(id)) || null : null))
+            .filter(Boolean),
+          keystone: st(p, 'PERK0') ? runeMap.get(String(st(p, 'PERK0'))) || null : null,
+          subStyle: st(p, 'PERK_SUB_STYLE') ? runeMap.get(String(st(p, 'PERK_SUB_STYLE'))) || null : null,
+          slots: ['ITEM0', 'ITEM1', 'ITEM2', 'ITEM3', 'ITEM4', 'ITEM5', 'ITEM6'].map((k) => {
+            const id = st(p, k);
+            return id ? items.get(String(id))?.image || null : null;
+          }),
           items: ['ITEM0', 'ITEM1', 'ITEM2', 'ITEM3', 'ITEM4', 'ITEM5', 'ITEM6']
             .map((k) => st(p, k))
             .filter((id): id is number => !!id)
@@ -488,9 +501,11 @@ export class RiotService {
         tower: sum(teamId, 'TURRETS_KILLED'),
         dragon: sum(teamId, 'DRAGON_KILLS'),
         baron: sum(teamId, 'BARON_KILLS'),
+        inhibitor: sum(teamId, 'BARRACKS_KILLED'),
         herald: null,
         horde: null,
       },
+      gold: sum(teamId, 'GOLD_EARNED'),
     }));
     return {
       source: 'REPLAY',

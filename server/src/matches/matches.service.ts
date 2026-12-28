@@ -256,6 +256,18 @@ export class MatchesService {
       title: m.title,
       scheduledAt: m.scheduledAt,
       startWhenFull: m.startWhenFull,
+      guests: await Promise.all(
+        (await this.prisma.guestPlay.findMany({ where: { matchId: m.id, claimedById: null }, orderBy: { id: 'asc' } })).map(async (g) => ({
+          riotId: g.gameName ? `${g.gameName}#${g.tagLine ?? ''}` : g.riotKey,
+          team: g.team,
+          win: g.win,
+          position: g.riotPosition,
+          champion: g.championKey ? await this.dd.champion(g.championKey) : null,
+          kills: g.kills,
+          deaths: g.deaths,
+          assists: g.assists,
+        })),
+      ),
       status: m.status,
       memo: m.memo,
       pickType: m.pickType,

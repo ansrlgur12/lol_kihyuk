@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
+import Scoreboard from '../components/Scoreboard';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBadge, TierBadge } from '../components/ui';
 import { dateTime, duration, partyLabel, startText, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import { MAP_LABEL, PICK_LABEL, StartField } from './Matches';
@@ -254,7 +255,8 @@ function TeamsView({ m, showResult }: { m: any; showResult?: boolean }) {
   return (
     <div className="teams">
       {(['BLUE', 'RED'] as const).map((team) => {
-        const list = m.joined.filter((p: any) => p.team === team).sort((a: any, b: any) => LANES.indexOf(a.position) - LANES.indexOf(b.position));
+        const guests = showResult ? (m.guests || []).filter((g: any) => g.team === team).map((g: any) => ({ ...g, guest: true, userId: `guest-${g.riotId}`, nickname: g.riotId })) : [];
+        const list = [...m.joined.filter((p: any) => p.team === team), ...guests].sort((a: any, b: any) => LANES.indexOf(a.position) - LANES.indexOf(b.position));
         const won = m.winnerTeam === team;
         return (
           <div key={team} className={`team team-${team.toLowerCase()}`}>
@@ -266,22 +268,30 @@ function TeamsView({ m, showResult }: { m: any; showResult?: boolean }) {
             </div>
             {list.map((p: any) => (
               <div key={p.userId}>
-                <div className="slot" onClick={() => showResult && m.riotMatchId && setOpen(open === p.userId ? null : p.userId)} style={{ cursor: showResult && m.riotMatchId ? 'pointer' : 'default' }}>
+                <div className="slot" onClick={() => !p.guest && showResult && m.riotMatchId && setOpen(open === p.userId ? null : p.userId)} style={{ cursor: showResult && m.riotMatchId ? 'pointer' : 'default' }}>
                   <span className="lane"><Pos p={p.position} /></span>
                   {showResult && <Champ c={p.champion} size={30} />}
                   <span className="grow col">
-                    <Link to={`/members/${p.userId}`} className="ellipsis small" style={{ color: 'var(--text)', fontWeight: 700 }} onClick={(e) => e.stopPropagation()}>
-                      {p.nickname}
-                    </Link>
+                    {p.guest ? (
+                      <span className="ellipsis small" style={{ fontWeight: 700 }}>{p.nickname}</span>
+                    ) : (
+                      <Link to={`/members/${p.userId}`} className="ellipsis small" style={{ color: 'var(--text)', fontWeight: 700 }} onClick={(e) => e.stopPropagation()}>
+                        {p.nickname}
+                      </Link>
+                    )}
                     <span className="tiny muted">
                       {showResult && p.kills !== null ? `${p.kills}/${p.deaths}/${p.assists}` : `${POSITION_LABEL[p.mainPosition]} / ${POSITION_LABEL[p.subPosition]}`}
                       {showResult && m.riotMatchId ? ' · 자세히' : ''}
                     </span>
                   </span>
-                  <span className="col" style={{ alignItems: 'flex-end' }}>
-                    <b className="small">{p.mmr}</b>
-                    {showResult && <Delta v={p.mmrDelta} />}
-                  </span>
+                  {p.guest ? (
+                    <span className="badge">게스트</span>
+                  ) : (
+                    <span className="col" style={{ alignItems: 'flex-end' }}>
+                      <b className="small">{p.mmr}</b>
+                      {showResult && <Delta v={p.mmrDelta} />}
+                    </span>
+                  )}
                 </div>
                 {open === p.userId && <BuildDetail matchId={m.id} userId={p.userId} />}
               </div>
@@ -444,7 +454,7 @@ function CompletedSection({ m, isAdmin, act, busy }: { m: any; isAdmin: boolean;
   return (
     <>
       <Card title={<>결과 <span className={m.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{m.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</span></>}>
-        <TeamsView m={m} showResult />
+        {riot?.available ? <Scoreboard r={riot} m={m} /> : (m.riotMatchId || m.replayUploadedAt) && !riot && !riotErr ? <Loading /> : <TeamsView m={m} showResult />}
         {isAdmin && (
           <div style={{ marginTop: 10 }}>
             {!edit ? (
@@ -467,78 +477,8 @@ function CompletedSection({ m, isAdmin, act, busy }: { m: any; isAdmin: boolean;
           </div>
         )}
       </Card>
-      {(m.riotMatchId || m.replayUploadedAt) && (
-        <Card title="경기 기록">
-          {riotErr ? <ErrorBox error={riotErr} /> : !riot ? <Loading /> : !riot.available ? <Empty>{riot.reason}</Empty> : <RiotMatch r={riot} matchId={m.id} />}
-        </Card>
-      )}
+
     </>
   );
 }
 
-function RiotMatch({ r, matchId }: { r: any; matchId: string }) {
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <div className="stack">
-      <div className="meta">
-        {r.durationSec ? <span>{duration(r.durationSec)}</span> : null}
-        <span>패치 {String(r.gameVersion || '').split('.').slice(0, 2).join('.')}</span>
-      </div>
-      {r.teams.map((t: any) => (
-        <div key={t.teamId} className={`team team-${t.side.toLowerCase()}`}>
-          <div className="team-head">
-            <span className="team-name">
-              {t.side === 'BLUE' ? '블루' : '레드'} {t.win ? '승리' : '패배'}
-            </span>
-            {t.bans?.length > 0 && (
-              <span className="mini-icons">
-                <span className="tiny muted">밴</span>
-                {t.bans.map((b: any, i: number) => <Champ key={i} c={b} size={18} />)}
-              </span>
-            )}
-          </div>
-          <div className="objectives" style={{ marginBottom: 6 }}>
-            {(
-              [
-                ['킬', t.objectives.champion],
-                ['포탑', t.objectives.tower],
-                ['드래곤', t.objectives.dragon],
-                ['바론', t.objectives.baron],
-                ['전령', t.objectives.herald],
-                ['유충', t.objectives.horde],
-              ] as [string, number | null][]
-            )
-              .filter(([, v]) => v !== null && v !== undefined)
-              .map(([k, v]) => (
-                <span key={k}>
-                  {k} <b>{v}</b>
-                </span>
-              ))}
-          </div>
-          {r.players
-            .filter((p: any) => p.teamId === t.teamId)
-            .map((p: any, i: number) => (
-              <div key={i}>
-                <div className="slot" style={{ cursor: p.memberId ? 'pointer' : 'default' }} onClick={() => p.memberId && setOpen(open === p.memberId ? null : p.memberId)}>
-                  <Champ c={p.champion} size={34} />
-                  <span className="grow col">
-                    <b className="small ellipsis">{p.nickname || p.riotId}</b>
-                    <span className="tiny muted">
-                      {p.kills}/{p.deaths}/{p.assists} · CS {p.cs} · 피해 {p.damage?.toLocaleString()}
-                      {p.damagePerMin != null && <> · 분당 {p.damagePerMin.toLocaleString()}</>}
-                    </span>
-                    <Bar value={p.damageShare} tone={t.side === 'BLUE' ? 'blue' : 'red'} />
-                  </span>
-                  <div className="items" style={{ maxWidth: 96, justifyContent: 'flex-end' }}>
-                    {p.items?.slice(0, 6).map((src: string, j: number) => <img key={j} src={src} alt="" width={15} height={15} />)}
-                  </div>
-                </div>
-                {open === p.memberId && p.memberId && <BuildDetail matchId={matchId} userId={p.memberId} />}
-              </div>
-            ))}
-        </div>
-      ))}
-      <p className="muted tiny">{r.source === 'REPLAY' ? '회원 줄을 누르면 룬과 상세 기록을 볼 수 있어요.' : '회원 줄을 누르면 아이템 순서, 스킬트리, 룬을 볼 수 있어요.'}</p>
-    </div>
-  );
-}
