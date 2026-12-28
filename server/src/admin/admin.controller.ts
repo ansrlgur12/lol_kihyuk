@@ -7,7 +7,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RiotApiClient } from '../riot/riot-api.client';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
-import { blendedInitialMmr, initialMmrFromTier } from '../domain/mmr';
+import { blendedInitialMmr, initialMmrFromTier, initialMmrOfUser } from '../domain/mmr';
+import { PeakTierDto, peakTierData } from '../auth/auth.dto';
 import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
@@ -173,6 +174,32 @@ export class AdminController {
     }
     if (u.status !== 'ACTIVE' && dto.role === 'ADMIN') throw new BadRequestException('활동 중인 회원만 관리자로 지정할 수 있어요');
     return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { role: dto.role } }));
+  }
+
+  /**
+   * 관리자가 회원의 최고 티어를 고친다.
+   * 처음 점수(현재 60% + 최고 40%)가 달라진 만큼 내전레이팅도 같이 옮긴다. 경기로 얻고 잃은 점수는 그대로 남는다.
+   */
+  @Post('users/:id/peak-tier')
+  @HttpCode(200)
+  async peakTier(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: PeakTierDto) {
+    const u = await this.user(id);
+    const peak = peakTierData(dto.peakTier, dto.peakRank, dto.peakLp);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const cur = await tx.user.findUniqueOrThrow({ where: { id: u.id } });
+      const diff = initialMmrOfUser({ ...cur, ...peak }) - initialMmrOfUser(cur);
+      const data: any = { ...peak };
+      if (diff !== 0) {
+        data.mmr = cur.mmr + diff;
+        if (cur.status !== 'PENDING') {
+          await tx.mmrHistory.create({
+            data: { userId: cur.id, type: 'MANUAL', mmrBefore: cur.mmr, mmrAfter: cur.mmr + diff, delta: diff, reason: '관리자가 최고 티어를 고쳐 처음 점수 다시 계산', createdById: admin.id },
+          });
+        }
+      }
+      return tx.user.update({ where: { id: u.id }, data });
+    });
+    return { ...publicUser(updated), mmrDelta: updated.mmr - u.mmr };
   }
 
   @Post('users/:id/mmr-adjust')

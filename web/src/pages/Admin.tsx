@@ -6,6 +6,7 @@ import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
 import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
+import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 
 type Tab = 'pending' | 'members' | 'riotid' | 'system';
 
@@ -67,10 +68,41 @@ function tierDone(r: any) {
   return '티어를 다시 조회했어요';
 }
 
+/** 관리자가 회원의 최고 티어를 고친다. 처음 점수 차이만큼 내전레이팅도 서버에서 같이 옮긴다 */
+function PeakEdit({ u, onDone }: { u: any; onDone: () => void }) {
+  const toast = useToast();
+  const [v, setV] = useState<PeakValue>({ tier: u.peakTier || 'NONE', rank: u.peakRank || 'IV', lp: u.peakLp != null ? String(u.peakLp) : '' });
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="peak-edit">
+      <TierSelect value={v} onChange={setV} />
+      <button
+        className="btn small primary"
+        disabled={busy || !v.tier || (APEX.includes(v.tier) && !v.lp)}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await post(`/admin/users/${u.id}/peak-tier`, peakPayload(v));
+            toast.success(r.mmrDelta ? `최고 티어를 고쳤어요 (${RATING} ${r.mmrDelta > 0 ? '+' : ''}${r.mmrDelta})` : '최고 티어를 고쳤어요');
+            onDone();
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        저장
+      </button>
+    </div>
+  );
+}
+
 function Pending({ onChange }: { onChange: () => void }) {
   const toast = useToast();
   const { data, error, loading, reload } = useFetch<any[]>('/admin/users?status=PENDING');
   const [mmr, setMmr] = useState<Record<string, string>>({});
+  const [peakOpen, setPeakOpen] = useState<string | null>(null);
   const a = useAction(() => {
     reload();
     onChange();
@@ -98,7 +130,21 @@ function Pending({ onChange }: { onChange: () => void }) {
               <span className="small">· 최고</span>
               {u.peakTier ? <TierBadge tier={u.peakTier} rank={u.peakRank} lp={u.peakLp} /> : <span className="small muted">기록 없음</span>}
               {!u.hasPuuid && <span className="badge warn">계정 미연결</span>}
+              <button className="expand-btn" style={{ padding: 0 }} onClick={() => setPeakOpen(peakOpen === u.id ? null : u.id)}>
+                최고 티어 수정
+              </button>
             </div>
+            {peakOpen === u.id && (
+              <PeakEdit
+                u={u}
+                onDone={() => {
+                  setPeakOpen(null);
+                  const { [u.id]: _, ...rest } = mmr;
+                  setMmr(rest);
+                  reload();
+                }}
+              />
+            )}
             <div className="field-row" style={{ alignItems: 'center' }}>
               <span className="small muted" style={{ flex: 'none' }}>초기 {RATING}</span>
               <input className="num" type="number" inputMode="numeric" value={mmr[u.id] ?? u.mmr} onChange={(e) => setMmr({ ...mmr, [u.id]: e.target.value })} />
@@ -164,6 +210,7 @@ function Members() {
   const { data, error, loading, reload } = useFetch<any[]>(`/admin/users${status ? `?status=${status}` : ''}`);
   const a = useAction(reload);
   const [open, setOpen] = useState<string | null>(null);
+  const [peakOpen, setPeakOpen] = useState<string | null>(null);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const list = [...(data || [])].filter((u) => !q || u.nickname.toLowerCase().includes(q.toLowerCase()) || u.loginId.includes(q)).sort((x, y) => y.mmr - x.mmr);
@@ -221,6 +268,9 @@ function Members() {
                       >
                         {RATING_SHORT} 조정
                       </button>
+                      <button className="btn small" disabled={a.busy} onClick={() => setPeakOpen(peakOpen === u.id ? null : u.id)}>
+                        최고 티어 수정
+                      </button>
                       {u.status === 'ACTIVE' && u.id !== me?.id && (
                         <button className="btn small" disabled={a.busy} onClick={() => a.run(() => post(`/admin/users/${u.id}/role`, { role: u.role === 'ADMIN' ? 'MEMBER' : 'ADMIN' }), '권한을 바꿨어요')}>
                           {u.role === 'ADMIN' ? '관리자 해제' : '관리자 지정'}
@@ -244,6 +294,15 @@ function Members() {
                         </button>
                       )}
                     </div>
+                    {peakOpen === u.id && (
+                      <PeakEdit
+                        u={u}
+                        onDone={() => {
+                          setPeakOpen(null);
+                          reload();
+                        }}
+                      />
+                    )}
                   </div>
                 )}
               </div>
