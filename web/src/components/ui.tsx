@@ -166,9 +166,12 @@ const apexLp = (tier?: string | null, lp?: number | null) => (tier && APEX_TIERS
 /** 회원 한 줄 정보: 주·부 포지션, 현재 티어, 직전 3시즌 최고 티어 */
 export function PlayerTags({ p }: { p: any }) {
   return (
+    <span className="ptags-box">
     <span className="ptags">
-      <Pos p={p.mainPosition} />
-      <Pos p={p.subPosition} dim />
+      <span className="pt-pos">
+        <Pos p={p.mainPosition} />
+        <Pos p={p.subPosition} dim />
+      </span>
       <span className="pt-tiers">
         <span className="pt-tier">
           <span className="tag-label">현재</span> <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} status={p.tierStatus} />
@@ -177,6 +180,7 @@ export function PlayerTags({ p }: { p: any }) {
           <span className="tag-label">최고</span> {p.peakTier ? <TierBadge tier={p.peakTier} rank={p.peakRank} lp={apexLp(p.peakTier, p.peakLp)} /> : <span className="tag-label">-</span>}
         </span>
       </span>
+    </span>
     </span>
   );
 }
