@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RiotCacheService } from '../riot/riot-cache.service';
 import { RiotService } from '../riot/riot.service';
 import { RiotApiError } from '../riot/riot-api.client';
-import { claimAllGuestPlays } from '../matches/guest-plays';
+import { claimAllGuestPlays, fixGuestRatingTimes } from '../matches/guest-plays';
 
 /** 정기 작업: 게임 중인 회원 확인, 솔로 랭크·라이엇 ID 갱신, 캐시 정리. 호출 제한 안에서 나눠서 돈다. */
 @Injectable()
@@ -32,6 +32,8 @@ export class RiotRefreshService implements OnApplicationBootstrap {
       return 0;
     });
     if (n) this.log.log(`게스트 기록 ${n}경기를 회원 전적에 붙임`);
+    const t = await fixGuestRatingTimes(this.prisma as any).catch(() => 0);
+    if (t) this.log.log(`게스트 기록 레이팅 ${t}건 시각을 초기 점수 뒤로 옮김`);
   }
 
   /** 라이엇 ID만 있고 PUUID가 없는 회원(예: 시드로 만든 첫 관리자)은 게임 중·전적 확인이 안 돼서 채워 준다 */

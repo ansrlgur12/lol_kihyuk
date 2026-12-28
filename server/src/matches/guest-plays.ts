@@ -30,7 +30,8 @@ async function applyGuestRating(db: Db, user: ClaimUser, matchId: bigint, win: b
   await db.matchParticipant.update({ where: { matchId_userId: { matchId, userId: user.id } }, data: { mmrDelta: delta, mmrBefore: cur.mmr } });
   await db.user.update({ where: { id: user.id }, data: { mmr: cur.mmr + delta } });
   await db.mmrHistory.create({
-    data: { userId: user.id, matchId, type: 'MATCH', mmrBefore: cur.mmr, mmrAfter: cur.mmr + delta, delta, reason: '게스트 기록 연결', createdAt: rated.at },
+    // 가입(초기 점수) 뒤에 들어온 기록이라 지금 시각으로 남겨 그래프가 초기 점수 다음에 이어지게 한다
+    data: { userId: user.id, matchId, type: 'MATCH', mmrBefore: cur.mmr, mmrAfter: cur.mmr + delta, delta, reason: '게스트 기록 연결' },
   });
 }
 
@@ -84,5 +85,28 @@ export async function claimAllGuestPlays(db: PrismaClient) {
   const users = await db.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true, riotPuuid: true, riotGameName: true, riotTagLine: true, mainPosition: true } });
   let n = 0;
   for (const u of users) n += await db.$transaction((tx) => claimGuestPlays(tx, u));
+  return n;
+}
+
+/** 게스트 기록 연결 레이팅 기록이 초기 점수보다 앞선 시각으로 남은 것을 초기 점수 바로 뒤로 옮긴다 */
+export async function fixGuestRatingTimes(db: PrismaClient) {
+  const rows = await db.mmrHistory.findMany({ where: { reason: '게스트 기록 연결' }, orderBy: [{ userId: 'asc' }, { id: 'asc' }] });
+  let n = 0;
+  const byUser = new Map<string, typeof rows>();
+  for (const r of rows) byUser.set(r.userId.toString(), [...(byUser.get(r.userId.toString()) || []), r]);
+  for (const [, list] of byUser) {
+    const initial = await db.mmrHistory.findFirst({ where: { userId: list[0].userId, type: 'INITIAL' }, orderBy: { createdAt: 'desc' } });
+    if (!initial) continue;
+    let t = initial.createdAt.getTime();
+    for (const r of list) {
+      if (r.createdAt.getTime() > t) {
+        t = r.createdAt.getTime();
+        continue;
+      }
+      t += 1000;
+      await db.mmrHistory.update({ where: { id: r.id }, data: { createdAt: new Date(t) } });
+      n++;
+    }
+  }
   return n;
 }
