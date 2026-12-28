@@ -44,7 +44,6 @@ async function main() {
         consentVersion: CONSENT_VERSION,
       },
     });
-    await prisma.mmrHistory.create({ data: { userId: u.id, type: 'INITIAL', mmrBefore: 1000, mmrAfter: 1000, delta: 0, reason: '첫 관리자 (승인 화면에서 티어를 다시 조회해 점수를 조정하세요)' } });
     console.log(`관리자 ${loginId} 계정을 만들었어요. 로그인 뒤 회원 관리에서 티어를 다시 조회하면 라이엇 계정이 연결돼요`);
   }
   await prisma.$disconnect();
