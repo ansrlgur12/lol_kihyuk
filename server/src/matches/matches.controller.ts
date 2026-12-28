@@ -139,6 +139,14 @@ export class MatchesController {
 export class AdminResultsController {
   constructor(private readonly results: ResultsService) {}
 
+  /** 사이트 전 지난 경기: 리플레이만으로 완료된 내전을 만든다. apply=true가 아니면 미리 보기만 */
+  @Post('history/replay')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 150 * 1024 * 1024, files: 1 } }))
+  history(@UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: Record<string, string>, @CurrentUser() admin: User) {
+    return this.results.importHistory(file?.buffer, body || {}, admin);
+  }
+
   /** 결과 불러오기 (새로고침 버튼): 라이엇에서 가져와 미리 보여 준다. 아직 반영하지 않는다. */
   @Post(':id/result/preview')
   @HttpCode(200)

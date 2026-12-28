@@ -33,9 +33,10 @@ export const patch = <T = any>(p: string, b: unknown = {}) => api<T>('PATCH', p,
 export const del = <T = any>(p: string) => api<T>('DELETE', p);
 
 /** 파일 올리기 (multipart). 필드 이름은 file */
-export async function upload<T = any>(path: string, file: File): Promise<T> {
+export async function upload<T = any>(path: string, file: File, fields?: Record<string, string>): Promise<T> {
   const fd = new FormData();
   fd.append('file', file);
+  for (const [k, v] of Object.entries(fields || {})) fd.append(k, v);
   const res = await fetch('/api' + path, { method: 'POST', credentials: 'same-origin', body: fd });
   const text = await res.text();
   let data: any = null;

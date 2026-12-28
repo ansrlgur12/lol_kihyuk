@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { post } from '../api';
+import { post, upload } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
-import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
-import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
+import { Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
+import { dateOnly, dateTime, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 import { askConfirm, askText } from '../dialog';
 
-type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'system';
+type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'history' | 'system';
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('pending');
@@ -31,6 +31,9 @@ export default function AdminPage() {
         <button className={tab === 'peak' ? 'active' : ''} onClick={() => setTab('peak')}>
           최고 티어 변경{s?.peakRequests ? <span className="count">{s.peakRequests}</span> : null}
         </button>
+        <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
+          지난 경기 등록
+        </button>
         <button className={tab === 'system' ? 'active' : ''} onClick={() => setTab('system')}>
           연동 상태
         </button>
@@ -39,6 +42,7 @@ export default function AdminPage() {
       {tab === 'members' && <Members />}
       {tab === 'riotid' && <RiotIdRequests onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
       {tab === 'peak' && <PeakRequests onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
+      {tab === 'history' && <HistoryImport />}
       {tab === 'system' && <System s={s} reload={summary.reload} />}
     </div>
   );
@@ -384,6 +388,153 @@ function RiotIdRequests({ onChange }: { onChange: () => void }) {
             </div>
           ))}
         </div>
+      )}
+    </Card>
+  );
+}
+
+function nowLocal() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 사이트 전 지난 경기: 내전 방 없이 리플레이 파일만으로 기록 등록 */
+function HistoryImport() {
+  const toast = useToast();
+  const [file, setFile] = useState<File | null>(null);
+  const [f, setF] = useState({ title: '', playedAt: nowLocal(), mapType: 'SUMMONERS_RIFT', rating: true });
+  const [pv, setPv] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const fields = (apply: boolean) => ({
+    title: f.title,
+    playedAt: new Date(f.playedAt).toISOString(),
+    mapType: f.mapType,
+    rating: String(f.rating),
+    apply: String(apply),
+  });
+  async function run(apply: boolean, fl = file) {
+    if (!fl) return;
+    setBusy(true);
+    try {
+      const r = await upload('/admin/matches/history/replay', fl, fields(apply));
+      if (apply) {
+        toast.success('지난 경기를 등록했어요');
+        setDone(r.id);
+        setPv(null);
+        setFile(null);
+      } else {
+        setPv(r);
+        if (r.problems?.length) toast.error(r.problems.join(' / '));
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const set = (v: Partial<typeof f>) => {
+    setF({ ...f, ...v });
+    setPv(null);
+  };
+  return (
+    <Card title="지난 경기 등록">
+      <div className="form">
+        <label className={`btn primary block${busy ? ' disabled' : ''}`}>
+          <Icon name="upload" size={16} /> {file ? file.name : '리플레이 파일 고르기'}
+          <input
+            type="file"
+            accept=".rofl"
+            hidden
+            disabled={busy}
+            onChange={(e) => {
+              const fl = e.target.files?.[0] || null;
+              e.target.value = '';
+              setFile(fl);
+              setPv(null);
+              setDone(null);
+            }}
+          />
+        </label>
+        <div className="form-grid">
+          <label>
+            제목
+            <input value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="예: 11월 내전 1경기" />
+          </label>
+          <label>
+            경기 일시
+            <input type="datetime-local" value={f.playedAt} onChange={(e) => set({ playedAt: e.target.value })} />
+          </label>
+        </div>
+        <div className="field-label">맵</div>
+        <div className="seg-choice">
+          {[
+            ['SUMMONERS_RIFT', '협곡', '소환사의 협곡'],
+            ['HOWLING_ABYSS', '칼바람', '칼바람 나락'],
+          ].map(([k, label, sub]) => (
+            <button type="button" key={k} className={f.mapType === k ? 'on' : ''} onClick={() => set({ mapType: k })}>
+              <b>{label}</b>
+              <span>{sub}</span>
+            </button>
+          ))}
+        </div>
+        {f.mapType === 'SUMMONERS_RIFT' && (
+          <label className="check">
+            <input type="checkbox" checked={f.rating} onChange={(e) => set({ rating: e.target.checked })} />
+            {RATING} 반영
+          </label>
+        )}
+        <button className="btn block" disabled={busy || !file} onClick={() => run(false)}>
+          미리 보기
+        </button>
+        {done && (
+          <Link to={`/matches/${done}`} className="btn block">
+            등록한 경기 보기
+          </Link>
+        )}
+      </div>
+      {pv && (
+        <>
+          <div className="balance-line">
+            {pv.winnerTeam ? <b className={pv.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{pv.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</b> : '승리 팀을 알 수 없어요'}
+          </div>
+          {pv.problems?.length > 0 && <div className="error">{pv.problems.join(' / ')}</div>}
+          <div>
+            {pv.rows.map((r: any) => (
+              <div key={r.userId} className="pv-row">
+                <Champ c={r.champion} size={34} />
+                <div className="grow col">
+                  <b className={`small ellipsis ${r.team === 'BLUE' ? 'blue' : 'red'}`}>{r.nickname}</b>
+                  <span className="tiny muted">
+                    {r.kills !== null ? `${r.kills}/${r.deaths}/${r.assists}` : '-'} · {POSITION_LABEL[r.position] || '-'} · {r.result === 'WIN' ? '승' : '패'}
+                  </span>
+                </div>
+                <Delta v={r.delta} />
+              </div>
+            ))}
+            {pv.guests.map((g: any) => (
+              <div key={g.riotId} className="pv-row">
+                <Champ c={g.champion} size={34} />
+                <div className="grow col">
+                  <b className={`small ellipsis ${g.team === 'BLUE' ? 'blue' : 'red'}`}>{g.riotId}</b>
+                  <span className="tiny muted">
+                    {g.kills ?? '-'}/{g.deaths ?? '-'}/{g.assists ?? '-'} · {POSITION_LABEL[g.position] || '-'} · {g.win ? '승' : '패'}
+                  </span>
+                </div>
+                <span className="badge">게스트</span>
+              </div>
+            ))}
+          </div>
+          <button
+            className="btn primary block"
+            style={{ marginTop: 10 }}
+            disabled={busy || !pv.ready}
+            onClick={async () => await askConfirm(pv.rated ? `이 경기를 등록할까요? 회원 ${pv.rows.length}명의 ${RATING}과 전적이 바뀌어요.` : `이 경기를 등록할까요? 회원 ${pv.rows.length}명의 전적이 바뀌어요.`) && run(true)}
+          >
+            등록
+          </button>
+        </>
       )}
     </Card>
   );
