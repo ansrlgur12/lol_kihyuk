@@ -1,3 +1,4 @@
+import { riotIdKey, type ReplayInfo } from '../domain/replay';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Match, MatchParticipant, Position, Prisma, User } from '@prisma/client';
 import { bestAssignment } from '../domain/balance';
@@ -813,6 +814,20 @@ export class MatchesService {
   /** match-v5 전체 기록 (경기 상세 화면) */
   async riotDetail(id: string) {
     const m = await this.load(id);
+    if (!m.riotMatchId && m.replayStats) {
+      const info = JSON.parse(m.replayStats) as ReplayInfo;
+      const desc = await this.riot.describeReplay(info);
+      const find = this.replayMatcher(m);
+      return {
+        available: true,
+        ...desc,
+        players: desc.players.map((pl: any) => {
+          const member = find(pl);
+          const { puuid, gameName, tagLine, ...rest } = pl;
+          return { ...rest, memberId: member?.userId.toString() ?? null, nickname: member?.user.nickname ?? null };
+        }),
+      };
+    }
     if (!m.riotMatchId) return { available: false, reason: '라이엇 경기 기록이 연결되지 않은 내전이에요' };
     const match = await this.riot.match(m.riotMatchId).catch((e) => {
       throw new BadRequestException(this.riot.describe(e));
@@ -836,6 +851,14 @@ export class MatchesService {
     const m = await this.load(id);
     const p = m.participants.find((x) => x.userId.toString() === userId && x.entryStatus === 'JOINED');
     if (!p) throw new NotFoundException('이 내전 참가자가 아니에요');
+    if (!m.riotMatchId && m.replayStats) {
+      const info = JSON.parse(m.replayStats) as ReplayInfo;
+      const find = this.replayMatcher(m);
+      const rp = info.players.find((x) => find(x)?.userId === p.userId);
+      if (!rp) return { available: false, reason: '리플레이에서 이 회원을 찾지 못했어요' };
+      const b = await this.riot.buildFromReplay(info, rp);
+      return { available: true, matchId: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, riotId: p.user.nickname, mmrDelta: p.mmrDelta, ...b };
+    }
     if (!m.riotMatchId) return { available: false, reason: '대회 코드로 결과를 가져온 경기만 빌드를 볼 수 있어요' };
     if (!p.user.riotPuuid) return { available: false, reason: '라이엇 계정이 연결되지 않은 회원이에요' };
     try {
@@ -847,6 +870,18 @@ export class MatchesService {
     } catch (e) {
       return { available: false, reason: this.riot.describe(e) };
     }
+  }
+
+  /** 리플레이 플레이어 → 이 내전 참가자 (PUUID 먼저, 없으면 라이엇 ID) */
+  private replayMatcher(m: MatchWithParts) {
+    const players = m.participants.filter((p) => p.entryStatus === 'JOINED');
+    const byPuuid = new Map(players.filter((p) => p.user.riotPuuid).map((p) => [p.user.riotPuuid!, p]));
+    const byId = new Map(players.map((p) => [riotIdKey(p.user.riotGameName, p.user.riotTagLine), p]));
+    return (r: { puuid?: string | null; gameName?: string | null; tagLine?: string | null; name?: string | null }) =>
+      (r.puuid && byPuuid.get(r.puuid)) ||
+      (r.gameName && byId.get(riotIdKey(r.gameName, r.tagLine))) ||
+      (r.name && r.name.includes('#') ? byId.get(riotIdKey(r.name.split('#')[0], r.name.split('#')[1])) : undefined) ||
+      undefined;
   }
 
   static lanes = LANES;

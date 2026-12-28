@@ -26,15 +26,19 @@ export default function BuildDetail({ matchId, userId }: { matchId: string; user
               {b.champion?.name} · {b.kills}/{b.deaths}/{b.assists}
             </b>
             <span className="muted small">
-              레벨 {b.level} · CS {b.cs} ({b.csPerMin}) · {duration(b.durationSec)}
+              레벨 {b.level ?? '-'} · CS {b.cs} ({b.csPerMin}){b.durationSec ? ` · ${duration(b.durationSec)}` : ''}
             </span>
           </div>
           <div className="mini-icons">
-            {b.spells.map((s: any, i: number) => <img key={i} src={s.image} alt={s.name} title={s.name} width={24} height={24} />)}
+            {b.spells?.map((s: any, i: number) => <img key={i} src={s.image} alt={s.name} title={s.name} width={24} height={24} />)}
           </div>
         </div>
         <div className="build-stats">
           <span>피해량 <b>{b.damage?.toLocaleString()}</b></span>
+          {b.damagePerMin != null && <span>분당 피해 <b>{b.damagePerMin.toLocaleString()}</b></span>}
+          {b.physicalDamage != null && <span>물리 <b>{b.physicalDamage.toLocaleString()}</b></span>}
+          {b.magicDamage != null && <span>마법 <b>{b.magicDamage.toLocaleString()}</b></span>}
+          {b.trueDamage != null && <span>고정 <b>{b.trueDamage.toLocaleString()}</b></span>}
           <span>받은 피해 <b>{b.damageTaken?.toLocaleString()}</b></span>
           <span>골드 <b>{b.gold?.toLocaleString()}</b></span>
           <span>시야 <b>{b.visionScore}</b></span>
@@ -62,6 +66,7 @@ export default function BuildDetail({ matchId, userId }: { matchId: string; user
         </div>
       )}
 
+      {b.source !== 'REPLAY' && (
       <div className="build-sec">
         <h4>스킬트리</h4>
         {b.skillOrder.length ? (
@@ -98,6 +103,7 @@ export default function BuildDetail({ matchId, userId }: { matchId: string; user
           <Empty>타임라인을 아직 불러오지 못했어요.</Empty>
         )}
       </div>
+      )}
 
       {b.itemTimeline.length > 0 && (
         <div className="build-sec">

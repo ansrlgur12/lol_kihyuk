@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { config } from '../common/config';
 import { initialMmrFromTier } from '../domain/mmr';
 import { riotTeamPositionToLane } from '../domain/positions';
+import type { ReplayInfo, ReplayPlayer } from '../domain/replay';
 import { RiotApiClient, RiotApiError, RiotKeyMissingError } from './riot-api.client';
 import { RiotCacheService } from './riot-cache.service';
 import { DdragonService } from './ddragon.service';
@@ -430,6 +431,136 @@ export class RiotService {
         shards: [sp.offense, sp.flex, sp.defense].filter(Boolean).map((id: number) => SHARDS[id] || String(id)),
       },
       timelineLoaded: !!timeline,
+    };
+  }
+
+  /** 리플레이(.rofl) 경기 기록을 match-v5 화면과 같은 모양으로 */
+  async describeReplay(info: ReplayInfo) {
+    const durationSec = info.gameLength ? Math.round(info.gameLength / 1000) : null;
+    const items = await this.dd.items();
+    const st = (p: ReplayPlayer, k: string) => p.stats?.[k] ?? null;
+    const players = await Promise.all(
+      info.players.map(async (p) => {
+        const damage = st(p, 'TOTAL_DAMAGE_DEALT_TO_CHAMPIONS');
+        const cs = (st(p, 'MINIONS_KILLED') ?? 0) + (st(p, 'NEUTRAL_MINIONS_KILLED') ?? 0);
+        return {
+          puuid: p.puuid,
+          riotId: p.gameName ? `${p.gameName}#${p.tagLine ?? ''}` : p.name,
+          gameName: p.gameName,
+          tagLine: p.tagLine,
+          teamId: p.team,
+          win: p.win,
+          champion: p.champion ? await this.dd.champion(p.champion) : null,
+          position: riotTeamPositionToLane(p.position),
+          kills: p.kills,
+          deaths: p.deaths,
+          assists: p.assists,
+          level: st(p, 'LEVEL'),
+          cs,
+          gold: st(p, 'GOLD_EARNED'),
+          damage,
+          damagePerMin: damage !== null && durationSec ? Math.round(damage / (durationSec / 60)) : null,
+          damageTaken: st(p, 'TOTAL_DAMAGE_TAKEN'),
+          visionScore: st(p, 'VISION_SCORE'),
+          wardsPlaced: st(p, 'WARD_PLACED'),
+          wardsKilled: st(p, 'WARD_KILLED'),
+          controlWards: st(p, 'VISION_WARDS_BOUGHT_IN_GAME'),
+          items: ['ITEM0', 'ITEM1', 'ITEM2', 'ITEM3', 'ITEM4', 'ITEM5', 'ITEM6']
+            .map((k) => st(p, k))
+            .filter((id): id is number => !!id)
+            .map((id) => items.get(String(id))?.image || null)
+            .filter(Boolean),
+        };
+      }),
+    );
+    const maxDamage = Math.max(1, ...players.map((p) => p.damage || 0));
+    const sum = (team: number, k: string) => {
+      const v = info.players.filter((p) => p.team === team).map((p) => st(p, k));
+      return v.every((x) => x === null) ? null : v.reduce((a: number, b) => a + (b ?? 0), 0);
+    };
+    const teams = [100, 200].map((teamId) => ({
+      teamId,
+      side: teamId === 100 ? 'BLUE' : 'RED',
+      win: info.players.some((p) => p.team === teamId && p.win),
+      bans: [],
+      objectives: {
+        champion: info.players.filter((p) => p.team === teamId).reduce((a, p) => a + (p.kills ?? 0), 0),
+        tower: sum(teamId, 'TURRETS_KILLED'),
+        dragon: sum(teamId, 'DRAGON_KILLS'),
+        baron: sum(teamId, 'BARON_KILLS'),
+        herald: null,
+        horde: null,
+      },
+    }));
+    return {
+      source: 'REPLAY',
+      durationSec,
+      gameVersion: info.gameVersion,
+      teams,
+      players: players.map((p) => ({ ...p, damageShare: Math.round(((p.damage || 0) / maxDamage) * 100) })),
+    };
+  }
+
+  /** 리플레이 기록으로 만든 한 사람의 빌드 (최종 아이템·룬·수치. 구매 순서·스킬트리는 없음) */
+  async buildFromReplay(info: ReplayInfo, p: ReplayPlayer) {
+    const [champ, items, runes, spells] = await Promise.all([p.champion ? this.dd.champion(p.champion) : null, this.dd.items(), this.dd.runes(), this.dd.summonerSpells()]);
+    const st = (k: string) => p.stats?.[k] ?? null;
+    const item = (id: number) => {
+      const it = items.get(String(id));
+      return it ? { id: String(id), name: it.name, image: it.image } : { id: String(id), name: String(id), image: '' };
+    };
+    const rune = (id: number | null) => (id ? runes.get(String(id)) || { id: String(id), name: String(id), image: '' } : null);
+    const SHARDS: Record<number, string> = {
+      5008: '적응형 능력치',
+      5005: '공격 속도',
+      5007: '스킬 가속',
+      5002: '방어력',
+      5003: '마법 저항력',
+      5001: '체력 (성장)',
+      5010: '이동 속도',
+      5011: '체력',
+      5013: '강인함·둔화 저항',
+    };
+    const durationSec = info.gameLength ? Math.round(info.gameLength / 1000) : null;
+    const cs = (st('MINIONS_KILLED') ?? 0) + (st('NEUTRAL_MINIONS_KILLED') ?? 0);
+    const damage = st('TOTAL_DAMAGE_DEALT_TO_CHAMPIONS');
+    const perks = ['PERK0', 'PERK1', 'PERK2', 'PERK3', 'PERK4', 'PERK5'].map((k) => st(k));
+    const spellIds = [st('SUMMONER_SPELL_1') ?? st('SUMMONER1_ID'), st('SUMMONER_SPELL_2') ?? st('SUMMONER2_ID')];
+    return {
+      source: 'REPLAY',
+      champion: champ,
+      championSpells: null,
+      position: riotTeamPositionToLane(p.position),
+      win: p.win,
+      level: st('LEVEL'),
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs,
+      csPerMin: durationSec ? +(cs / (durationSec / 60)).toFixed(1) : 0,
+      gold: st('GOLD_EARNED'),
+      damage,
+      damagePerMin: damage !== null && durationSec ? Math.round(damage / (durationSec / 60)) : null,
+      physicalDamage: st('PHYSICAL_DAMAGE_DEALT_TO_CHAMPIONS'),
+      magicDamage: st('MAGIC_DAMAGE_DEALT_TO_CHAMPIONS'),
+      trueDamage: st('TRUE_DAMAGE_DEALT_TO_CHAMPIONS'),
+      damageTaken: st('TOTAL_DAMAGE_TAKEN'),
+      visionScore: st('VISION_SCORE'),
+      durationSec,
+      spells: spellIds.filter((x): x is number => !!x).map((id) => spells.get(String(id))).filter(Boolean),
+      finalItems: ['ITEM0', 'ITEM1', 'ITEM2', 'ITEM3', 'ITEM4', 'ITEM5', 'ITEM6'].map((k) => st(k)).filter((x): x is number => !!x).map(item),
+      coreItems: [],
+      itemTimeline: [],
+      skillOrder: [],
+      skillMaxOrder: [],
+      runes: perks.some(Boolean)
+        ? {
+            primary: { style: rune(st('PERK_PRIMARY_STYLE')), perks: perks.slice(0, 4).filter(Boolean).map((id) => rune(id)) },
+            secondary: { style: rune(st('PERK_SUB_STYLE')), perks: perks.slice(4, 6).filter(Boolean).map((id) => rune(id)) },
+            shards: ['STAT_PERK_0', 'STAT_PERK_1', 'STAT_PERK_2'].map((k) => st(k)).filter((x): x is number => !!x).map((id) => SHARDS[id] || String(id)),
+          }
+        : null,
+      timelineLoaded: false,
     };
   }
 

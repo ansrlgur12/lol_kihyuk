@@ -15,7 +15,53 @@ export interface ReplayPlayer {
   kills: number | null;
   deaths: number | null;
   assists: number | null;
+  /** 리플레이 경기 기록의 숫자 항목 (딜량·골드·CS·시야·아이템·룬 등) */
+  stats?: Record<string, number>;
 }
+
+/** 리플레이 statsJson에서 가져오는 숫자 항목 */
+export const REPLAY_STAT_KEYS = [
+  'TOTAL_DAMAGE_DEALT_TO_CHAMPIONS',
+  'PHYSICAL_DAMAGE_DEALT_TO_CHAMPIONS',
+  'MAGIC_DAMAGE_DEALT_TO_CHAMPIONS',
+  'TRUE_DAMAGE_DEALT_TO_CHAMPIONS',
+  'TOTAL_DAMAGE_TAKEN',
+  'TOTAL_HEAL',
+  'GOLD_EARNED',
+  'MINIONS_KILLED',
+  'NEUTRAL_MINIONS_KILLED',
+  'VISION_SCORE',
+  'WARD_PLACED',
+  'WARD_KILLED',
+  'VISION_WARDS_BOUGHT_IN_GAME',
+  'LEVEL',
+  'TURRETS_KILLED',
+  'BARON_KILLS',
+  'DRAGON_KILLS',
+  'LARGEST_MULTI_KILL',
+  'ITEM0',
+  'ITEM1',
+  'ITEM2',
+  'ITEM3',
+  'ITEM4',
+  'ITEM5',
+  'ITEM6',
+  'PERK0',
+  'PERK1',
+  'PERK2',
+  'PERK3',
+  'PERK4',
+  'PERK5',
+  'PERK_PRIMARY_STYLE',
+  'PERK_SUB_STYLE',
+  'STAT_PERK_0',
+  'STAT_PERK_1',
+  'STAT_PERK_2',
+  'SUMMONER_SPELL_1',
+  'SUMMONER_SPELL_2',
+  'SUMMONER1_ID',
+  'SUMMONER2_ID',
+] as const;
 
 export interface ReplayInfo {
   gameLength: number | null;
@@ -96,6 +142,7 @@ export function parseReplay(buf: Buffer): ReplayInfo {
       kills: num(s.CHAMPIONS_KILLED),
       deaths: num(s.NUM_DEATHS),
       assists: num(s.ASSISTS),
+      stats: Object.fromEntries(REPLAY_STAT_KEYS.map((k) => [k, num(s[k])]).filter(([, v]) => v !== null)) as Record<string, number>,
     };
   });
   if (!players.some((p) => p.win)) throw new ReplayParseError('리플레이 파일에 이긴 팀 기록이 없어요. 끝까지 진행된 경기의 리플레이인지 확인해 주세요');

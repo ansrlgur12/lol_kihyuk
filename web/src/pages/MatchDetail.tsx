@@ -387,9 +387,9 @@ function CompletedSection({ m, isAdmin, act, busy }: { m: any; isAdmin: boolean;
   const [reason, setReason] = useState('');
 
   useEffect(() => {
-    if (!m.riotMatchId) return;
+    if (!m.riotMatchId && !m.replayUploadedAt) return;
     get(`/matches/${m.id}/riot`).then(setRiot, (e) => setRiotErr(e.message));
-  }, [m.id, m.riotMatchId]);
+  }, [m.id, m.riotMatchId, m.replayUploadedAt]);
 
   return (
     <>
@@ -417,7 +417,7 @@ function CompletedSection({ m, isAdmin, act, busy }: { m: any; isAdmin: boolean;
           </div>
         )}
       </Card>
-      {m.riotMatchId && (
+      {(m.riotMatchId || m.replayUploadedAt) && (
         <Card title="경기 기록">
           {riotErr ? <ErrorBox error={riotErr} /> : !riot ? <Loading /> : !riot.available ? <Empty>{riot.reason}</Empty> : <RiotMatch r={riot} matchId={m.id} />}
         </Card>
@@ -431,7 +431,7 @@ function RiotMatch({ r, matchId }: { r: any; matchId: string }) {
   return (
     <div className="stack">
       <div className="meta">
-        <span>{duration(r.durationSec)}</span>
+        {r.durationSec ? <span>{duration(r.durationSec)}</span> : null}
         <span>패치 {String(r.gameVersion || '').split('.').slice(0, 2).join('.')}</span>
       </div>
       {r.teams.map((t: any) => (
@@ -440,7 +440,7 @@ function RiotMatch({ r, matchId }: { r: any; matchId: string }) {
             <span className="team-name">
               {t.side === 'BLUE' ? '블루' : '레드'} {t.win ? '승리' : '패배'}
             </span>
-            {t.bans.length > 0 && (
+            {t.bans?.length > 0 && (
               <span className="mini-icons">
                 <span className="tiny muted">밴</span>
                 {t.bans.map((b: any, i: number) => <Champ key={i} c={b} size={18} />)}
@@ -448,12 +448,22 @@ function RiotMatch({ r, matchId }: { r: any; matchId: string }) {
             )}
           </div>
           <div className="objectives" style={{ marginBottom: 6 }}>
-            <span>킬 <b>{t.objectives.champion}</b></span>
-            <span>포탑 <b>{t.objectives.tower}</b></span>
-            <span>드래곤 <b>{t.objectives.dragon}</b></span>
-            <span>바론 <b>{t.objectives.baron}</b></span>
-            <span>전령 <b>{t.objectives.herald}</b></span>
-            <span>유충 <b>{t.objectives.horde}</b></span>
+            {(
+              [
+                ['킬', t.objectives.champion],
+                ['포탑', t.objectives.tower],
+                ['드래곤', t.objectives.dragon],
+                ['바론', t.objectives.baron],
+                ['전령', t.objectives.herald],
+                ['유충', t.objectives.horde],
+              ] as [string, number | null][]
+            )
+              .filter(([, v]) => v !== null && v !== undefined)
+              .map(([k, v]) => (
+                <span key={k}>
+                  {k} <b>{v}</b>
+                </span>
+              ))}
           </div>
           {r.players
             .filter((p: any) => p.teamId === t.teamId)
@@ -465,6 +475,7 @@ function RiotMatch({ r, matchId }: { r: any; matchId: string }) {
                     <b className="small ellipsis">{p.nickname || p.riotId}</b>
                     <span className="tiny muted">
                       {p.kills}/{p.deaths}/{p.assists} · CS {p.cs} · 피해 {p.damage?.toLocaleString()}
+                      {p.damagePerMin != null && <> · 분당 {p.damagePerMin.toLocaleString()}</>}
                     </span>
                     <Bar value={p.damageShare} tone={t.side === 'BLUE' ? 'blue' : 'red'} />
                   </span>
@@ -477,7 +488,7 @@ function RiotMatch({ r, matchId }: { r: any; matchId: string }) {
             ))}
         </div>
       ))}
-      <p className="muted tiny">회원 줄을 누르면 아이템 순서, 스킬트리, 룬을 볼 수 있어요.</p>
+      <p className="muted tiny">{r.source === 'REPLAY' ? '회원 줄을 누르면 룬과 상세 기록을 볼 수 있어요.' : '회원 줄을 누르면 아이템 순서, 스킬트리, 룬을 볼 수 있어요.'}</p>
     </div>
   );
 }
