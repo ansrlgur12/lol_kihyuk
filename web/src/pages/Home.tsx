@@ -14,7 +14,7 @@ export default function HomePage() {
     <div className="stack">
       <div>
         <h2>안녕하세요, {me?.nickname ?? data.demoName}님</h2>
-        <div className="muted small">
+        <div className="muted small my-line">
           {RATING} {me?.mmr ?? data.demoMmr} · {RATING_NOTE}
         </div>
       </div>
