@@ -290,14 +290,6 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
 
 const POS_GROUPS = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT', 'FILL'];
 
-function Face({ p, size = 34 }: { p: any; size?: number }) {
-  return p.profileIcon ? (
-    <img className="face" src={p.profileIcon} alt="" width={size} height={size} loading="lazy" />
-  ) : (
-    <span className="face" style={{ width: size, height: size }}>{p.nickname.slice(0, 1)}</span>
-  );
-}
-
 /** 릴레이 뽑기 화면. PC(디스코드 화면 공유)에서 팀 현황과 남은 멤버가 한눈에 보이게 */
 export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act: Act; myId?: string }) {
   const d = m.draft;
@@ -306,27 +298,19 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
   const pool = m.joined.filter((p: any) => !p.teamNo).sort((a: any, b: any) => b.mmr - a.mmr);
   const teams = [...Array(n)].map((_, i) => m.joined.filter((p: any) => p.teamNo === i + 1).sort((a: any, b: any) => (a.pickNo ?? 0) - (b.pickNo ?? 0)));
   const myTurn = d.turn && d.turn.pickerUserId === myId;
-  const upcoming = d.order.slice(d.picksMade, d.picksMade + 8);
   const pick = (p: any) => act(() => post(`/matches/${m.id}/draft/pick/${p.userId}`), `${p.nickname}님을 ${d.turn.teamNo}팀으로 뽑았어요`);
 
   return (
     <div className="draft-wide">
       {!d.done ? (
-        <div className={`turn-banner ${teamSide(d.turn.teamNo)}${myTurn ? ' mine' : ''}`}>
+        <div className={`turn-banner${myTurn ? ' mine' : ''}`}>
           <div className="turn-main">
             <div className="small">
               {d.turn.round}라운드 · {d.picksMade + 1}/{d.total}번째
             </div>
             <b className="turn-who">
-              <span className={`turn-team ${teamSide(d.turn.teamNo)}`}>{d.turn.teamNo}팀</span> {myTurn ? '내 차례예요' : `${d.turn.pickerNickname}님 차례`}
+              {d.turn.teamNo}팀 · {myTurn ? '내 차례예요' : `${d.turn.pickerNickname}님 차례`}
             </b>
-          </div>
-          <div className="turn-order" aria-label="뽑는 순서">
-            {upcoming.map((o: any, i: number) => (
-              <span key={o.pick} className={`order-chip ${teamSide(o.teamNo)}${i === 0 ? ' now' : ''}`}>
-                {o.teamNo}
-              </span>
-            ))}
           </div>
         </div>
       ) : (
@@ -340,7 +324,7 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
           const no = i + 1;
           const sum = list.reduce((s: number, p: any) => s + p.mmr, 0);
           return (
-            <div key={no} className={`board-team team-${teamSide(no)}${d.turn?.teamNo === no ? ' active' : ''}`}>
+            <div key={no} className={`board-team${d.turn?.teamNo === no ? ' active' : ''}`}>
               <div className="board-team-head">
                 <b>{no}팀</b>
                 <span>
@@ -350,8 +334,6 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
               </div>
               {list.map((p: any) => (
                 <div key={p.userId} className={`board-slot${d.turn?.pickerUserId === p.userId ? ' picking' : ''}`}>
-                  <span className="slot-no">{p.isCaptain ? '팀장' : p.pickNo}</span>
-                  <Face p={p} size={30} />
                   <span className="slot-body">
                     <b className="ellipsis">{p.nickname}</b>
                     <span className="slot-meta">
@@ -394,7 +376,6 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
                   </div>
                   {list.map((p: any) => (
                     <button key={p.userId} className={`pool-card${d.canPick ? ' can' : ''}`} disabled={!d.canPick || busy} onClick={() => pick(p)}>
-                      <Face p={p} size={36} />
                       <span className="pool-body">
                         <b className="ellipsis">{p.nickname}</b>
                         <span className="slot-meta">
