@@ -132,6 +132,8 @@ export class AuthController {
     if (user.status === 'LEFT') throw new UnauthorizedException('탈퇴한 계정이에요');
     await regenerate(req);
     req.session.userId = user.id.toString();
+    if (dto.remember) req.session.cookie.maxAge = 1000 * 60 * 60 * 24 * 30;
+    else req.session.cookie.expires = false as any; // 브라우저를 닫으면 로그아웃
     await save(req);
     return { user: selfUser(user) };
   }

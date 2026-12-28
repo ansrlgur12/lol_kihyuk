@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { Equals, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { Equals, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min , IsBoolean} from 'class-validator';
 
 export const PEAK_TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
 export const DIVISIONS = ['I', 'II', 'III', 'IV'];
@@ -105,6 +105,11 @@ export class LoginDto {
   @IsString()
   @Length(1, 100)
   password: string;
+
+  /** 자동 로그인: 30일 동안 로그인 유지. 끄면 브라우저를 닫을 때까지만 */
+  @IsOptional()
+  @IsBoolean()
+  remember?: boolean;
 }
 
 export class ChangePasswordDto {

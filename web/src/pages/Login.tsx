@@ -11,15 +11,21 @@ export default function LoginPage() {
   const toast = useToast();
   const nav = useNavigate();
   const loc = useLocation() as any;
-  const [loginId, setLoginId] = useState('');
+  const [loginId, setLoginId] = useState(() => localStorage.getItem('savedLoginId') || '');
   const [password, setPassword] = useState('');
+  const [saveId, setSaveId] = useState(() => !!localStorage.getItem('savedLoginId'));
+  const [remember, setRemember] = useState(() => localStorage.getItem('autoLogin') === '1');
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await post('/auth/login', { loginId, password });
+      const r = await post('/auth/login', { loginId, password, remember });
+      if (saveId) localStorage.setItem('savedLoginId', loginId);
+      else localStorage.removeItem('savedLoginId');
+      if (remember) localStorage.setItem('autoLogin', '1');
+      else localStorage.removeItem('autoLogin');
       setMe(r.user);
       nav(r.user.status === 'ACTIVE' ? loc.state?.from || '/' : '/pending', { replace: true });
     } catch (e) {
@@ -45,6 +51,16 @@ export default function LoginPage() {
             비밀번호
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
           </label>
+          <div className="login-opts">
+            <label className="check">
+              <input type="checkbox" checked={saveId} onChange={(e) => setSaveId(e.target.checked)} />
+              아이디 저장
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              자동 로그인
+            </label>
+          </div>
           <button className="btn primary block" disabled={busy}>
             {busy ? '로그인 중…' : '로그인'}
           </button>

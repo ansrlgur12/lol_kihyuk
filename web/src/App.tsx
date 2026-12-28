@@ -21,6 +21,7 @@ import AboutPage from './pages/About';
 import ConsentPage from './pages/Consent';
 import { PrivacyPage, TermsPage } from './pages/Legal';
 import LoginWall from './components/LoginWall';
+import { CommunityPage, PostDetailPage } from './pages/Community';
 
 
 const NAV = [
@@ -29,6 +30,7 @@ const NAV = [
   { to: '/matches', label: '내전', icon: 'swords' as const },
   { to: '/tournaments', label: '토너먼트', icon: 'bracket' as const },
   { to: '/members', label: '회원', icon: 'users' as const },
+  { to: '/community', label: '커뮤니티', icon: 'chat' as const },
   { to: '/notices', label: '공지', icon: 'megaphone' as const },
   { to: '/me', label: '내 정보', icon: 'user' as const },
 ];
@@ -179,6 +181,8 @@ export default function App() {
           <Route path="/tournaments/:id" element={<Guard><MatchDetailPage /></Guard>} />
           <Route path="/members" element={<Guard preview><MembersPage /></Guard>} />
           <Route path="/members/:id" element={<Guard><MemberPage /></Guard>} />
+          <Route path="/community" element={<Guard><CommunityPage /></Guard>} />
+          <Route path="/community/:id" element={<Guard><PostDetailPage /></Guard>} />
           <Route path="/me" element={<Guard><MyPage /></Guard>} />
           <Route path="/admin" element={<Guard admin><AdminPage /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />

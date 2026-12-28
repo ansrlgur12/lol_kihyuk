@@ -1,0 +1,265 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { del, patch, post } from '../api';
+import { useFetch } from '../hooks';
+import { useToast } from '../toast';
+import { Card, Empty, ErrorBox, Icon, Loading } from '../components/ui';
+import { dateOnly, dateTime } from '../format';
+import Hero from '../components/Hero';
+import RichEditor from '../components/RichEditor';
+
+function Author({ a }: { a: any }) {
+  if (!a) return <span className="muted">탈퇴한 회원</span>;
+  return (
+    <Link to={`/members/${a.id}`} className="post-author">
+      {a.profileIcon ? <img src={a.profileIcon} alt="" width={20} height={20} /> : null}
+      <span className="pii">{a.nickname}</span>
+    </Link>
+  );
+}
+
+/** 글 쓰기·고치기 */
+function PostForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (id: string) => void; onCancel: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ title: initial?.title ?? '', body: initial?.body ?? '' });
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!f.body.replace(/<[^>]*>/g, '').trim()) return toast.error('내용을 적어 주세요');
+    setBusy(true);
+    try {
+      if (initial) {
+        await patch(`/posts/${initial.id}`, f);
+        toast.success('글을 고쳤어요');
+        onSaved(initial.id);
+      } else {
+        const r = await post('/posts', f);
+        toast.success('글을 올렸어요');
+        onSaved(r.id);
+      }
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card title={initial ? '글 고치기' : '새 글'}>
+      <form className="form" onSubmit={submit}>
+        <label>
+          제목
+          <input value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} required />
+        </label>
+        <div>
+          <div className="field-label">내용</div>
+          <RichEditor value={f.body} onChange={(body) => setF({ ...f, body })} />
+        </div>
+        <div className="btn-row">
+          <button className="btn primary" disabled={busy}>
+            {initial ? '저장' : '올리기'}
+          </button>
+          <button type="button" className="btn" onClick={onCancel}>
+            취소
+          </button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export function CommunityPage() {
+  const nav = useNavigate();
+  const [sp, setSp] = useSearchParams();
+  const page = Math.max(1, Number(sp.get('page')) || 1);
+  const q = sp.get('q') || '';
+  const [search, setSearch] = useState(q);
+  const { data, error, loading } = useFetch<any>(`/posts?page=${page}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+  const [writing, setWriting] = useState(false);
+  return (
+    <div className="stack">
+      <Hero champ="Lux" title="커뮤니티">
+        <button className={`btn small ${writing ? 'ghost' : 'gold'}`} onClick={() => setWriting(!writing)}>
+          {writing ? '닫기' : <><Icon name="plus" size={16} /> 글쓰기</>}
+        </button>
+      </Hero>
+      {writing && <PostForm onSaved={(id) => nav(`/community/${id}`)} onCancel={() => setWriting(false)} />}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSp(search.trim() ? { q: search.trim() } : {});
+        }}
+      >
+        <input placeholder="제목으로 찾기" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </form>
+      {loading && !data ? (
+        <Loading />
+      ) : error ? (
+        <ErrorBox error={error} />
+      ) : (
+        <Card>
+          {data?.posts?.length ? (
+            <div className="notice-list">
+              {data.posts.map((p: any) => (
+                <Link key={p.id} to={`/community/${p.id}`} className="notice-row post-row">
+                  <span className="notice-title ellipsis">
+                    {p.title}
+                    {p.comments > 0 && <span className="post-count"> [{p.comments}]</span>}
+                  </span>
+                  <span className="notice-meta">
+                    <span className="pii">{p.author?.nickname ?? '탈퇴한 회원'}</span> · {dateOnly(p.createdAt)} · 조회 {p.views}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <Empty>{q ? '찾는 글이 없어요.' : '아직 글이 없어요.'}</Empty>
+          )}
+          {data?.pages > 1 && (
+            <div className="pager">
+              {Array.from({ length: data.pages }, (_, i) => i + 1).map((n) => (
+                <button key={n} className={n === page ? 'active' : ''} onClick={() => setSp({ ...(q ? { q } : {}), page: String(n) })}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function CommentBox({ placeholder, initial = '', onSubmit, onCancel, busy }: { placeholder: string; initial?: string; onSubmit: (body: string) => Promise<boolean>; onCancel?: () => void; busy: boolean }) {
+  const [v, setV] = useState(initial);
+  return (
+    <form
+      className="comment-box"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!v.trim()) return;
+        if (await onSubmit(v.trim())) setV('');
+      }}
+    >
+      <textarea value={v} maxLength={1000} rows={2} placeholder={placeholder} onChange={(e) => setV(e.target.value)} />
+      <div className="btn-row">
+        {onCancel && (
+          <button type="button" className="btn small" onClick={onCancel}>
+            취소
+          </button>
+        )}
+        <button className="btn small primary" disabled={busy || !v.trim()}>
+          {initial ? '저장' : '등록'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Comment({ c, postId, reply, busy, run, top }: { c: any; postId: string; reply?: boolean; busy: boolean; run: (fn: () => Promise<any>, msg: string) => Promise<boolean>; top: any }) {
+  const [mode, setMode] = useState<'' | 'edit' | 'reply'>('');
+  return (
+    <div className={`comment${reply ? ' reply' : ''}`}>
+      {c.deleted ? (
+        <div className="comment-body muted">삭제된 댓글이에요.</div>
+      ) : mode === 'edit' ? (
+        <CommentBox placeholder="댓글 고치기" initial={c.body} busy={busy} onCancel={() => setMode('')} onSubmit={(body) => run(() => patch(`/comments/${c.id}`, { body }), '댓글을 고쳤어요').then((ok) => (ok && setMode(''), ok))} />
+      ) : (
+        <>
+          <div className="comment-head">
+            <Author a={c.author} />
+            <span className="tiny muted">
+              {dateTime(c.createdAt)}
+              {c.edited ? ' · 수정됨' : ''}
+            </span>
+          </div>
+          <div className="comment-body">{c.body}</div>
+          <div className="comment-actions">
+            <button type="button" onClick={() => setMode(mode === 'reply' ? '' : 'reply')}>답글</button>
+            {c.canEdit && <button type="button" onClick={() => setMode('edit')}>수정</button>}
+            {c.canEdit && (
+              <button type="button" onClick={() => confirm('이 댓글을 지울까요?') && run(() => del(`/comments/${c.id}`), '댓글을 지웠어요')}>
+                삭제
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {mode === 'reply' && (
+        <CommentBox
+          placeholder="답글 달기"
+          busy={busy}
+          onCancel={() => setMode('')}
+          onSubmit={(body) => run(() => post(`/posts/${postId}/comments`, { body, parentId: top.id }), '답글을 달았어요').then((ok) => (ok && setMode(''), ok))}
+        />
+      )}
+    </div>
+  );
+}
+
+export function PostDetailPage() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const { data: p, error, loading, reload } = useFetch<any>(`/posts/${id}`);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (loading && !p) return <Loading />;
+  if (error) return <ErrorBox error={error} />;
+  if (!p) return null;
+  const run = async (fn: () => Promise<any>, msg: string, after?: () => void) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast.success(msg);
+      after ? after() : await reload();
+      return true;
+    } catch (e) {
+      toast.error((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack">
+      <Link to="/community" className="small">‹ 커뮤니티</Link>
+      {editing ? (
+        <PostForm initial={p} onSaved={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />
+      ) : (
+        <Card>
+          <div className="notice-head">
+            <h2>{p.title}</h2>
+            <div className="notice-meta row tight">
+              <Author a={p.author} />
+              <span>· {dateTime(p.createdAt)} · 조회 {p.views}</span>
+            </div>
+          </div>
+          <div className="notice-body rich" dangerouslySetInnerHTML={{ __html: p.body }} />
+          {p.canEdit && (
+            <div className="btn-row notice-actions">
+              <button className="btn small" onClick={() => setEditing(true)}>수정</button>
+              <button className="btn small danger" onClick={() => confirm('이 글을 지울까요? 댓글도 함께 지워져요.') && run(() => del(`/posts/${p.id}`), '글을 지웠어요', () => nav('/community'))}>
+                삭제
+              </button>
+            </div>
+          )}
+        </Card>
+      )}
+      <Card title={`댓글 ${p.commentCount}`}>
+        <CommentBox placeholder="댓글 달기" busy={busy} onSubmit={(body) => run(() => post(`/posts/${p.id}/comments`, { body }), '댓글을 달았어요')} />
+        {p.comments.length ? (
+          <div className="comments">
+            {p.comments.map((c: any) => (
+              <div key={c.id}>
+                <Comment c={c} postId={p.id} busy={busy} run={run} top={c} />
+                {c.replies.map((r: any) => (
+                  <Comment key={r.id} c={r} postId={p.id} reply busy={busy} run={run} top={c} />
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Card>
+    </div>
+  );
+}

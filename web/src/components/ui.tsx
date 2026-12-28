@@ -122,7 +122,7 @@ export function MmrChart({ points }: { points: { after: number; at: string; type
 }
 
 /** 아이콘 (외부 의존 없이 SVG) */
-export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload' | 'chat'; size?: number }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (name) {
     case 'home':
@@ -145,6 +145,12 @@ export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' 
       return <svg {...p}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" /></svg>;
     case 'copy':
       return <svg {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>;
+    case 'chat':
+      return (
+        <svg {...p}>
+          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+        </svg>
+      );
     case 'upload':
       return (
         <svg {...p}>
