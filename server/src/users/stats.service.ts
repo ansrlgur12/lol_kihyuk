@@ -67,14 +67,14 @@ export class StatsService {
     );
 
     // 같은 팀으로 함께한 회원, 상대로 만난 회원
-    const matchIds = mine.map((m) => m.matchId);
+    const matchIds = rift.map((m) => m.matchId);
     const others = matchIds.length
       ? await this.prisma.matchParticipant.findMany({
           where: { matchId: { in: matchIds }, userId: { not: userId }, result: { not: null } },
           select: { matchId: true, team: true, userId: true, user: { select: { nickname: true } } },
         })
       : [];
-    const myTeam = new Map(mine.map((m) => [m.matchId.toString(), { team: m.team, win: m.result === 'WIN' }]));
+    const myTeam = new Map(rift.map((m) => [m.matchId.toString(), { team: m.team, win: m.result === 'WIN' }]));
     const duo = new Map<string, { userId: string; nickname: string; games: number; wins: number }>();
     const rival = new Map<string, { userId: string; nickname: string; games: number; wins: number }>();
     for (const o of others) {
