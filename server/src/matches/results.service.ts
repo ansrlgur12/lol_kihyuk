@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { Position, Prisma, Team, User } from '@prisma/client';
 import { config } from '../common/config';
 import { mmrDelta } from '../domain/mmr';
+import { parseReplay, ReplayParseError, riotIdKey, type ReplayInfo } from '../domain/replay';
 import { LANES, riotTeamPositionToLane, type Lane, type PositionValue } from '../domain/positions';
 import { PrismaService } from '../prisma/prisma.service';
 import { DdragonService } from '../riot/ddragon.service';
@@ -54,13 +56,35 @@ export class ResultsService {
     return out;
   }
 
-  async preview(matchId: string, overrides?: Record<string, string>) {
-    if (!this.tournament.canFetchResults) {
-      return { ready: false, reason: '운영 키 승인 전이라 결과 불러오기가 꺼져 있어요. 승인되면 이 버튼으로 결과를 가져와요' };
+  /** 리플레이 파일(.rofl)을 읽어 이 경기에 저장하고 미리 보기를 돌려준다. 반영은 apply에서 한다. */
+  async uploadReplay(matchId: string, file: Buffer | undefined, overrides?: Record<string, string>) {
+    if (!file?.length) throw new BadRequestException('리플레이 파일을 골라 주세요');
+    const m = await this.matches.load(matchId);
+    if ((m.capacity > 10 || m.kind === 'TOURNAMENT') && !m.parentId) throw new BadRequestException('결과는 경기별로 올려 주세요');
+    if (m.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 내전만 결과를 올릴 수 있어요');
+    let info: ReplayInfo;
+    try {
+      info = parseReplay(file);
+    } catch (e) {
+      if (e instanceof ReplayParseError) throw new BadRequestException(e.message);
+      throw e;
     }
+    const hash = createHash('sha256').update(file).digest('hex');
+    const used = await this.prisma.match.findFirst({ where: { replayHash: hash, id: { not: m.id } }, select: { id: true } });
+    if (used) throw new BadRequestException('다른 경기에 이미 올린 리플레이 파일이에요');
+    await this.prisma.match.update({
+      where: { id: m.id },
+      data: { replayStats: JSON.stringify(info), replayHash: hash, replayUploadedAt: new Date() },
+    });
+    return this.preview(matchId, overrides);
+  }
+
+  async preview(matchId: string, overrides?: Record<string, string>) {
     const m = await this.matches.load(matchId);
     if ((m.capacity > 10 || m.kind === 'TOURNAMENT') && !m.parentId) throw new BadRequestException('결과는 경기별로 불러와요');
     if (m.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 내전만 결과를 불러올 수 있어요');
+    if (m.replayStats) return this.previewFromReplay(m, JSON.parse(m.replayStats) as ReplayInfo, overrides);
+    if (!this.tournament.canFetchResults) return { ready: false, reason: '리플레이 파일을 올려 주세요' };
     if (!m.tournamentCode) return { ready: false, reason: '대회 코드가 아직 없어요. 코드를 먼저 만들어 주세요' };
 
     let games;
@@ -141,6 +165,81 @@ export class ResultsService {
       riotMatchId,
       startTime: game.startTime,
       matchDetailLoaded: !!detail,
+      rows,
+    };
+  }
+
+  private async previewFromReplay(m: any, info: ReplayInfo, overrides?: Record<string, string>) {
+    const players = m.participants.filter((p: any) => p.entryStatus === 'JOINED');
+    const byPuuid = new Map<string, any>(players.filter((p: any) => p.user.riotPuuid).map((p: any) => [p.user.riotPuuid, p]));
+    const byId = new Map<string, any>(players.map((p: any) => [riotIdKey(p.user.riotGameName, p.user.riotTagLine), p]));
+    const findP = (r: ReplayInfo['players'][number]) =>
+      (r.puuid && byPuuid.get(r.puuid)) ||
+      (r.gameName && byId.get(riotIdKey(r.gameName, r.tagLine))) ||
+      (r.name && r.name.includes('#') ? byId.get(riotIdKey(r.name.split('#')[0], r.name.split('#')[1])) : null) ||
+      null;
+
+    const stat = new Map<string, ReplayInfo['players'][number]>();
+    const unknown: string[] = [];
+    for (const r of info.players) {
+      const p = findP(r);
+      if (p) stat.set(p.userId.toString(), r);
+      else unknown.push(r.gameName ? `${r.gameName}#${r.tagLine ?? ''}` : r.name || '이름 없음');
+    }
+    const missing = players.filter((p: any) => !stat.has(p.userId.toString())).map((p: any) => p.user.nickname);
+    const winTeams = new Set(players.filter((p: any) => stat.get(p.userId.toString())?.win).map((p: any) => p.team));
+    const loseTeams = new Set(players.filter((p: any) => stat.has(p.userId.toString()) && !stat.get(p.userId.toString())!.win).map((p: any) => p.team));
+    const problems: string[] = [];
+    if (unknown.length) problems.push(`이 경기 명단에 없는 플레이어: ${unknown.join(', ')}`);
+    if (missing.length) problems.push(`리플레이에 없는 참가자: ${missing.join(', ')}`);
+    if (winTeams.size !== 1 || loseTeams.size !== 1 || [...winTeams][0] === [...loseTeams][0]) {
+      problems.push('리플레이의 이긴 팀 명단이 사이트의 블루·레드 팀과 맞지 않아요');
+    }
+    const winnerTeam = (winTeams.size === 1 ? [...winTeams][0] : null) as Team | null;
+    const fix = this.normalizePositions(overrides);
+
+    const rows: PreviewRow[] = await Promise.all(
+      players.map(async (p: any) => {
+        const s = stat.get(p.userId.toString());
+        const riotPosition = s ? riotTeamPositionToLane(s.position) : null;
+        const assigned = (p.position as Lane) || null;
+        const position = fix.get(p.userId.toString()) || assigned;
+        const won = !!winnerTeam && p.team === winnerTeam;
+        const before = p.mmrBefore ?? p.user.mmr;
+        const delta = m.mapType === 'HOWLING_ABYSS' ? 0 : mmrDelta(won, position, (p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue);
+        return {
+          userId: p.userId.toString(),
+          nickname: p.user.nickname,
+          team: p.team as Team,
+          assignedPosition: assigned,
+          position,
+          riotPosition,
+          positionMismatch: !!riotPosition && riotPosition !== position,
+          mainPosition: (p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue,
+          subPosition: (p.subPositionAtLock ?? p.user.subPosition) as PositionValue,
+          result: won ? 'WIN' : 'LOSS',
+          mmrBefore: before,
+          delta,
+          mmrAfter: p.user.mmr + delta,
+          championKey: s?.champion ?? null,
+          champion: s?.champion ? await this.dd.champion(s.champion) : null,
+          kills: s?.kills ?? null,
+          deaths: s?.deaths ?? null,
+          assists: s?.assists ?? null,
+        };
+      }),
+    );
+    return {
+      ready: problems.length === 0,
+      problems,
+      reason: problems.length ? '명단이 맞지 않아 반영할 수 없어요' : null,
+      source: 'REPLAY',
+      winnerTeam,
+      gameId: null,
+      riotMatchId: null,
+      gameVersion: info.gameVersion,
+      gameLength: info.gameLength,
+      matchDetailLoaded: true,
       rows,
     };
   }

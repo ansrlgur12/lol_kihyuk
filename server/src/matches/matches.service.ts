@@ -277,6 +277,7 @@ export class MatchesService {
       completedAt: m.completedAt,
       riotMatchId: m.riotMatchId,
       resultReadyAt: m.resultReadyAt,
+      replayUploadedAt: m.replayUploadedAt,
       tournamentCode: isParticipant || manage ? m.tournamentCode : m.tournamentCode ? '참가자에게만 보여요' : null,
       joined,
       waiting,

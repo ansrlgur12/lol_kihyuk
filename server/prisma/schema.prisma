@@ -185,6 +185,10 @@ model Match {
   blueTeamNo        Int?        @map("blue_team_no")
   redTeamNo         Int?        @map("red_team_no")
   seasonId          Int?        @map("season_id")
+  /// 관리자가 올린 리플레이 파일에서 읽은 경기 기록(JSON)과 파일 해시
+  replayStats       String?     @map("replay_stats") @db.LongText
+  replayHash        String?     @map("replay_hash") @db.VarChar(64)
+  replayUploadedAt  DateTime?   @map("replay_uploaded_at")
   createdAt         DateTime    @default(now()) @map("created_at")
   updatedAt         DateTime    @updatedAt @map("updated_at")
 
@@ -197,6 +201,7 @@ model Match {
   @@index([status, scheduledAt])
   @@index([tournamentCode])
   @@index([parentId])
+  @@index([replayHash])
   @@index([kind])
   @@map("matches")
 }

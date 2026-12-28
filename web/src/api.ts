@@ -31,3 +31,27 @@ export const post = <T = any>(p: string, b: unknown = {}) => api<T>('POST', p, b
 export const put = <T = any>(p: string, b: unknown = {}) => api<T>('PUT', p, b);
 export const patch = <T = any>(p: string, b: unknown = {}) => api<T>('PATCH', p, b);
 export const del = <T = any>(p: string) => api<T>('DELETE', p);
+
+/** 파일 올리기 (multipart). 필드 이름은 file */
+export async function upload<T = any>(path: string, file: File): Promise<T> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch('/api' + path, { method: 'POST', credentials: 'same-origin', body: fd });
+  const text = await res.text();
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  if (!res.ok) {
+    const msg =
+      res.status === 413
+        ? '파일이 너무 커서 올리지 못했어요'
+        : Array.isArray(data?.message)
+          ? data.message[0]
+          : data?.message || `요청 실패 (${res.status})`;
+    throw new ApiError(res.status, msg, data?.code);
+  }
+  return data as T;
+}

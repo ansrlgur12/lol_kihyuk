@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Logger, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Logger, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { User } from '@prisma/client';
 import { AdminOnly, CurrentUser, Public } from '../common/auth';
 import { ApplyResultDto, CaptainsDto, CreateMatchDto, EditResultDto, TeamsDto, UpdateMatchDto } from './matches.dto';
@@ -138,6 +139,14 @@ export class AdminResultsController {
   @HttpCode(200)
   preview(@Param('id') id: string, @Body() dto: ApplyResultDto) {
     return this.results.preview(id, dto?.positions);
+  }
+
+  /** 리플레이 파일(.rofl)로 결과 불러오기 (운영 키 없이). 미리 보기만 돌려준다. */
+  @Post(':id/result/replay')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 150 * 1024 * 1024, files: 1 } }))
+  replay(@Param('id') id: string, @UploadedFile() file: { buffer: Buffer } | undefined) {
+    return this.results.uploadReplay(id, file?.buffer);
   }
 
   @Post(':id/result/apply')

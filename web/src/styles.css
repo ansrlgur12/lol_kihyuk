@@ -111,7 +111,8 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--surface2); color: var(--text); border: 1px solid var(--line);
   border-radius: 12px; padding: 10px 16px; cursor: pointer; font: inherit; font-weight: 600; font-size: 14px; min-height: 42px; }
 .btn:active:not(:disabled) { transform: scale(0.98); }
-.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:disabled, .btn.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
+label.btn { cursor: pointer; }
 .btn.primary { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
 .btn.gold { background: linear-gradient(180deg, var(--gold-2), var(--gold)); border-color: transparent; color: var(--navy); font-weight: 800; }
 .btn.danger { background: var(--red-soft); border-color: transparent; color: var(--red); }

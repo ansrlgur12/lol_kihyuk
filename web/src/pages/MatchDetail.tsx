@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { get, patch, post, put } from '../api';
+import { get, patch, post, put, upload } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
@@ -259,6 +259,15 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
     else toast.success('결과를 불러왔어요. 확인하고 반영해 주세요');
   }
 
+  async function uploadReplay(f: File) {
+    const r = await act(() => upload(`/admin/matches/${m.id}/result/replay`, f).then((x) => ({ preview: x })));
+    if (!r?.preview) return;
+    setFix({});
+    setPreview(r.preview);
+    if (r.preview.problems?.length) toast.error(r.preview.problems.join(' / '));
+    else toast.success('리플레이를 읽었어요. 확인하고 반영해 주세요');
+  }
+
   return (
     <>
       <Card title="확정된 팀">
@@ -267,7 +276,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
       <Card title="대회 코드">
         {t.mode === 'disabled' ? (
           <p className="muted small" style={{ margin: 0 }}>
-            라이엇 운영 키 승인 전이라 대회 코드 없이 팀만 확정했어요. 경기는 평소처럼 사용자 설정 게임으로 하면 되고, 결과는 운영 키 승인 뒤 대회 코드로 가져와요.
+            라이엇 운영 키 승인 전이라 대회 코드 없이 팀만 확정했어요. 경기는 평소처럼 사용자 설정 게임으로 하면 되고, 결과는 리플레이 파일로 올려요.
           </p>
         ) : m.tournamentCode ? (
           <>
@@ -300,13 +309,32 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
 
       {isAdmin && (
         <Card title="결과 불러오기">
-          {!t.canFetchResults ? (
-            <p className="muted small" style={{ margin: 0 }}>운영 키 승인 뒤에 열려요. 그때는 이 버튼 하나로 승패·챔피언·KDA를 가져와요.</p>
-          ) : (
+          {(
             <>
-              <button className="btn primary block" disabled={busy} onClick={() => refresh()}>
-                <Icon name="refresh" size={16} /> 결과 새로고침
-              </button>
+              <label className={`btn primary block${busy ? ' disabled' : ''}`}>
+                <Icon name="upload" size={16} /> 리플레이 파일 올리기
+                <input
+                  type="file"
+                  accept=".rofl"
+                  hidden
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) uploadReplay(f);
+                  }}
+                />
+              </label>
+              {t.canFetchResults && (
+                <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => refresh()}>
+                  <Icon name="refresh" size={16} /> 대회 코드 결과 새로고침
+                </button>
+              )}
+              {m.replayUploadedAt && !preview && (
+                <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => refresh()}>
+                  올린 리플레이 결과 보기
+                </button>
+              )}
               {preview?.rows && (
                 <>
                   <div className="balance-line">
