@@ -102,3 +102,12 @@ export function startRating(cur: { tier?: string | null; rank?: string | null; l
   if (!peak?.tier || peak.tier === 'NONE') return c;
   return Math.max(c, Math.round((c * 0.6 + tierPoints(peak.tier, peak.rank, peak.lp) * 0.4) / 10) * 10);
 }
+
+/** 좁은 카드용 짧은 티어 표기: 플래4, 에메1, 다이아2, 마스터 250 */
+const TIER_SHORT: Record<string, string> = { IRON: '아이언', BRONZE: '브론즈', SILVER: '실버', GOLD: '골드', PLATINUM: '플래', EMERALD: '에메', DIAMOND: '다이아', MASTER: '마스터', GRANDMASTER: '그마', CHALLENGER: '챌린저' };
+const RANK_NUM: Record<string, string> = { I: '1', II: '2', III: '3', IV: '4' };
+export function tierShort(tier?: string | null, rank?: string | null, lp?: number | null) {
+  if (!tier) return '언랭';
+  const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier);
+  return `${TIER_SHORT[tier] || tier}${apex ? (lp !== undefined && lp !== null ? ` ${lp}` : '') : RANK_NUM[rank || ''] || ''}`;
+}

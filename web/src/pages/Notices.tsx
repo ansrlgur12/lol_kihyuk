@@ -7,6 +7,7 @@ import { useToast } from '../toast';
 import { Card, Empty, ErrorBox, Icon, Loading } from '../components/ui';
 import { dateOnly, dateTime } from '../format';
 import Hero from '../components/Hero';
+import RichEditor, { plainToHtml } from '../components/RichEditor';
 
 function NoticeRow({ n }: { n: any }) {
   return (
@@ -27,6 +28,7 @@ function NoticeForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (i
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!f.body.replace(/<[^>]*>/g, '').trim()) return toast.error('내용을 적어 주세요');
     setBusy(true);
     try {
       if (initial) {
@@ -51,10 +53,10 @@ function NoticeForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (i
           제목
           <input value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} required />
         </label>
-        <label>
-          내용
-          <textarea className="notice-editor" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} required />
-        </label>
+        <div>
+          <div className="field-label">내용</div>
+          <RichEditor value={f.body} onChange={(body) => setF({ ...f, body })} />
+        </div>
         <label className="check">
           <input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} />
           상단에 고정
@@ -134,7 +136,7 @@ export function NoticeDetailPage() {
               {dateTime(n.createdAt)} · 조회 {n.views}
             </div>
           </div>
-          <div className="notice-body">{n.body}</div>
+          <div className="notice-body rich" dangerouslySetInnerHTML={{ __html: plainToHtml(n.body) }} />
           {isAdmin && (
             <div className="btn-row notice-actions">
               <button className="btn small" onClick={() => setEditing(true)}>고치기</button>

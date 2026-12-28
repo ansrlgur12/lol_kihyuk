@@ -2,7 +2,24 @@ import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patc
 import type { User } from '@prisma/client';
 import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
 import { AdminOnly, CurrentUser, Public } from '../common/auth';
+import sanitizeHtml from 'sanitize-html';
 import { PrismaService } from '../prisma/prisma.service';
+
+/** 편집기에서 쓰는 서식만 남기고 나머지(스크립트, 이벤트 속성 등)는 지운다 */
+export function cleanNoticeHtml(html: string) {
+  return sanitizeHtml(html, {
+    allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'hr', 'span', 'a'],
+    allowedAttributes: { span: ['style'], a: ['href', 'target', 'rel'] },
+    allowedStyles: {
+      span: {
+        color: [/^#[0-9a-f]{3,8}$/i, /^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$/i],
+        'font-size': [/^\d{1,2}px$/],
+      },
+    },
+    allowedSchemes: ['http', 'https'],
+    transformTags: { a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }) },
+  });
+}
 
 export class NoticeDto {
   @IsString()
@@ -79,7 +96,7 @@ export class NoticesController {
   @AdminOnly()
   @Post()
   async create(@Body() dto: NoticeDto, @CurrentUser() user: User) {
-    const n = await this.prisma.notice.create({ data: { title: dto.title.trim(), body: dto.body, pinned: !!dto.pinned, authorId: user.id } });
+    const n = await this.prisma.notice.create({ data: { title: dto.title.trim(), body: cleanNoticeHtml(dto.body), pinned: !!dto.pinned, authorId: user.id } });
     return { id: n.id.toString() };
   }
 
@@ -88,7 +105,7 @@ export class NoticesController {
   async update(@Param('id') id: string, @Body() dto: NoticeUpdateDto) {
     const data: any = {};
     if (dto.title !== undefined) data.title = dto.title.trim();
-    if (dto.body !== undefined) data.body = dto.body;
+    if (dto.body !== undefined) data.body = cleanNoticeHtml(dto.body);
     if (dto.pinned !== undefined) data.pinned = dto.pinned;
     const n = await this.prisma.notice.update({ where: { id: big(id) }, data }).catch(() => null);
     if (!n) throw new NotFoundException('공지를 찾을 수 없어요');

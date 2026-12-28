@@ -602,7 +602,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
   .m-cards .item-title { max-width: 100%; display: block; }
   .m-cards .item-sub { justify-content: center; }
   .m-cards .ptags { justify-content: center; row-gap: 3px; }
-  .m-cards .ptags .pt-tiers { flex-direction: column; gap: 3px; }
   .m-cards .ptags .pt-tier { width: auto; justify-content: center; }
   .m-cards .item-end { flex-direction: row; align-items: baseline; justify-content: center; gap: 6px; text-align: center; flex-wrap: wrap; }
   .m-cards .rank-num { position: absolute; top: 8px; left: 10px; width: auto; }
@@ -681,3 +680,12 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .notice-body hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .notice-body a { color: var(--primary); text-decoration: underline; }
 @media (max-width: 759px) { .ptags .pt-tier { width: auto; } .ptags .pt-tiers { gap: 8px; } }
+
+/* 티어 짧은 표기는 모바일 카드에서만 */
+.t-short { display: none; }
+@media (max-width: 759px) {
+  .m-cards .t-long { display: none; }
+  .m-cards .t-short { display: inline; }
+  .m-cards .ptags .pt-tiers { gap: 6px; font-size: 11.5px; }
+  .m-cards .ptags .pt-tier { gap: 3px; }
+}

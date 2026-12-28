@@ -9,11 +9,13 @@ export default function MembersPage() {
   const [q, setQ] = useState('');
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  const list = (data || []).filter((u) => !q || u.nickname.includes(q) || u.riotId.toLowerCase().includes(q.toLowerCase()));
+  const norm = (v: string) => (v || '').replace(/\s+/g, '').toLowerCase();
+  const nq = norm(q);
+  const list = (data || []).filter((u) => !nq || norm(u.riotId).includes(nq) || norm(u.nickname).includes(nq));
   return (
     <div className="stack">
       <Hero champ="Lux" title="회원" sub={`클랜원 ${data?.length ?? 0}명`} />
-      <input className="search" placeholder="닉네임이나 라이엇 ID로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="search" placeholder="라이엇 ID로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
       <Card>
         {list.length ? (
           <div className="member-grid m-cards">

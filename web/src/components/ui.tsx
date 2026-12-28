@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
-import { POSITION_LABEL, RATING, signed, tierText } from '../format';
+import { POSITION_LABEL, RATING, signed, tierShort, tierText } from '../format';
 
 export function TierBadge({ tier, rank, lp, status }: { tier?: string | null; rank?: string | null; lp?: number | null; status?: string }) {
   if (status === 'FAILED') return <span className="tier tier-none small">조회 실패</span>;
-  return <span className={`tier small tier-${(tier || 'none').toLowerCase()}`}>{tierText(tier, rank, lp)}</span>;
+  return (
+    <span className={`tier small tier-${(tier || 'none').toLowerCase()}`}>
+      <span className="t-long">{tierText(tier, rank, lp)}</span>
+      <span className="t-short">{tierShort(tier, rank, lp)}</span>
+    </span>
+  );
 }
 
 export function Pos({ p, dim }: { p?: string | null; dim?: boolean }) {
