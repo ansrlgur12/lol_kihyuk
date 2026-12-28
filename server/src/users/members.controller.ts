@@ -30,16 +30,27 @@ export class MembersController {
 
   @Get('ranking')
   async ranking() {
-    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: [{ mmr: 'desc' }, { wins: 'desc' }, { id: 'asc' }] });
-    const qualified = users.filter((u) => u.games >= config.rankingMinGames);
-    const rest = users.filter((u) => u.games < config.rankingMinGames);
+    // 판수·승패·최소 판수는 협곡 내전만 센다 (칼바람 제외)
+    const rec = await this.stats.riftRecords();
+    const r = (u: User) => rec.get(u.id.toString()) ?? { games: 0, wins: 0 };
+    const users = (await this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: [{ mmr: 'desc' }, { id: 'asc' }] })).sort(
+      (a, b) => b.mmr - a.mmr || r(b).wins - r(a).wins || Number(a.id - b.id),
+    );
+    const qualified = users.filter((u) => r(u).games >= config.rankingMinGames);
+    const rest = users.filter((u) => r(u).games < config.rankingMinGames);
     const streaks = await this.stats.streaks(users.map((u) => u.id));
-    const row = (u: User, rank: number | null) => ({
-      rank,
-      ...publicUser(u),
-      winRate: u.games ? Math.round((u.wins / u.games) * 100) : 0,
-      streak: streaks.get(u.id.toString()) ?? 0,
-    });
+    const row = (u: User, rank: number | null) => {
+      const x = r(u);
+      return {
+        rank,
+        ...publicUser(u),
+        games: x.games,
+        wins: x.wins,
+        losses: x.games - x.wins,
+        winRate: x.games ? Math.round((x.wins / x.games) * 100) : 0,
+        streak: streaks.get(u.id.toString()) ?? 0,
+      };
+    };
     return {
       minGames: config.rankingMinGames,
       ranked: qualified.map((u, i) => row(u, i + 1)),
@@ -133,13 +144,16 @@ export class MembersController {
   async profile(@Param('id') id: string) {
     const u = await this.prisma.user.findUnique({ where: { id: BigInt(id) } });
     if (!u || u.status === 'PENDING' || u.status === 'REJECTED') throw new NotFoundException('회원을 찾을 수 없어요');
-    const [stats, history, rank] = await Promise.all([
+    const [stats, allHistory, rec, actives] = await Promise.all([
       this.stats.memberStats(u.id),
-      this.prisma.mmrHistory.findMany({ where: { userId: u.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { match: { select: { title: true } } } }),
-      u.status === 'ACTIVE' && u.games >= config.rankingMinGames
-        ? this.prisma.user.count({ where: { status: 'ACTIVE', games: { gte: config.rankingMinGames }, mmr: { gt: u.mmr } } })
-        : Promise.resolve(null),
+      this.prisma.mmrHistory.findMany({ where: { userId: u.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { match: { select: { title: true, mapType: true } } } }),
+      this.stats.riftRecords(),
+      this.prisma.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true, mmr: true } }),
     ]);
+    // 레이팅 추이에는 칼바람 경기를 넣지 않는다
+    const history = allHistory.filter((h) => !(h.type === 'MATCH' && h.match?.mapType === 'HOWLING_ABYSS'));
+    const qualifies = (id: bigint) => (rec.get(id.toString())?.games ?? 0) >= config.rankingMinGames;
+    const rank = u.status === 'ACTIVE' && qualifies(u.id) ? actives.filter((x) => qualifies(x.id) && x.mmr > u.mmr).length : null;
     return {
       user: publicUser(u),
       ranking: rank === null ? null : rank + 1,

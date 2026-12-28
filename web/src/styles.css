@@ -280,7 +280,7 @@ button.slot { cursor: pointer; }
 .rank-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .rank-box { background: var(--surface2); border-radius: 12px; padding: 10px 12px; }
 .live-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--red-soft); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 14px; }
-.game { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; background: var(--surface2); border-left: 4px solid #b9bfcc; }
+.game { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; background: var(--surface2); border-left: 4px solid #b9bfcc; color: inherit; cursor: pointer; }
 .game.win { background: var(--blue-soft); border-left-color: var(--blue); }
 .game.loss { background: var(--red-soft); border-left-color: var(--red); }
 .game.remake { opacity: 0.6; }

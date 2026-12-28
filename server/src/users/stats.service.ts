@@ -7,6 +7,17 @@ import { DdragonService } from '../riot/ddragon.service';
 export class StatsService {
   constructor(private readonly prisma: PrismaService, private readonly dd: DdragonService) {}
 
+  /** 회원별 협곡 내전 판수·승수 (칼바람 제외) */
+  async riftRecords(): Promise<Map<string, { games: number; wins: number }>> {
+    const where = { result: { not: null }, match: { status: 'COMPLETED' as const, mapType: 'SUMMONERS_RIFT' } };
+    const [games, wins] = await Promise.all([
+      this.prisma.matchParticipant.groupBy({ by: ['userId'], where, _count: { _all: true } }),
+      this.prisma.matchParticipant.groupBy({ by: ['userId'], where: { ...where, result: 'WIN' as const }, _count: { _all: true } }),
+    ]);
+    const w = new Map(wins.map((r) => [r.userId.toString(), r._count._all]));
+    return new Map(games.map((r) => [r.userId.toString(), { games: r._count._all, wins: w.get(r.userId.toString()) ?? 0 }]));
+  }
+
   /** 회원별 현재 연승(+)·연패(-) */
   async streaks(userIds: bigint[]): Promise<Map<string, number>> {
     const rows = await this.prisma.matchParticipant.findMany({
@@ -34,11 +45,11 @@ export class StatsService {
       include: { match: { select: { id: true, title: true, scheduledAt: true, completedAt: true, winnerTeam: true, riotMatchId: true, mapType: true } } },
       orderBy: [{ match: { completedAt: 'desc' } }, { matchId: 'desc' }],
     });
-    const games = mine.length;
-    const wins = mine.filter((m) => m.result === 'WIN').length;
-
-    // 포지션별 승률·많이 한 챔피언은 협곡 경기만 (칼바람 제외)
+    // 전적·평균 KDA·포지션·챔피언·팀원 통계는 협곡 내전만 (칼바람 제외)
     const rift = mine.filter((m) => m.match.mapType !== 'HOWLING_ABYSS');
+    const games = rift.length;
+    const wins = rift.filter((m) => m.result === 'WIN').length;
+
     const byPos = new Map<string, { position: string; games: number; wins: number }>();
     for (const m of rift) {
       const k = m.position || 'UNKNOWN';
@@ -90,7 +101,7 @@ export class StatsService {
     const rate = (s: { games: number; wins: number }) => (s.games ? s.wins / s.games : 0);
     const sortBest = (arr: any[]) => arr.filter((s) => s.games >= 2).sort((a, b) => rate(b) - rate(a) || b.games - a.games);
 
-    const kdaGames = mine.filter((m) => m.kills !== null);
+    const kdaGames = rift.filter((m) => m.kills !== null);
     const recent = await Promise.all(
       mine.slice(0, 10).map(async (m) => ({
         matchId: m.matchId.toString(),

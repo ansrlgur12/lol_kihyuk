@@ -72,7 +72,7 @@ export default function MemberPage() {
           <div>
             {s.recent.map((g: any) => (
               <div key={g.matchId}>
-                <div className={`game ${g.result === 'WIN' ? 'win' : 'loss'}`}>
+                <Link to={`/matches/${g.matchId}`} className={`game ${g.result === 'WIN' ? 'win' : 'loss'}`}>
                   <Champ c={g.champion} size={42} />
                   <div className="game-mid">
                     <div className="row tight">
@@ -80,19 +80,19 @@ export default function MemberPage() {
                       <Pos p={g.position} />
                       {g.kills !== null && <b className="small">{g.kills}/{g.deaths}/{g.assists}</b>}
                     </div>
-                    <Link to={`/matches/${g.matchId}`} className="tiny muted ellipsis">
+                    <span className="tiny muted ellipsis">
                       {g.title} · {dateOnly(g.scheduledAt)}
-                    </Link>
+                    </span>
                   </div>
                   <div className="col" style={{ alignItems: 'flex-end', gap: 2 }}>
                     <Delta v={g.mmrDelta} />
                     {g.hasDetail && (
-                      <button className="expand-btn" onClick={() => setOpen(open === g.matchId ? null : g.matchId)}>
+                      <button className="expand-btn" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(open === g.matchId ? null : g.matchId); }}>
                         {open === g.matchId ? '접기' : '자세히'}
                       </button>
                     )}
                   </div>
-                </div>
+                </Link>
                 {open === g.matchId && <BuildDetail matchId={g.matchId} userId={u.id} />}
               </div>
             ))}
