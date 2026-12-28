@@ -366,6 +366,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
                     {preview.winnerTeam ? <b className={preview.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{preview.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</b> : '승리 팀을 알 수 없어요'}
                   </div>
                   {preview.problems?.length > 0 && <div className="error">{preview.problems.join(' / ')}</div>}
+                  {preview.notices?.length > 0 && <div className="notice">{preview.notices.join(' / ')}</div>}
                   <div>
                     {preview.rows.map((r: any) => (
                       <div key={r.userId} className={`pv-row${r.positionMismatch ? ' warn' : ''}`}>
@@ -389,7 +390,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
                     <button
                       className="btn primary"
                       disabled={busy || !preview.ready}
-                      onClick={() => confirm(`이 결과를 반영할까요? 10명의 ${RATING}과 전적이 바뀌어요.`) && act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fix }), '결과를 반영했어요')}
+                      onClick={() => confirm(`이 결과를 반영할까요? ${preview.rows.length}명의 ${RATING}과 전적이 바뀌어요.`) && act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fix }), '결과를 반영했어요')}
                     >
                       결과 반영
                     </button>

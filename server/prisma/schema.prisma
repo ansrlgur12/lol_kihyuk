@@ -145,6 +145,7 @@ model User {
   nicknameRequests  NicknameRequest[]  @relation("NicknameRequestUser")
   nicknameReviewed  NicknameRequest[]  @relation("NicknameRequestReviewer")
   peakRequests      PeakTierRequest[]  @relation("PeakRequestUser")
+  guestPlays        GuestPlay[]
   peakReviewed      PeakTierRequest[]  @relation("PeakRequestReviewer")
   notices           Notice[]
 
@@ -199,6 +200,7 @@ model Match {
   games        Match[]            @relation("MatchGames")
   participants MatchParticipant[]
   mmrHistory   MmrHistory[]
+  guestPlays   GuestPlay[]
 
   @@index([status, scheduledAt])
   @@index([tournamentCode])
@@ -349,4 +351,32 @@ model PeakTierRequest {
   @@index([status, createdAt])
   @@index([userId])
   @@map("peak_tier_requests")
+}
+
+/// 리플레이에 있었지만 그 내전 명단에 없던 플레이어(게스트). 같은 라이엇 계정으로 가입·승인되면 전적에 붙는다
+model GuestPlay {
+  id           BigInt    @id @default(autoincrement())
+  matchId      BigInt    @map("match_id")
+  puuid        String?   @db.VarChar(100)
+  gameName     String?   @map("game_name") @db.VarChar(64)
+  tagLine      String?   @map("tag_line") @db.VarChar(16)
+  riotKey      String    @map("riot_key") @db.VarChar(100)
+  team         Team
+  win          Boolean
+  championKey  String?   @map("champion_key") @db.VarChar(40)
+  riotPosition String?   @map("riot_position") @db.VarChar(20)
+  kills        Int?
+  deaths       Int?
+  assists      Int?
+  claimedById  BigInt?   @map("claimed_by")
+  claimedAt    DateTime? @map("claimed_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  match     Match @relation(fields: [matchId], references: [id])
+  claimedBy User? @relation(fields: [claimedById], references: [id])
+
+  @@index([matchId])
+  @@index([puuid])
+  @@index([riotKey])
+  @@map("guest_plays")
 }

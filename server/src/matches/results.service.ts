@@ -10,6 +10,7 @@ import { DdragonService } from '../riot/ddragon.service';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
 import { MatchesService } from './matches.service';
+import { claimGuestPlays } from './guest-plays';
 
 interface PreviewRow {
   userId: string;
@@ -180,31 +181,53 @@ export class ResultsService {
       null;
 
     const stat = new Map<string, ReplayInfo['players'][number]>();
-    const unknown: string[] = [];
+    const guestsRaw: ReplayInfo['players'] = [];
     for (const r of info.players) {
       const p = findP(r);
       if (p) stat.set(p.userId.toString(), r);
-      else unknown.push(r.gameName ? `${r.gameName}#${r.tagLine ?? ''}` : r.name || '이름 없음');
+      else guestsRaw.push(r);
     }
-    const missing = players.filter((p: any) => !stat.has(p.userId.toString())).map((p: any) => p.user.nickname);
-    const winTeams = new Set(players.filter((p: any) => stat.get(p.userId.toString())?.win).map((p: any) => p.team));
-    const loseTeams = new Set(players.filter((p: any) => stat.has(p.userId.toString()) && !stat.get(p.userId.toString())!.win).map((p: any) => p.team));
+    const inGame = players.filter((p: any) => stat.has(p.userId.toString()));
+    const absent = players.filter((p: any) => !stat.has(p.userId.toString())).map((p: any) => p.user.nickname);
+
+    // 리플레이 진영(100/200) → 사이트 팀(블루/레드): 그 진영에서 뛴 회원이 가장 많이 속한 사이트 팀
+    const sideTeam = new Map<number, Team>();
+    for (const side of [100, 200]) {
+      const cnt = { BLUE: 0, RED: 0 } as Record<string, number>;
+      for (const p of inGame) if (stat.get(p.userId.toString())!.team === side && p.team) cnt[p.team]++;
+      if (cnt.BLUE || cnt.RED) sideTeam.set(side, (cnt.BLUE >= cnt.RED ? 'BLUE' : 'RED') as Team);
+    }
+    for (const [a, b] of [[100, 200], [200, 100]] as const) {
+      if (!sideTeam.has(a) && sideTeam.has(b)) sideTeam.set(a, sideTeam.get(b) === 'BLUE' ? 'RED' : 'BLUE');
+    }
+    const winSide = info.players.find((r) => r.win)?.team;
+    const winnerTeam = (winSide && sideTeam.get(winSide)) || null;
+
     const problems: string[] = [];
-    if (unknown.length) problems.push(`이 경기 명단에 없는 플레이어: ${unknown.join(', ')}`);
-    if (missing.length) problems.push(`리플레이에 없는 참가자: ${missing.join(', ')}`);
-    if (winTeams.size !== 1 || loseTeams.size !== 1 || [...winTeams][0] === [...loseTeams][0]) {
-      problems.push('리플레이의 이긴 팀 명단이 사이트의 블루·레드 팀과 맞지 않아요');
-    }
-    const winnerTeam = (winTeams.size === 1 ? [...winTeams][0] : null) as Team | null;
+    if (!inGame.length) problems.push('리플레이에 이 경기 참가자가 한 명도 없어요');
+    if (sideTeam.size === 2 && sideTeam.get(100) === sideTeam.get(200)) problems.push('리플레이의 두 진영이 사이트의 블루·레드 팀과 맞지 않아요');
+    const notices: string[] = [];
+    const guests = guestsRaw.map((r) => ({
+      riotId: r.gameName ? `${r.gameName}#${r.tagLine ?? ''}` : r.name || '이름 없음',
+      team: (sideTeam.get(r.team) || (r.team === 100 ? 'BLUE' : 'RED')) as Team,
+      win: r.win,
+      champion: r.champion,
+      position: riotTeamPositionToLane(r.position),
+      kills: r.kills,
+      deaths: r.deaths,
+      assists: r.assists,
+    }));
+    if (guests.length) notices.push(`게스트(명단에 없음): ${guests.map((g) => g.riotId).join(', ')}`);
+    if (absent.length) notices.push(`리플레이에 없어 반영하지 않는 참가자: ${absent.join(', ')}`);
     const fix = this.normalizePositions(overrides);
 
     const rows: PreviewRow[] = await Promise.all(
-      players.map(async (p: any) => {
-        const s = stat.get(p.userId.toString());
-        const riotPosition = s ? riotTeamPositionToLane(s.position) : null;
+      inGame.map(async (p: any) => {
+        const s = stat.get(p.userId.toString())!;
+        const riotPosition = riotTeamPositionToLane(s.position);
         const assigned = (p.position as Lane) || null;
-        const position = fix.get(p.userId.toString()) || assigned;
-        const won = !!winnerTeam && p.team === winnerTeam;
+        const position = fix.get(p.userId.toString()) || assigned || riotPosition;
+        const won = s.win;
         const before = p.mmrBefore ?? p.user.mmr;
         const delta = m.mapType === 'HOWLING_ABYSS' ? 0 : mmrDelta(won, position, (p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue);
         return {
@@ -221,17 +244,19 @@ export class ResultsService {
           mmrBefore: before,
           delta,
           mmrAfter: p.user.mmr + delta,
-          championKey: s?.champion ?? null,
-          champion: s?.champion ? await this.dd.champion(s.champion) : null,
-          kills: s?.kills ?? null,
-          deaths: s?.deaths ?? null,
-          assists: s?.assists ?? null,
+          championKey: s.champion ?? null,
+          champion: s.champion ? await this.dd.champion(s.champion) : null,
+          kills: s.kills ?? null,
+          deaths: s.deaths ?? null,
+          assists: s.assists ?? null,
         };
       }),
     );
     return {
       ready: problems.length === 0,
       problems,
+      notices,
+      guests,
       reason: problems.length ? '명단이 맞지 않아 반영할 수 없어요' : null,
       source: 'REPLAY',
       winnerTeam,
@@ -241,6 +266,7 @@ export class ResultsService {
       gameLength: info.gameLength,
       matchDetailLoaded: true,
       rows,
+      replayGuests: guestsRaw.map((r) => ({ ...r, siteTeam: sideTeam.get(r.team) || (r.team === 100 ? 'BLUE' : 'RED') })),
     };
   }
 
@@ -256,9 +282,36 @@ export class ResultsService {
       });
       if (res.count !== 1) throw new BadRequestException('이미 반영됐거나 상태가 바뀐 내전이에요');
       await this.applyRows(tx, BigInt(matchId), rows, admin, true);
+      for (const g of (pv.replayGuests || []) as any[]) {
+        await tx.guestPlay.create({
+          data: {
+            matchId: BigInt(matchId),
+            puuid: g.puuid || null,
+            gameName: g.gameName,
+            tagLine: g.tagLine,
+            riotKey: g.gameName ? riotIdKey(g.gameName, g.tagLine) : riotIdKey((g.name || '').split('#')[0], (g.name || '').split('#')[1]),
+            team: g.siteTeam,
+            win: !!g.win,
+            championKey: g.champion,
+            riotPosition: riotTeamPositionToLane(g.position),
+            kills: g.kills,
+            deaths: g.deaths,
+            assists: g.assists,
+          },
+        });
+      }
       // 여러 경기로 나뉜 방: 방 마무리, 토너먼트면 이긴 팀을 다음 라운드로
       nextGame = await this.matches.afterGameResult(tx, BigInt(matchId));
     });
+    // 게스트 중 이미 승인된 회원(그 방에 신청만 안 한 경우)은 바로 전적에 붙인다
+    if (pv.replayGuests?.length) {
+      const members = await this.prisma.user.findMany({ where: { status: 'ACTIVE' } });
+      for (const g of pv.replayGuests as any[]) {
+        const key = g.gameName ? riotIdKey(g.gameName, g.tagLine) : null;
+        const u = members.find((x) => (g.puuid && x.riotPuuid === g.puuid) || (key && riotIdKey(x.riotGameName, x.riotTagLine) === key));
+        if (u) await this.prisma.$transaction((tx) => claimGuestPlays(tx, u));
+      }
+    }
     if (nextGame) await this.matches.issueCodeQuietly(nextGame);
     const created = nextGame as bigint | null;
     return { ok: true, nextGameId: created ? created.toString() : null };
@@ -309,6 +362,10 @@ export class ResultsService {
     }
     const fix = this.normalizePositions(overrides);
     const players = m.participants.filter((p) => p.entryStatus === 'JOINED' && p.result);
+    // 게스트로 뛰고 나중에 가입해 붙은 회원은 레이팅을 바꾸지 않는다
+    const guestIds = new Set(
+      (await this.prisma.guestPlay.findMany({ where: { matchId: m.id, claimedById: { not: null } }, select: { claimedById: true } })).map((g) => g.claimedById!.toString()),
+    );
     await this.prisma.$transaction(async (tx) => {
       for (const p of players) {
         const cur = await tx.user.findUniqueOrThrow({ where: { id: p.userId } });
@@ -329,7 +386,8 @@ export class ResultsService {
       const rows: PreviewRow[] = players.map((p) => {
         const position = fix.get(p.userId.toString()) || (p.position as Lane);
         const won = p.team === winnerTeam;
-        const delta = (m.mapType === 'HOWLING_ABYSS' ? 0 : mmrDelta(won, position, (p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue));
+        const delta =
+          m.mapType === 'HOWLING_ABYSS' || guestIds.has(p.userId.toString()) ? 0 : mmrDelta(won, position, (p.mainPositionAtLock ?? p.user.mainPosition) as PositionValue);
         return {
           userId: p.userId.toString(),
           nickname: p.user.nickname,

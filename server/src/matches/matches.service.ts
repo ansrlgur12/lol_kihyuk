@@ -832,6 +832,7 @@ export class MatchesService {
         });
       }
       await tx.mmrHistory.deleteMany({ where: { matchId: { in: ids } } });
+      await tx.guestPlay.deleteMany({ where: { matchId: { in: ids } } });
       await tx.matchParticipant.deleteMany({ where: { matchId: { in: ids } } });
       await tx.match.deleteMany({ where: { parentId: m.id } });
       await tx.match.delete({ where: { id: m.id } });

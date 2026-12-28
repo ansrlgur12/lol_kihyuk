@@ -9,6 +9,7 @@ import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
 import { blendedInitialMmr, initialMmrFromTier, initialMmrOfUser } from '../domain/mmr';
 import { PeakTierDto, peakTierData } from '../auth/auth.dto';
+import { claimGuestPlays } from '../matches/guest-plays';
 import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
@@ -124,6 +125,8 @@ export class AdminController {
           data: { userId: u.id, type: 'INITIAL', mmrBefore: dto.initialMmr, mmrAfter: dto.initialMmr, delta: 0, reason: `초기 점수 (${tierText})`, createdById: admin.id },
         });
       }
+      // 가입 전에 게스트로 뛴 경기 전적을 붙인다 (레이팅은 그대로)
+      if (await claimGuestPlays(tx, res)) return tx.user.findUniqueOrThrow({ where: { id: u.id } });
       return res;
     });
     return publicUser(updated);
