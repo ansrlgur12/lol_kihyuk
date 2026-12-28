@@ -21,12 +21,16 @@ export class CreateMatchDto {
   pickType?: string;
 
   @IsOptional()
-  @IsIn([10, 20, 30])
+  @IsIn([10, 20, 30, 40])
   capacity?: number;
 
   @IsOptional()
   @IsIn(['AUTO', 'RELAY'])
   teamMode?: 'AUTO' | 'RELAY';
+
+  @IsOptional()
+  @IsIn(['SCRIM', 'TOURNAMENT'])
+  kind?: 'SCRIM' | 'TOURNAMENT';
 }
 
 export class UpdateMatchDto {
@@ -49,7 +53,7 @@ export class UpdateMatchDto {
   pickType?: string;
 
   @IsOptional()
-  @IsIn([10, 20, 30])
+  @IsIn([10, 20, 30, 40])
   capacity?: number;
 
   @IsOptional()
@@ -62,10 +66,10 @@ export class SlotDto {
   @Matches(/^\d+$/)
   userId: string;
 
-  /** 팀 번호 1~6 (1·3·5팀은 블루, 2·4·6팀은 레드) */
+  /** 팀 번호 1~8 (홀수 팀은 블루, 짝수 팀은 레드) */
   @IsInt()
   @Min(1)
-  @Max(6)
+  @Max(8)
   teamNo: number;
 
   @IsIn(LANES as unknown as string[])
@@ -76,14 +80,14 @@ export class TeamsDto {
   @ValidateNested({ each: true })
   @Type(() => SlotDto)
   @ArrayMinSize(10)
-  @ArrayMaxSize(30)
+  @ArrayMaxSize(40)
   slots: SlotDto[];
 }
 
 export class CaptainsDto {
   @IsArray()
   @ArrayMinSize(2)
-  @ArrayMaxSize(6)
+  @ArrayMaxSize(8)
   @IsString({ each: true })
   @Matches(/^\d+$/, { each: true })
   userIds: string[];

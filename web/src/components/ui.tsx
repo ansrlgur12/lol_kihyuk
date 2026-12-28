@@ -117,11 +117,13 @@ export function MmrChart({ points }: { points: { after: number; at: string; type
 }
 
 /** 아이콘 (외부 의존 없이 SVG) */
-export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus'; size?: number }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (name) {
     case 'home':
       return <svg {...p}><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>;
+    case 'bracket':
+      return <svg {...p}><path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h4v9H8M12 12h4M16 9.5h5v5h-5" /></svg>;
     case 'trophy':
       return <svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>;
     case 'swords':

@@ -8,7 +8,7 @@ import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBadge, TierBadge } from '../components/ui';
 import { dateTime, duration, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import { PICK_LABEL } from './Matches';
-import { AutoTeams, CaptainSetup, DraftBoard, GamesList, RosterCard, TEAM_MODE_LABEL, type Act } from '../components/TeamForming';
+import { AutoTeams, Bracket, CaptainSetup, DraftBoard, GamesList, RosterCard, TEAM_MODE_LABEL, type Act } from '../components/TeamForming';
 
 export default function MatchDetailPage() {
   const { id } = useParams();
@@ -47,14 +47,15 @@ export default function MatchDetailPage() {
   if (error) return <ErrorBox error={error} />;
   if (!m) return null;
   const perm = m.permissions;
-  const multi = !m.parent && m.capacity > 10;
+  const tourney = m.kind === 'TOURNAMENT';
+  const multi = !m.parent && (tourney || m.capacity > 10);
 
   return (
     <div className="stack">
       {m.parent ? (
-        <Link to={`/matches/${m.parent.id}`} className="small">‹ {m.parent.title}</Link>
+        <Link to={`${tourney ? '/tournaments' : '/matches'}/${m.parent.id}`} className="small">‹ {m.parent.title}</Link>
       ) : (
-        <Link to="/matches" className="small">‹ 내전 목록</Link>
+        <Link to={tourney ? '/tournaments' : '/matches'} className="small">{tourney ? '‹ 토너먼트 목록' : '‹ 내전 목록'}</Link>
       )}
       <Card>
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -64,7 +65,7 @@ export default function MatchDetailPage() {
         <h2 style={{ margin: '8px 0 4px' }}>{m.title}</h2>
         <div className="meta">
           <span>만든 사람 {m.createdBy.nickname}</span>
-          {!m.parent && <span>{m.capacity}명 · {m.teamCount}팀</span>}
+          {!m.parent && <span>{tourney ? `토너먼트 ${m.teamCount}팀 · ${m.capacity}명` : `${m.capacity}명 · ${m.teamCount}팀`}</span>}
           {!m.parent && <span>{TEAM_MODE_LABEL[m.teamMode]}</span>}
           <span>{PICK_LABEL[m.pickType] || m.pickType}</span>
         </div>
@@ -118,7 +119,8 @@ export default function MatchDetailPage() {
       {m.status === 'OPEN' && perm.canManage && m.teamMode === 'AUTO' && <AutoTeams m={m} busy={busy} act={act} />}
       {m.status === 'OPEN' && perm.canManage && m.teamMode === 'RELAY' && <CaptainSetup m={m} busy={busy} act={act} />}
       {m.status === 'DRAFTING' && <DraftBoard m={m} busy={busy} act={act} myId={me?.id} />}
-      {multi && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <GamesList m={m} />}
+      {tourney && !m.parent && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <Bracket m={m} />}
+      {multi && !tourney && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <GamesList m={m} />}
       {!multi && m.status === 'LOCKED' && <LockedSection m={m} busy={busy} act={act} isAdmin={me?.role === 'ADMIN'} />}
       {!multi && m.status === 'COMPLETED' && <CompletedSection m={m} isAdmin={me?.role === 'ADMIN'} act={act} busy={busy} />}
     </div>
@@ -158,9 +160,11 @@ function SettingsCard({ m, busy, act, onDone }: { m: any; busy: boolean; act: Ac
           <label>
             인원
             <select value={f.capacity} disabled={!open} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })}>
-              <option value={10}>10명 · 2팀</option>
-              <option value={20}>20명 · 4팀</option>
-              <option value={30}>30명 · 6팀</option>
+              {(m.kind === 'TOURNAMENT' ? [10, 20, 40] : [10, 20, 30]).map((c) => (
+                <option key={c} value={c}>
+                  {c}명 · {c / 5}팀
+                </option>
+              ))}
             </select>
           </label>
           <label>

@@ -437,3 +437,84 @@ export function GamesList({ m }: { m: any }) {
     </Card>
   );
 }
+
+/** 토너먼트 대진표 (PC 기준). 이긴 팀이 오른쪽 라운드로 올라간다 */
+export function Bracket({ m }: { m: any }) {
+  const n = m.teamCount;
+  const rounds: string[] = m.rounds || [];
+  const gameAt = (r: number, k: number) => m.games.find((g: any) => g.round === r && g.gameNo === k);
+  const winnerOf = (r: number, k: number): number | null => gameAt(r, k)?.winnerTeamNo ?? null;
+  const sideTeams = (r: number, k: number): [number | null, number | null] => {
+    const g = gameAt(r, k);
+    if (g) return [g.teams[0], g.teams[1]];
+    if (r === 1) return [k * 2 - 1, k * 2];
+    return [winnerOf(r - 1, k * 2 - 1), winnerOf(r - 1, k * 2)];
+  };
+  const members = (no: number) => m.joined.filter((p: any) => p.teamNo === no).sort((a: any, b: any) => Number(b.isCaptain) - Number(a.isCaptain));
+  const champion = winnerOf(rounds.length, 1);
+
+  const TeamLine = ({ no, g }: { no: number | null; g: any }) => {
+    if (!no) return <div className="br-team empty">-</div>;
+    const won = g?.winnerTeamNo === no;
+    const lost = !!g?.winnerTeamNo && !won;
+    return (
+      <div className={`br-team${won ? ' won' : ''}${lost ? ' lost' : ''}`}>
+        <b>{no}팀</b>
+        <span className="br-names ellipsis">{members(no).map((p: any) => p.nickname.split('#')[0]).join(', ')}</span>
+        {won && <span className="br-win">승</span>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="bracket-wide">
+      <div className="bracket" style={{ ['--rounds' as any]: rounds.length + 1 }}>
+        {rounds.map((label, ri) => {
+          const r = ri + 1;
+          const count = n / 2 ** r;
+          return (
+            <div key={r} className="br-col">
+              <div className="br-head">{label}</div>
+              <div className="br-games">
+                {[...Array(count)].map((_, ki) => {
+                  const k = ki + 1;
+                  const g = gameAt(r, k);
+                  const [a, b] = sideTeams(r, k);
+                  const body = (
+                    <>
+                      <TeamLine no={a} g={g} />
+                      <TeamLine no={b} g={g} />
+                      <div className="br-foot">
+                        {g ? (g.status === 'COMPLETED' ? '경기 끝' : g.resultReady ? '결과 도착' : STATUS_LABEL[g.status]) : '대기'}
+                        {g && <span> · 자세히 ›</span>}
+                      </div>
+                    </>
+                  );
+                  return g ? (
+                    <Link key={k} to={`/matches/${g.id}`} className="br-game">
+                      {body}
+                    </Link>
+                  ) : (
+                    <div key={k} className="br-game pending">
+                      {body}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <div className="br-col">
+          <div className="br-head">우승</div>
+          <div className="br-games">
+            <div className={`br-champ${champion ? ' on' : ''}`}>
+              <Icon name="trophy" size={28} />
+              <b>{champion ? `${champion}팀` : '-'}</b>
+              {champion && <span className="br-names">{members(champion).map((p: any) => p.nickname.split('#')[0]).join(', ')}</span>}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { post } from '../api';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
+import { useAuth } from '../auth';
 import { Bar, Card, Empty, ErrorBox, Icon, Loading, StatusBadge } from '../components/ui';
 import { dateTime, STATUS_LABEL, RATING_SHORT } from '../format';
 import Hero from '../components/Hero';
@@ -21,7 +22,9 @@ function defaultTime() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function CreateForm({ onDone }: { onDone: () => void }) {
+function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
+  const tourney = kind === 'TOURNAMENT';
+  const noun = tourney ? '토너먼트' : '내전';
   const nav = useNavigate();
   const toast = useToast();
   const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: 10, teamMode: 'AUTO' });
@@ -30,10 +33,10 @@ function CreateForm({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await post('/matches', { ...f, scheduledAt: new Date(f.scheduledAt).toISOString() });
-      toast.success('내전을 만들었어요');
+      const r = await post('/matches', { ...f, kind, scheduledAt: new Date(f.scheduledAt).toISOString() });
+      toast.success(tourney ? '토너먼트를 만들었어요' : '내전을 만들었어요');
       onDone();
-      nav(`/matches/${r.id}`);
+      nav(`${tourney ? '/tournaments' : '/matches'}/${r.id}`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -41,11 +44,11 @@ function CreateForm({ onDone }: { onDone: () => void }) {
     }
   }
   return (
-    <Card title="새 내전">
+    <Card title={`새 ${noun}`}>
       <form className="form" onSubmit={submit}>
         <label>
           제목
-          <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="예: 12월 4주차 내전 1경기" required />
+          <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={tourney ? '예: 12월 클랜 토너먼트' : '예: 12월 4주차 내전 1경기'} required />
         </label>
         <div className="form-grid">
           <label>
@@ -59,12 +62,12 @@ function CreateForm({ onDone }: { onDone: () => void }) {
             </select>
           </label>
         </div>
-        <div className="field-label">인원</div>
+        <div className="field-label">{tourney ? '팀 수' : '인원'}</div>
         <div className="seg-choice">
-          {[10, 20, 30].map((c) => (
+          {(tourney ? [10, 20, 40] : [10, 20, 30]).map((c) => (
             <button type="button" key={c} className={f.capacity === c ? 'on' : ''} onClick={() => setF({ ...f, capacity: c })}>
-              <b>{c}명</b>
-              <span>{c / 5}팀 · {c / 10}경기</span>
+              <b>{tourney ? `${c / 5}팀` : `${c}명`}</b>
+              <span>{tourney ? `${c}명 · ${c / 5 - 1}경기` : `${c / 5}팀 · ${c / 10}경기`}</span>
             </button>
           ))}
         </div>
@@ -85,25 +88,32 @@ function CreateForm({ onDone }: { onDone: () => void }) {
           <input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} placeholder="예: 9시 디코 집합" />
         </label>
         <button className="btn primary block" disabled={busy}>
-          내전 만들기
+          {noun} 만들기
         </button>
       </form>
     </Card>
   );
 }
 
-export default function MatchesPage() {
+export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOURNAMENT' }) {
+  const tourney = kind === 'TOURNAMENT';
+  const noun = tourney ? '토너먼트' : '내전';
+  const base = tourney ? '/tournaments' : '/matches';
+  const { me } = useAuth();
+  const canCreate = !tourney || me?.role === 'ADMIN';
   const [status, setStatus] = useState('');
-  const { data, error, loading, reload } = useFetch<any[]>(`/matches${status ? `?status=${status}` : ''}`);
+  const { data, error, loading, reload } = useFetch<any[]>(`/matches?kind=${kind}${status ? `&status=${status}` : ''}`);
   const [open, setOpen] = useState(false);
   return (
     <div className="stack">
-      <Hero champ="Darius" title="내전">
-        <button className={`btn small ${open ? 'ghost' : 'gold'}`} onClick={() => setOpen(!open)}>
-          {open ? '닫기' : <><Icon name="plus" size={16} /> 새 내전</>}
-        </button>
+      <Hero champ={tourney ? 'Kaisa' : 'Darius'} title={noun}>
+        {canCreate && (
+          <button className={`btn small ${open ? 'ghost' : 'gold'}`} onClick={() => setOpen(!open)}>
+            {open ? '닫기' : <><Icon name="plus" size={16} /> 새 {noun}</>}
+          </button>
+        )}
       </Hero>
-      {open && <CreateForm onDone={() => { setOpen(false); reload(); }} />}
+      {open && canCreate && <CreateForm kind={kind} onDone={() => { setOpen(false); reload(); }} />}
       <div className="seg">
         {['', 'OPEN', 'LOCKED', 'COMPLETED', 'CANCELED'].map((s) => (
           <button key={s} className={status === s ? 'active' : ''} onClick={() => setStatus(s)}>
@@ -118,7 +128,7 @@ export default function MatchesPage() {
       ) : data?.length ? (
         <div>
           {data.map((m) => (
-            <Link key={m.id} to={`/matches/${m.id}`} className="match-card">
+            <Link key={m.id} to={`${base}/${m.id}`} className="match-card">
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <div className="row tight">
                   <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />
@@ -128,7 +138,7 @@ export default function MatchesPage() {
               </div>
               <div className="match-title">{m.title}</div>
               <div className="muted tiny" style={{ marginBottom: 4 }}>
-                {m.capacity}명 · {m.teamMode === 'RELAY' ? '릴레이 뽑기' : '자동 배정'}
+                {tourney ? `${m.teamCount}팀 · ${m.capacity}명` : `${m.capacity}명`} · {m.teamMode === 'RELAY' ? '릴레이 뽑기' : '자동 배정'}
                 {m.gamesTotal > 0 && ` · ${m.gamesTotal}경기 중 ${m.gamesDone}경기 끝`}
               </div>
               {m.status === 'OPEN' ? (
@@ -155,7 +165,7 @@ export default function MatchesPage() {
           ))}
         </div>
       ) : (
-        <Empty>내전이 없어요.</Empty>
+        <Empty>{tourney ? '토너먼트가 없어요.' : '내전이 없어요.'}</Empty>
       )}
     </div>
   );

@@ -86,10 +86,17 @@ const DATA: Demo = {
   '/members': members,
 };
 
+const tournaments = [
+  { id: -11, title: '연말 클랜 토너먼트', status: 'OPEN', scheduledAt: at(5, 20), joined: 32, waiting: 0, capacity: 40, teamCount: 8, teamMode: 'RELAY', kind: 'TOURNAMENT', gamesTotal: 7, gamesDone: 0, createdBy: '새벽감성정글#KR1' },
+  { id: -12, title: '12월 4팀 토너먼트', status: 'COMPLETED', scheduledAt: at(-6, 21), joined: 20, waiting: 0, capacity: 20, teamCount: 4, teamMode: 'AUTO', kind: 'TOURNAMENT', gamesTotal: 3, gamesDone: 3, createdBy: '미드는내꺼#KR2' },
+];
+
 export function demoData(path: string): unknown {
   const [p, q] = path.split('?');
   if (p === '/matches') {
-    const status = new URLSearchParams(q).get('status');
+    const sp = new URLSearchParams(q);
+    const status = sp.get('status');
+    if (sp.get('kind') === 'TOURNAMENT') return tournaments.filter((m) => !status || m.status === status);
     return status ? matches.filter((m) => m.status === status) : matches;
   }
   return DATA[p] ?? null;

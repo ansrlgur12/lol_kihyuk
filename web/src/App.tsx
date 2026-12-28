@@ -25,6 +25,7 @@ const NAV = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
   { to: '/ranking', label: '랭킹', icon: 'trophy' as const },
   { to: '/matches', label: '내전', icon: 'swords' as const },
+  { to: '/tournaments', label: '토너먼트', icon: 'bracket' as const },
   { to: '/members', label: '회원', icon: 'users' as const },
   { to: '/me', label: '내 정보', icon: 'user' as const },
 ];
@@ -136,8 +137,10 @@ export default function App() {
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/" element={<Guard preview><HomePage /></Guard>} />
           <Route path="/ranking" element={<Guard preview><RankingPage /></Guard>} />
-          <Route path="/matches" element={<Guard preview><MatchesPage /></Guard>} />
+          <Route path="/matches" element={<Guard preview><MatchesPage key="s" /></Guard>} />
           <Route path="/matches/:id" element={<Guard><MatchDetailPage /></Guard>} />
+          <Route path="/tournaments" element={<Guard preview><MatchesPage key="t" kind="TOURNAMENT" /></Guard>} />
+          <Route path="/tournaments/:id" element={<Guard><MatchDetailPage /></Guard>} />
           <Route path="/members" element={<Guard preview><MembersPage /></Guard>} />
           <Route path="/members/:id" element={<Guard><MemberPage /></Guard>} />
           <Route path="/me" element={<Guard><MyPage /></Guard>} />

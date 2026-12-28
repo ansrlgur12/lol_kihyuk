@@ -10,8 +10,8 @@ export class MatchesController {
   constructor(private readonly matches: MatchesService) {}
 
   @Get()
-  list(@Query('status') status?: string) {
-    return this.matches.list(status);
+  list(@Query('status') status?: string, @Query('kind') kind?: string) {
+    return this.matches.list(status, kind);
   }
 
   @Post()
