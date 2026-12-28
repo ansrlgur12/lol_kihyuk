@@ -48,7 +48,8 @@ export function startText(m: { startWhenFull?: boolean; scheduledAt?: string | n
 }
 
 /** 5인 모집 방 종류 */
-export function partyLabel(mapType?: string) {
+export function partyLabel(mapType?: string, kind?: string, capacity?: number) {
+  if (kind === 'SCRIM') return `${mapType === 'HOWLING_ABYSS' ? '칼바람 ' : ''}내전 ${capacity}인`;
   return mapType === 'HOWLING_ABYSS' ? '칼바람 5인' : '자유랭크 5인';
 }
 

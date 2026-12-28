@@ -35,9 +35,13 @@ export class InfoController {
       }),
       this.prisma.user.count({ where: { status: 'ACTIVE' } }),
       this.prisma.match.count({ where: { status: 'COMPLETED', winnerTeam: { not: null }, mapType: 'SUMMONERS_RIFT' } }),
-      // 5인 모집(자유랭크·칼바람): 모집 중이고 시작 시간이 6시간 넘게 지나지 않은 방
+      // 인원 모집: 참가 신청 중인 내전 + 5인 모집(자유랭크·칼바람, 시작 시간이 6시간 넘게 지나지 않은 방)
       this.prisma.match.findMany({
-        where: { kind: 'PARTY', status: 'OPEN', scheduledAt: { gte: new Date(now.getTime() - 6 * 3600_000) } },
+        where: {
+          status: 'OPEN',
+          parentId: null,
+          OR: [{ kind: 'SCRIM' }, { kind: 'PARTY', scheduledAt: { gte: new Date(now.getTime() - 6 * 3600_000) } }],
+        },
         orderBy: { scheduledAt: 'asc' },
         take: 10,
         include: { participants: { where: { entryStatus: 'JOINED' }, select: { userId: true } } },
@@ -54,7 +58,7 @@ export class InfoController {
       now,
       memberCount,
       totalMatches,
-      parties: parties.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, mapType: m.mapType, joined: m.participants.length, capacity: m.capacity })),
+      parties: parties.map((m) => ({ id: m.id.toString(), kind: m.kind, title: m.title, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, mapType: m.mapType, joined: m.participants.length, capacity: m.capacity })),
       upcoming: upcoming.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, status: m.status, joined: m.participants.length, capacity: m.capacity })),
       recent: recent.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, winnerTeam: m.winnerTeam, blueMmrSum: m.blueMmrSum, redMmrSum: m.redMmrSum })),
       top,

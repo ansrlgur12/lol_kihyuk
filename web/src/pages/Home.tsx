@@ -53,7 +53,7 @@ export default function HomePage() {
               <Link key={m.id} to={`/matches/${m.id}`} className="item">
                 <div className="item-main">
                   <span className="item-title">{m.title}</span>
-                  <span className="item-sub">{partyLabel(m.mapType)} · {startText(m)}</span>
+                  <span className="item-sub">{partyLabel(m.mapType, m.kind, m.capacity)} · {startText(m)}</span>
                 </div>
                 <div className="item-end">{m.joined >= m.capacity ? <span className="badge">모집 완료</span> : <b>{m.joined}/{m.capacity}</b>}</div>
               </Link>
