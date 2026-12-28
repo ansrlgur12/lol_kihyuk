@@ -90,7 +90,7 @@ export class InfoController {
       const c = await this.cache.read<any>(`spectator:${u.riotPuuid}`);
       if (c.hit && c.value) {
         const g = await this.riot.describeLiveGame(c.value, u.riotPuuid!);
-        out.push({ userId: u.id.toString(), nickname: u.nickname, queueName: g?.queueName, champion: g?.champion, startedAt: g?.startedAt });
+        out.push({ userId: u.id.toString(), nickname: u.nickname, queueName: g?.queueName, champion: g?.champion, startedAt: g?.startedAt, gameId: g?.gameId ?? null, teamId: g?.teamId ?? null });
       }
     }
     return out;

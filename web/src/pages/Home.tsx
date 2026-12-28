@@ -6,6 +6,20 @@ import { ago, dateTime, partyLabel, startText, STATUS_LABEL, RATING, RATING_NOTE
 import Hero, { champOfDay } from '../components/Hero';
 import { HomeNotices } from './Notices';
 
+/** 게임 중인 클랜원을 같은 게임·같은 팀끼리 묶는다 (듀오·3~5인) */
+function liveGroups(list: any[]) {
+  const map = new Map<string, any[]>();
+  for (const m of list) {
+    const key = m.gameId ? `${m.gameId}-${m.teamId ?? ''}` : `solo-${m.userId}`;
+    map.set(key, [...(map.get(key) || []), m]);
+  }
+  const games = new Map<string, number>();
+  for (const k of map.keys()) if (!k.startsWith('solo-')) games.set(k.split('-')[0], (games.get(k.split('-')[0]) || 0) + 1);
+  return [...map.entries()]
+    .map(([key, members]) => ({ key, members, versus: !key.startsWith('solo-') && (games.get(key.split('-')[0]) || 0) > 1 }))
+    .sort((a, b) => b.members.length - a.members.length);
+}
+
 export default function HomePage() {
   const { me } = useAuth();
   const { data, error, loading } = useFetch<any>('/info/dashboard');
@@ -110,18 +124,28 @@ export default function HomePage() {
         <Card title={<>지금 게임 중 {r.liveMembers?.length > 0 && <span className="badge live">LIVE {r.liveMembers.length}</span>}</>}>
           {r.liveMembers?.length ? (
             <div className="list">
-              {r.liveMembers.map((m: any) => (
-                <Link key={m.userId} to={`/members/${m.userId}`} className="item">
-                  <Champ c={m.champion} size={40} />
-                  <div className="item-main">
-                    <span className="item-title">{m.nickname}</span>
-                    <span className="item-sub">
-                      {m.queueName}
-                      {m.champion?.name ? ` · ${m.champion.name}` : ''}
-                    </span>
-                  </div>
-                  <span className="muted small">{m.startedAt ? ago(m.startedAt) : ''}</span>
-                </Link>
+              {liveGroups(r.liveMembers).map((g) => (
+                <div key={g.key} className={g.members.length > 1 ? 'live-group' : ''}>
+                  {g.members.length > 1 && (
+                    <div className="live-group-head">
+                      <b>{g.members.length === 2 ? '듀오' : `${g.members.length}인`}</b>
+                      <span className="muted small">같이 게임 중{g.versus ? ' · 같은 게임 상대 팀에도 클랜원' : ''}</span>
+                    </div>
+                  )}
+                  {g.members.map((m: any) => (
+                    <Link key={m.userId} to={`/members/${m.userId}`} className="item">
+                      <Champ c={m.champion} size={40} />
+                      <div className="item-main">
+                        <span className="item-title">{m.nickname}</span>
+                        <span className="item-sub">
+                          {m.queueName}
+                          {m.champion?.name ? ` · ${m.champion.name}` : ''}
+                        </span>
+                      </div>
+                      <span className="muted small">{m.startedAt ? ago(m.startedAt) : ''}</span>
+                    </Link>
+                  ))}
+                </div>
               ))}
             </div>
           ) : (

@@ -878,3 +878,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
   .perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .perf-tile b { font-size: 20px; }
 }
+
+/* 홈 지금 게임 중: 같이 하는 클랜원 묶음 */
+.live-group { border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; margin: 6px -9px; background: var(--surface2); }
+.live-group-head { display: flex; align-items: baseline; gap: 8px; padding: 6px 4px 2px; }
+.live-group-head b { color: var(--navy-2); }
