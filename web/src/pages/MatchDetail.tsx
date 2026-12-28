@@ -59,7 +59,7 @@ export default function MatchDetailPage() {
       {m.parent ? (
         <Link to={`${tourney ? '/tournaments' : '/matches'}/${m.parent.id}`} className="small">‹ {m.parent.title}</Link>
       ) : (
-        <Link to={tourney ? '/tournaments' : '/matches'} className="small">{tourney ? '‹ 토너먼트 목록' : '‹ 내전 목록'}</Link>
+        <Link to={tourney ? '/tournaments' : '/matches'} className="small">{tourney ? '‹ 토너먼트 목록' : '‹ 모집 목록'}</Link>
       )}
       <Card>
         <div className="row" style={{ justifyContent: 'space-between' }}>

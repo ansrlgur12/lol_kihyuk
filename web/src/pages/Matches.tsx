@@ -177,10 +177,10 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
   const [open, setOpen] = useState(false);
   return (
     <div className="stack">
-      <Hero champ={tourney ? 'Kaisa' : 'Darius'} title={noun}>
+      <Hero champ={tourney ? 'Kaisa' : 'Darius'} title={tourney ? '토너먼트' : '모집'}>
         {canCreate && (
           <button className={`btn small ${open ? 'ghost' : 'gold'}`} onClick={() => setOpen(!open)}>
-            {open ? '닫기' : <><Icon name="plus" size={16} /> 새 {noun}</>}
+            {open ? '닫기' : <><Icon name="plus" size={16} /> {tourney ? '새 토너먼트' : '새 방'}</>}
           </button>
         )}
       </Hero>
@@ -258,7 +258,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
           ))}
         </div>
       ) : (
-        <Empty>{tourney ? '토너먼트가 없어요.' : '내전이 없어요.'}</Empty>
+        <Empty>{tourney ? '토너먼트가 없어요.' : '방이 없어요.'}</Empty>
       )}
     </div>
   );

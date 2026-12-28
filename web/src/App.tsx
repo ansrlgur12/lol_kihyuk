@@ -27,7 +27,7 @@ import { CommunityPage, PostDetailPage } from './pages/Community';
 const NAV = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
   { to: '/ranking', label: '랭킹', icon: 'trophy' as const },
-  { to: '/matches', label: '내전', icon: 'swords' as const },
+  { to: '/matches', label: '모집', icon: 'swords' as const },
   { to: '/tournaments', label: '토너먼트', icon: 'bracket' as const },
   { to: '/members', label: '회원', icon: 'users' as const },
   { to: '/community', label: '커뮤니티', icon: 'chat' as const },
