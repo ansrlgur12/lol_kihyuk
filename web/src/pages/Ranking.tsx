@@ -49,7 +49,7 @@ export default function RankingPage() {
       )}
       <Card>
         {data.ranked.length ? (
-          <div className="list">
+          <div className="list m-cards">
             {data.ranked.map((u: any) => <Row key={u.id} u={u} ranked />)}
           </div>
         ) : (
@@ -58,7 +58,7 @@ export default function RankingPage() {
       </Card>
       {data.provisional.length > 0 && (
         <Card title={`판수 부족 (${data.minGames}판 미만)`}>
-          <div className="list">
+          <div className="list m-cards">
             {data.provisional.map((u: any) => <Row key={u.id} u={u} ranked={false} />)}
           </div>
         </Card>

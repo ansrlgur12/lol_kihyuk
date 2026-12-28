@@ -45,7 +45,7 @@ export function RosterCard({ m, busy, act }: { m: any; busy: boolean; act: Act }
   return (
     <Card title={`참가자 ${m.joined.length}/${m.capacity}`}>
       {m.joined.length ? (
-        <div className="list">
+        <div className="list m-cards">
           {m.joined.map((p: any) => (
             <PlayerItem
               key={p.userId}
@@ -67,7 +67,7 @@ export function RosterCard({ m, busy, act }: { m: any; busy: boolean; act: Act }
       {m.waiting.length > 0 && (
         <>
           <h4>대기자</h4>
-          <div className="list">
+          <div className="list m-cards">
             {m.waiting.map((p: any, i: number) => <PlayerItem key={p.userId} p={p} end={<span className="tiny muted">대기 {i + 1}번</span>} />)}
           </div>
         </>

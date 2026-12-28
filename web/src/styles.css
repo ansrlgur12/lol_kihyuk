@@ -590,3 +590,18 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .ptags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .ptags .pos { min-width: 3.6em; text-align: center; justify-content: center; }
 .ptags .pt-tier { display: inline-flex; align-items: center; gap: 4px; width: 11.5em; white-space: nowrap; }
+
+/* 모바일: 회원 목록·랭킹·참가자는 한 줄에 카드 두 개 */
+@media (max-width: 759px) {
+  .m-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .m-cards > .item { position: relative; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; min-width: 0;
+    padding: 12px 8px 10px; border: 1px solid var(--line); border-radius: 14px; }
+  .m-cards > .item:last-child { border-bottom: 1px solid var(--line); }
+  .m-cards .item-main { width: 100%; align-items: center; gap: 5px; }
+  .m-cards .item-title { max-width: 100%; display: block; }
+  .m-cards .item-sub { justify-content: center; }
+  .m-cards .ptags { justify-content: center; row-gap: 3px; }
+  .m-cards .ptags .pt-tier { width: 100%; justify-content: center; }
+  .m-cards .item-end { flex-direction: row; align-items: baseline; justify-content: center; gap: 6px; text-align: center; flex-wrap: wrap; }
+  .m-cards .rank-num { position: absolute; top: 8px; left: 10px; width: auto; }
+}

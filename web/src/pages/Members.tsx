@@ -16,7 +16,7 @@ export default function MembersPage() {
       <input className="search" placeholder="닉네임이나 라이엇 ID로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
       <Card>
         {list.length ? (
-          <div className="member-grid">
+          <div className="member-grid m-cards">
             {list.map((u) => (
               <Link key={u.id} to={`/members/${u.id}`} className="item">
                 {u.profileIcon ? (
