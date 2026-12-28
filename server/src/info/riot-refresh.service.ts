@@ -21,8 +21,18 @@ export class RiotRefreshService implements OnApplicationBootstrap {
     setTimeout(async () => {
       await this.claimGuests();
       await this.fillPuuids().catch((e) => this.log.warn(`PUUID 채우기 실패: ${(e as Error).message}`));
+      await this.verifyPuuids().catch((e) => this.log.warn(`PUUID 확인 실패: ${(e as Error).message}`));
       await this.fillProfileIcons().catch((e) => this.log.warn(`프로필 아이콘 채우기 실패: ${(e as Error).message}`));
     }, 5000);
+  }
+
+  /** 저장된 PUUID가 지금 API 키로 받은 PUUID와 다르면 바꾼다 (키를 바꾸면 PUUID도 바뀜). 서버 시작·매일 새벽 */
+  async verifyPuuids() {
+    if (!this.riot.enabled) return;
+    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', riotPuuid: { not: null } }, select: { id: true } });
+    let n = 0;
+    for (const u of users) if (await this.repairPuuid(u.id).catch(() => null)) n++;
+    this.log.log(`PUUID 확인 ${users.length}명, 바꿈 ${n}명`);
   }
 
   /** 가입 전에 게스트로 뛴 경기 기록을 회원 전적에 붙인다 */
@@ -118,6 +128,7 @@ export class RiotRefreshService implements OnApplicationBootstrap {
     await this.claimGuests();
     if (!this.riot.enabled) return;
     await this.fillPuuids().catch(() => undefined);
+    await this.verifyPuuids().catch(() => undefined);
     const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', riotPuuid: { not: null } } });
     let updated = 0;
     for (const u of users) {
