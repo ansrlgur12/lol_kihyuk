@@ -745,7 +745,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .pager button { min-width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
 .pager button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 .comment-box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.comment-box textarea { width: 100%; resize: vertical; min-height: 56px; }
+.comment-box textarea { width: 100%; resize: none; min-height: 56px; }
 .comment-box .btn-row { justify-content: flex-end; }
 .comment-box .btn-row > .btn { flex: none; }
 .comments { display: flex; flex-direction: column; }
@@ -854,3 +854,16 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
   .sb-summary { grid-template-columns: 1fr; }
   .sb-obj, .sb-obj.red { justify-content: center; }
 }
+
+/* 커뮤니티 글 목록: 작성자 프로필·아이디 크게 */
+.post-row2 { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); color: inherit; }
+.post-row2:last-child { border-bottom: 0; }
+.post-avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; object-fit: cover; background: var(--surface2); }
+.post-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.post-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.post-by { display: flex; align-items: baseline; gap: 8px; font-size: 13px; min-width: 0; }
+.post-by b { font-size: 14px; color: var(--text); }
+.post-by .muted { flex: none; font-size: 12px; }
+.post-author { font-size: 14px; gap: 7px; }
+.post-writer { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.post-writer-name { font-size: 15px; font-weight: 700; color: var(--text); }

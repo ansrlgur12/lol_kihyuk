@@ -13,7 +13,7 @@ function Author({ a }: { a: any }) {
   if (!a) return <span className="muted">탈퇴한 회원</span>;
   return (
     <Link to={`/members/${a.id}`} className="post-author">
-      {a.profileIcon ? <img src={a.profileIcon} alt="" width={20} height={20} /> : null}
+      {a.profileIcon ? <img src={a.profileIcon} alt="" width={28} height={28} /> : null}
       <span className="pii">{a.nickname}</span>
     </Link>
   );
@@ -101,13 +101,17 @@ export function CommunityPage() {
           {data?.posts?.length ? (
             <div className="notice-list">
               {data.posts.map((p: any) => (
-                <Link key={p.id} to={`/community/${p.id}`} className="notice-row post-row">
-                  <span className="notice-title ellipsis">
-                    {p.title}
-                    {p.comments > 0 && <span className="post-count"> [{p.comments}]</span>}
-                  </span>
-                  <span className="notice-meta">
-                    <span className="pii">{p.author?.nickname ?? '탈퇴한 회원'}</span> · {dateOnly(p.createdAt)} · 조회 {p.views}
+                <Link key={p.id} to={`/community/${p.id}`} className="post-row2">
+                  {p.author?.profileIcon ? <img className="post-avatar" src={p.author.profileIcon} alt="" /> : <span className="post-avatar empty" />}
+                  <span className="post-main">
+                    <span className="post-title ellipsis">
+                      {p.title}
+                      {p.comments > 0 && <span className="post-count"> [{p.comments}]</span>}
+                    </span>
+                    <span className="post-by">
+                      <b className="pii ellipsis">{p.author?.nickname ?? '탈퇴한 회원'}</b>
+                      <span className="muted">{dateOnly(p.createdAt)} · 조회 {p.views}</span>
+                    </span>
                   </span>
                 </Link>
               ))}
@@ -230,9 +234,16 @@ export function PostDetailPage() {
         <Card>
           <div className="notice-head">
             <h2>{p.title}</h2>
-            <div className="notice-meta row tight">
-              <Author a={p.author} />
-              <span>· {dateTime(p.createdAt)} · 조회 {p.views}</span>
+            <div className="post-writer">
+              {p.author?.profileIcon ? <img className="post-avatar" src={p.author.profileIcon} alt="" /> : <span className="post-avatar empty" />}
+              <span className="post-main">
+                {p.author ? (
+                  <Link to={`/members/${p.author.id}`} className="post-writer-name pii ellipsis">{p.author.nickname}</Link>
+                ) : (
+                  <b className="post-writer-name muted">탈퇴한 회원</b>
+                )}
+                <span className="small muted">{dateTime(p.createdAt)} · 조회 {p.views}</span>
+              </span>
             </div>
           </div>
           <div className="notice-body rich" dangerouslySetInnerHTML={{ __html: p.body }} />
