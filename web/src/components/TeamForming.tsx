@@ -191,7 +191,6 @@ export function AutoTeams({ m, busy, act }: { m: any; busy: boolean; act: Act })
   const full = m.joined.length === m.capacity;
   const saved = savedSlots(m);
   const [proposals, setProposals] = useState<any[] | null>(null);
-  const [chosen, setChosen] = useState<number | null>(null);
   const [slots, setSlots] = useState<Slot[] | null>(saved.length === m.capacity ? saved : null);
   useEffect(() => {
     if (!full) {
@@ -204,9 +203,8 @@ export function AutoTeams({ m, busy, act }: { m: any; busy: boolean; act: Act })
     const r = await act(() => get(`/matches/${m.id}/balance`).then((x) => ({ proposals: x })));
     if (r?.proposals?.length) {
       setProposals(r.proposals);
-      setChosen(0);
       setSlots(toSlots(r.proposals[0]));
-      toast.info('가장 균형 잡힌 조합을 골라 뒀어요');
+      toast.info('팀을 나눴어요');
     }
   }
   return (
@@ -216,27 +214,8 @@ export function AutoTeams({ m, busy, act }: { m: any; busy: boolean; act: Act })
       ) : (
         <div className="stack">
           <button className="btn soft block" disabled={busy} onClick={load}>
-            <Icon name="refresh" size={16} /> {proposals ? '추천 다시 받기' : '자동으로 팀 나누기'}
+            <Icon name="refresh" size={16} /> {proposals ? '다시 나누기' : '자동으로 팀 나누기'}
           </button>
-          {proposals && proposals.length > 1 && (
-            <div className="chips">
-              {proposals.map((pr, i) => (
-                <button
-                  key={i}
-                  className={`proposal${chosen === i ? ' active' : ''}`}
-                  onClick={() => {
-                    setChosen(i);
-                    setSlots(toSlots(pr));
-                  }}
-                >
-                  <b className="small">추천 {i + 1}</b>
-                  <div className="tiny muted">
-                    {RATING_SHORT} 차이 {pr.games.map((g: any) => g.mmrDiff).join(' · ')}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
           {slots && <EditAndLock m={m} busy={busy} act={act} initial={slots} />}
         </div>
       )}
