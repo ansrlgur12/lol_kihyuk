@@ -22,7 +22,7 @@ export function Delta({ v }: { v?: number | null }) {
 }
 
 export function Champ({ c, size = 32, title }: { c?: { name: string; image: string } | null; size?: number; title?: string }) {
-  if (!c) return <span className="champ empty" style={{ width: size, height: size }} />;
+  if (!c) return <span className="champ noimg" style={{ width: size, height: size }} />;
   return (
     <img
       className="champ"
@@ -33,7 +33,6 @@ export function Champ({ c, size = 32, title }: { c?: { name: string; image: stri
       height={size}
       loading="lazy"
       style={{ borderRadius: Math.round(size / 3.5) }}
-      onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')}
     />
   );
 }
@@ -122,7 +121,7 @@ export function MmrChart({ points }: { points: { after: number; at: string; type
 }
 
 /** 아이콘 (외부 의존 없이 SVG) */
-export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload' | 'chat' | 'menu'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload' | 'chat' | 'menu' | 'list'; size?: number }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (name) {
     case 'home':
@@ -145,6 +144,15 @@ export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' 
       return <svg {...p}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" /></svg>;
     case 'copy':
       return <svg {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>;
+    case 'list':
+      return (
+        <svg {...p}>
+          <path d="M8 6h12M8 12h12M8 18h12" />
+          <circle cx="4" cy="6" r="1" />
+          <circle cx="4" cy="12" r="1" />
+          <circle cx="4" cy="18" r="1" />
+        </svg>
+      );
     case 'menu':
       return (
         <svg {...p}>

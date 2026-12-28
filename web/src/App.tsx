@@ -1,3 +1,4 @@
+import ResultsPage from './pages/Results';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useToast } from './toast';
@@ -28,6 +29,7 @@ const NAV = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
   { to: '/ranking', label: '랭킹', icon: 'trophy' as const },
   { to: '/matches', label: '모집', icon: 'swords' as const },
+  { to: '/results', label: '전적', icon: 'list' as const },
   { to: '/tournaments', label: '토너먼트', icon: 'bracket' as const },
   { to: '/members', label: '멤버', icon: 'users' as const },
   { to: '/community', label: '커뮤니티', icon: 'chat' as const },
@@ -206,6 +208,7 @@ export default function App() {
           <Route path="/members" element={<Guard preview><MembersPage /></Guard>} />
           <Route path="/members/:id" element={<Guard><MemberPage /></Guard>} />
           <Route path="/community" element={<Guard><CommunityPage /></Guard>} />
+          <Route path="/results" element={<Guard><ResultsPage /></Guard>} />
           <Route path="/community/:id" element={<Guard><PostDetailPage /></Guard>} />
           <Route path="/me" element={<Guard><MyPage /></Guard>} />
           <Route path="/admin" element={<Guard admin><AdminPage /></Guard>} />

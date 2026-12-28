@@ -6,7 +6,7 @@ import { duration } from '../format';
 type Img = { name: string; image: string } | null | undefined;
 
 function Icon({ c, size, round }: { c: Img; size: number; round?: boolean }) {
-  if (!c?.image) return <span className={`sb-ic empty${round ? ' round' : ''}`} style={{ width: size, height: size }} />;
+  if (!c?.image) return <span className={`sb-ic noimg${round ? ' round' : ''}`} style={{ width: size, height: size }} />;
   return <img className={`sb-ic${round ? ' round' : ''}`} src={c.image} alt={c.name} title={c.name} width={size} height={size} />;
 }
 
@@ -111,7 +111,7 @@ function DesktopTable({ r, m }: { r: any; m: any }) {
                   </span>
                   <span className="sb-c-items">
                     {(p.slots || p.items || []).slice(0, 7).map((src: string | null, j: number) =>
-                      src ? <img key={j} className="sb-item" src={src} alt="" /> : <span key={j} className="sb-item empty" />,
+                      src ? <img key={j} className="sb-item" src={src} alt="" /> : <span key={j} className="sb-item noimg" />,
                     )}
                   </span>
                 </div>
@@ -273,7 +273,7 @@ function MobileOverview({ r, m }: { r: any; m: any }) {
                         </span>
                         <span className="mb-items">
                           {(p.slots || p.items || []).slice(0, 7).map((src: string | null, j: number) =>
-                            src ? <img key={j} src={src} alt="" /> : <span key={j} className="empty" />,
+                            src ? <img key={j} src={src} alt="" /> : <span key={j} className="noimg" />,
                           )}
                         </span>
                         <span className="mb-stats">
@@ -389,7 +389,7 @@ function BuildTab({ r, m }: { r: any; m: any }) {
           <div>
             <div className="field-label">최종 아이템</div>
             <div className="mb-items big">
-              {(p?.slots || []).map((src: string | null, j: number) => (src ? <img key={j} src={src} alt="" /> : <span key={j} className="empty" />))}
+              {(p?.slots || []).map((src: string | null, j: number) => (src ? <img key={j} src={src} alt="" /> : <span key={j} className="noimg" />))}
             </div>
           </div>
           <div>

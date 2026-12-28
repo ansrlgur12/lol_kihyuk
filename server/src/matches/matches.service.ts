@@ -125,6 +125,65 @@ export class MatchesService {
     }));
   }
 
+  /** 전적 탭: 결과가 난 경기(한 경기 단위) 최신순 20개씩. 팀별 챔피언(회원·게스트 모두) */
+  async results(page: number, map?: string) {
+    const where: any = { status: 'COMPLETED', winnerTeam: { not: null } };
+    if (map === 'SUMMONERS_RIFT' || map === 'HOWLING_ABYSS') where.mapType = map;
+    const size = 20;
+    const [total, rows] = await Promise.all([
+      this.prisma.match.count({ where }),
+      this.prisma.match.findMany({
+        where,
+        orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * size,
+        take: size,
+        select: {
+          id: true,
+          title: true,
+          completedAt: true,
+          scheduledAt: true,
+          mapType: true,
+          kind: true,
+          winnerTeam: true,
+          replayHash: true,
+          riotMatchId: true,
+          parent: { select: { id: true, title: true } },
+          participants: { where: { result: { not: null } }, select: { team: true, position: true, championKey: true, userId: true, user: { select: { nickname: true } } } },
+          guestPlays: { select: { team: true, riotPosition: true, championKey: true, gameName: true, tagLine: true } },
+        },
+      }),
+    ]);
+    const order = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
+    const items = await Promise.all(
+      rows.map(async (m) => {
+        const players = [
+          ...m.participants.map((p) => ({ team: p.team, position: p.position as string | null, championKey: p.championKey, name: p.user.nickname, memberId: p.userId.toString() })),
+          ...m.guestPlays.map((g) => ({ team: g.team, position: g.riotPosition, championKey: g.championKey, name: g.gameName ? `${g.gameName}#${g.tagLine ?? ''}` : '게스트', memberId: null })),
+        ];
+        const side = async (t: string) =>
+          Promise.all(
+            players
+              .filter((p) => p.team === t)
+              .sort((a, b) => order.indexOf(a.position || '') - order.indexOf(b.position || ''))
+              .map(async (p) => ({ name: p.name, memberId: p.memberId, champion: p.championKey ? await this.dd.champion(p.championKey) : null })),
+          );
+        return {
+          id: m.id.toString(),
+          title: m.title,
+          parentTitle: m.parent?.title ?? null,
+          playedAt: m.completedAt ?? m.scheduledAt,
+          mapType: m.mapType,
+          kind: m.kind,
+          winnerTeam: m.winnerTeam,
+          hasRecord: !!m.replayHash || !!m.riotMatchId,
+          blue: await side('BLUE'),
+          red: await side('RED'),
+        };
+      }),
+    );
+    return { total, page, pages: Math.max(1, Math.ceil(total / size)), items };
+  }
+
   async create(dto: CreateMatchDto, user: User) {
     const asap = !!dto.startWhenFull;
     const when = asap ? new Date() : new Date(dto.scheduledAt ?? '');

@@ -20,6 +20,12 @@ export class MatchesController {
     return this.matches.create(dto, user);
   }
 
+  /** 전적: 끝난 경기(결과가 있는 한 경기 단위) 목록 */
+  @Get('results')
+  results(@Query('page') page?: string, @Query('map') map?: string) {
+    return this.matches.results(Math.max(1, parseInt(page || '1', 10) || 1), map);
+  }
+
   @Get(':id')
   detail(@Param('id') id: string, @CurrentUser() user: User) {
     return this.matches.detail(id, user);

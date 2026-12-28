@@ -102,7 +102,7 @@ export function CommunityPage() {
             <div className="notice-list">
               {data.posts.map((p: any) => (
                 <Link key={p.id} to={`/community/${p.id}`} className="post-row2">
-                  {p.author?.profileIcon ? <img className="post-avatar" src={p.author.profileIcon} alt="" /> : <span className="post-avatar empty" />}
+                  {p.author?.profileIcon ? <img className="post-avatar" src={p.author.profileIcon} alt="" /> : <span className="post-avatar noimg" />}
                   <span className="post-main">
                     <span className="post-title ellipsis">
                       {p.title}
@@ -235,7 +235,7 @@ export function PostDetailPage() {
           <div className="notice-head">
             <h2>{p.title}</h2>
             <div className="post-writer">
-              {p.author?.profileIcon ? <img className="post-avatar" src={p.author.profileIcon} alt="" /> : <span className="post-avatar empty" />}
+              {p.author?.profileIcon ? <img className="post-avatar" src={p.author.profileIcon} alt="" /> : <span className="post-avatar noimg" />}
               <span className="post-main">
                 {p.author ? (
                   <Link to={`/members/${p.author.id}`} className="post-writer-name pii ellipsis">{p.author.nickname}</Link>
