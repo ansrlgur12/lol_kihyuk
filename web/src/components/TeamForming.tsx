@@ -294,6 +294,13 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
 
   return (
     <div className="draft-wide">
+      {perm.canManage && !d.done && d.picksMade === 0 && (
+        <div className="board-tools">
+          <button className="btn shuffle-btn" disabled={busy} onClick={() => act(() => post(`/matches/${m.id}/captains/shuffle`), '팀장 위치를 섞었어요')}>
+            팀장 위치 랜덤
+          </button>
+        </div>
+      )}
       {!d.done ? (
         <div className="turn-banner">
           <div className="turn-main">
@@ -304,11 +311,6 @@ export function DraftBoard({ m, busy, act, myId }: { m: any; busy: boolean; act:
               {d.turn.teamNo}팀 · {d.turn.pickerNickname}님 차례
             </b>
           </div>
-          {perm.canManage && d.picksMade === 0 && (
-            <button className="btn shuffle-btn" disabled={busy} onClick={() => act(() => post(`/matches/${m.id}/captains/shuffle`), '팀장 위치를 섞었어요')}>
-              팀장 위치 랜덤
-            </button>
-          )}
         </div>
       ) : (
         <div className="turn-banner done">
