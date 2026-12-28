@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, type ReactElement } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { useToast } from './toast';
 import { useAuth } from './auth';
 import { Brand, Icon, Loading } from './components/ui';
 import { SITE_NAME, RATING } from './format';
@@ -42,7 +43,7 @@ function Footer({ withTabbar }: { withTabbar: boolean }) {
   );
 }
 
-function TopBar({ active }: { active: boolean }) {
+function TopBar({ active }: { active: boolean; }) {
   const { me, logout } = useAuth();
   return (
     <header className="topbar">
@@ -66,10 +67,14 @@ function TopBar({ active }: { active: boolean }) {
               <Icon name="shield" />
             </NavLink>
           )}
-          {me && (
+          {me ? (
             <button className="icon-btn" onClick={logout} title="로그아웃" aria-label="로그아웃">
               <Icon name="logout" />
             </button>
+          ) : (
+            <Link to="/login" className="btn small primary">
+              로그인
+            </Link>
           )}
         </div>
       </div>
@@ -90,11 +95,23 @@ function TabBar() {
   );
 }
 
+/** 로그인이 필요한 화면에 로그인 없이 들어오면 알림을 띄우고 로그인 창으로 보낸다 */
+function NeedLogin() {
+  const toast = useToast();
+  const loc = useLocation();
+  useEffect(() => {
+    toast.info('로그인이 필요합니다');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
+}
+
 function Guard({ children, admin }: { children: ReactElement; admin?: boolean }) {
   const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <Loading />;
-  if (!me) return loc.pathname === '/' ? <AboutPage /> : <Navigate to="/login" state={{ from: loc.pathname }} replace />;
+  // 첫 화면은 로그인 없이 볼 수 있다 (사이트 소개)
+  if (!me) return loc.pathname === '/' ? <AboutPage /> : <NeedLogin />;
   if (me.status !== 'ACTIVE') return <Navigate to="/pending" replace />;
   if (me.needsConsent) return <ConsentPage />;
   if (admin && me.role !== 'ADMIN') return <Navigate to="/" replace />;
@@ -104,9 +121,11 @@ function Guard({ children, admin }: { children: ReactElement; admin?: boolean })
 export default function App() {
   const { me, loading } = useAuth();
   const active = me?.status === 'ACTIVE' && !me.needsConsent;
+  // 로그인하지 않은 방문자도 메뉴를 보고 둘러볼 수 있다. 막힌 탭은 누르면 로그인 안내
+  const showNav = active || (!loading && !me);
   return (
     <div className="app">
-      <TopBar active={active} />
+      <TopBar active={showNav} />
       <main className="main">
         <Routes>
           <Route path="/login" element={!loading && me ? <Navigate to={active ? '/' : '/pending'} replace /> : <LoginPage />} />
@@ -126,8 +145,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <Footer withTabbar={active} />
-      {active && <TabBar />}
+      <Footer withTabbar={showNav} />
+      {showNav && <TabBar />}
     </div>
   );
 }
