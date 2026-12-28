@@ -59,7 +59,7 @@ const at = (d: number, h: number) => {
   return t.toISOString();
 };
 
-const base = { waitingLimit: 5, capacity: 10, teamMode: 'AUTO', gamesTotal: 0, gamesDone: 0 };
+const base = { capacity: 10, teamMode: 'AUTO', gamesTotal: 0, gamesDone: 0 };
 const matches = [
   { ...base, id: -1, title: '목요일 정기 내전', status: 'OPEN', scheduledAt: at(1, 21), joined: 17, waiting: 0, capacity: 20, teamMode: 'RELAY', createdBy: '새벽감성정글#KR1' },
   { ...base, id: -2, title: '주말 내전 1경기', status: 'OPEN', scheduledAt: at(4, 20), joined: 10, waiting: 3, createdBy: '미드는내꺼#KR2' },

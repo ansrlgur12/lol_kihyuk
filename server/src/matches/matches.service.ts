@@ -10,9 +10,6 @@ import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
 import type { CreateMatchDto, SlotDto, UpdateMatchDto } from './matches.dto';
 
-/** 방마다 받는 대기 인원 */
-export const WAITING_LIMIT = 5;
-
 type MatchWithParts = Match & {
   participants: (MatchParticipant & { user: User })[];
   createdBy: User;
@@ -100,7 +97,6 @@ export class MatchesService {
       createdBy: m.createdBy.nickname,
       joined: m.participants.filter((p) => p.entryStatus === 'JOINED').length,
       waiting: m.participants.filter((p) => p.entryStatus === 'WAITING').length,
-      waitingLimit: WAITING_LIMIT,
       blueMmrSum: m.blueMmrSum,
       redMmrSum: m.redMmrSum,
       resultReady: !!m.resultReadyAt || m.games.some((g) => g.status === 'LOCKED' && g.resultReadyAt),
@@ -260,12 +256,11 @@ export class MatchesService {
       tournamentCode: isParticipant || manage ? m.tournamentCode : m.tournamentCode ? '참가자에게만 보여요' : null,
       joined,
       waiting,
-      waitingLimit: WAITING_LIMIT,
       me: me ? { entryStatus: me.entryStatus } : null,
       permissions: {
         canManage: manage,
         isAdmin: viewer.role === 'ADMIN',
-        canJoin: m.status === 'OPEN' && !m.parentId && (!me || me.entryStatus === 'CANCELED') && (joined.length < m.capacity || waiting.length < WAITING_LIMIT),
+        canJoin: m.status === 'OPEN' && !m.parentId && (!me || me.entryStatus === 'CANCELED'),
         canLeave: m.status === 'OPEN' && !m.parentId && !!me && me.entryStatus !== 'CANCELED',
       },
       tournament: {
@@ -288,10 +283,6 @@ export class MatchesService {
       if (existing && existing.entryStatus !== 'CANCELED') throw new BadRequestException('이미 신청했어요');
       const joined = await tx.matchParticipant.count({ where: { matchId: m.id, entryStatus: 'JOINED' } });
       const entryStatus = joined < m.capacity ? 'JOINED' : 'WAITING';
-      if (entryStatus === 'WAITING') {
-        const waiting = await tx.matchParticipant.count({ where: { matchId: m.id, entryStatus: 'WAITING' } });
-        if (waiting >= WAITING_LIMIT) throw new BadRequestException(`대기 인원 ${WAITING_LIMIT}명이 다 찼어요`);
-      }
       const data = { entryStatus, joinedAt: new Date(), team: null, position: null, teamNo: null, pickNo: null, pickedById: null, isCaptain: false } as const;
       if (existing) await tx.matchParticipant.update({ where: { id: existing.id }, data });
       else await tx.matchParticipant.create({ data: { ...data, matchId: m.id, userId: user.id } });

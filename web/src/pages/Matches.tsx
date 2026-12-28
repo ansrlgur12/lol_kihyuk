@@ -135,7 +135,7 @@ export default function MatchesPage() {
                 <div className="fill-line">
                   <Bar value={m.joined} max={m.capacity} tone="primary" />
                   <span>
-                    {m.joined}/{m.capacity} · 대기 {m.waiting}/{m.waitingLimit}
+                    {m.joined}/{m.capacity}{m.waiting ? ` · 대기 ${m.waiting}` : ''}
                   </span>
                 </div>
               ) : m.status === 'DRAFTING' ? (
