@@ -589,6 +589,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 /* 회원 한 줄 정보는 칸 너비를 고정해 줄마다 위치가 맞게 */
 .ptags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .ptags .pos { min-width: 3.6em; text-align: center; justify-content: center; }
+.ptags .pt-tiers { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
 .ptags .pt-tier { display: inline-flex; align-items: center; gap: 4px; width: 11.5em; white-space: nowrap; }
 
 /* 모바일: 회원 목록·랭킹·참가자는 한 줄에 카드 두 개 */
@@ -601,7 +602,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
   .m-cards .item-title { max-width: 100%; display: block; }
   .m-cards .item-sub { justify-content: center; }
   .m-cards .ptags { justify-content: center; row-gap: 3px; }
-  .m-cards .ptags .pt-tier { width: 100%; justify-content: center; }
+  .m-cards .ptags .pt-tiers { flex-direction: column; gap: 3px; }
+  .m-cards .ptags .pt-tier { width: auto; justify-content: center; }
   .m-cards .item-end { flex-direction: row; align-items: baseline; justify-content: center; gap: 6px; text-align: center; flex-wrap: wrap; }
   .m-cards .rank-num { position: absolute; top: 8px; left: 10px; width: auto; }
 }
@@ -657,3 +659,25 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
   .notice-row { flex-wrap: wrap; row-gap: 2px; }
   .notice-row .notice-meta { width: 100%; }
 }
+
+/* ---------- 공지 편집기 ---------- */
+.rt { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.rt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--surface2); position: sticky; top: 0; z-index: 2; }
+.rt-btn { min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.rt-btn.on { background: var(--navy-2); color: #fff; }
+@media (hover: hover) { .rt-btn:hover:not(.on) { background: var(--surface); border-color: var(--line); } }
+.rt-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
+.rt-size { height: 32px; min-height: 0; width: auto; padding: 0 8px; font-size: 13px; border-radius: 8px; }
+.rt-colors { display: inline-flex; gap: 4px; }
+.rt-color { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+.rt-color.on { box-shadow: 0 0 0 2px var(--navy-2); }
+.rt-body .tiptap { min-height: 320px; padding: 14px 16px; outline: none; }
+.notice-body.rich { white-space: normal; }
+.notice-body p { margin: 0 0 4px; min-height: 1em; }
+.notice-body h2 { font-size: 20px; margin: 18px 0 8px; }
+.notice-body h3 { font-size: 17px; margin: 14px 0 6px; }
+.notice-body ul, .notice-body ol { padding-left: 22px; margin: 4px 0 8px; }
+.notice-body blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--gold); background: var(--surface2); border-radius: 0 8px 8px 0; }
+.notice-body hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.notice-body a { color: var(--primary); text-decoration: underline; }
+@media (max-width: 759px) { .ptags .pt-tier { width: auto; } .ptags .pt-tiers { gap: 8px; } }

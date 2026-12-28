@@ -273,7 +273,7 @@ const apexLp = (tier: string | null, lp: number | null) => (tier && APEX_TIERS.i
 function Tiers({ p }: { p: any }) {
   return (
     <span className="slot-tiers">
-      <span className="muted">현</span> <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} />
+      <span className="muted">현재</span> <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} />
       <span className="muted">최고</span> {p.peakTier ? <TierBadge tier={p.peakTier} rank={p.peakRank} lp={p.peakLp} /> : <span className="muted">-</span>}
     </span>
   );
