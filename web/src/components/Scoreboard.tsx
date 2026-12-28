@@ -85,7 +85,7 @@ export default function Scoreboard({ r, m }: { r: any; m: any }) {
                   </span>
                   <span className="sb-c-kda">
                     <span className="sb-kda">
-                      {p.kills}/<span className="down">{p.deaths}</span>/{p.assists} <span className="tiny muted">({kp}%)</span>
+                      {p.kills}/{p.deaths}/{p.assists} <span className="tiny muted">({kp}%)</span>
                     </span>
                     <span className={`sb-ratio ${ratio.cls}`}>{ratio.text}</span>
                   </span>
