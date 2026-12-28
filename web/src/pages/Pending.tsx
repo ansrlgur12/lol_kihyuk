@@ -2,7 +2,7 @@ import { Navigate } from 'react-router-dom';
 import { AuthBackdrop } from '../components/Hero';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
-import { Brand, Loading, Pos, TierBadge } from '../components/ui';
+import { Brand, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
 
 export default function PendingPage() {
   const { me, loading, refresh, logout } = useAuth();
@@ -27,7 +27,7 @@ export default function PendingPage() {
         <div className="info-box">
           <div className="row"><b>{me.nickname}</b><span className="muted small">{me.riotId}</span></div>
           <div className="row" style={{ marginTop: 6 }}>
-            <Pos p={me.mainPosition} /> <Pos p={me.subPosition} dim /> <TierBadge tier={me.soloTier} rank={me.soloRank} status={me.tierStatus} />
+            <PlayerTags p={me} />
           </div>
         </div>
         <div className="btn-row">

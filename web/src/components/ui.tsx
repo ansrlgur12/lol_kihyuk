@@ -150,3 +150,19 @@ export function Brand() {
     </span>
   );
 }
+
+const APEX_TIERS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
+const apexLp = (tier?: string | null, lp?: number | null) => (tier && APEX_TIERS.includes(tier) ? lp : null);
+
+/** 회원 한 줄 정보: 주·부 포지션, 현재 티어, 직전 3시즌 최고 티어 */
+export function PlayerTags({ p }: { p: any }) {
+  return (
+    <>
+      <Pos p={p.mainPosition} /> <Pos p={p.subPosition} dim />
+      <span className="tag-label">현</span>
+      <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} status={p.tierStatus} />
+      <span className="tag-label">최고</span>
+      {p.peakTier ? <TierBadge tier={p.peakTier} rank={p.peakRank} lp={apexLp(p.peakTier, p.peakLp)} /> : <span className="tag-label">-</span>}
+    </>
+  );
+}

@@ -4,7 +4,7 @@ import { post } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
-import { Card, Empty, ErrorBox, Loading, Pos, TierBadge } from '../components/ui';
+import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
 import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 
 type Tab = 'pending' | 'members' | 'riotid' | 'system';
@@ -191,8 +191,7 @@ function Members() {
                     </span>
                     <span className="item-sub">
                       {u.loginId} · {STATUS_LABEL[u.status]} · 최근 {u.lastPlayedAt ? dateOnly(u.lastPlayedAt) : '-'}
-                      <TierBadge tier={u.soloTier} rank={u.soloRank} status={u.tierStatus} />
-                      {u.peakTier && <span className="tiny">최고 <TierBadge tier={u.peakTier} rank={u.peakRank} lp={u.peakLp} /></span>}
+                      <PlayerTags p={u} />
                     </span>
                   </div>
                   <div className="item-end">

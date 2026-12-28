@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFetch } from '../hooks';
-import { Card, Empty, ErrorBox, Loading, Pos, TierBadge } from '../components/ui';
+import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
 import Hero from '../components/Hero';
 
 export default function MembersPage() {
@@ -27,7 +27,7 @@ export default function MembersPage() {
                 <div className="item-main">
                   <span className="item-title pii">{u.nickname}</span>
                   <span className="item-sub pii">
-                    <Pos p={u.mainPosition} /> <Pos p={u.subPosition} dim /> <TierBadge tier={u.soloTier} rank={u.soloRank} status={u.tierStatus} />
+                    <PlayerTags p={u} />
                   </span>
                 </div>
                 <div className="item-end pii">

@@ -1,11 +1,8 @@
 import { Link } from 'react-router-dom';
 import { RATING, RATING_NOTE } from '../format';
 import { useFetch } from '../hooks';
-import { Card, Empty, ErrorBox, Loading, Pos, TierBadge } from '../components/ui';
+import { Card, Empty, ErrorBox, Loading, PlayerTags } from '../components/ui';
 import Hero from '../components/Hero';
-
-const APEX = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
-const apexLp = (tier: string | null, lp: number | null) => (tier && APEX.includes(tier) ? lp : null);
 
 function Row({ u, ranked }: { u: any; ranked: boolean }) {
   return (
@@ -14,12 +11,7 @@ function Row({ u, ranked }: { u: any; ranked: boolean }) {
       <div className="item-main">
         <span className="item-title pii">{u.nickname}</span>
         <span className="item-sub pii">
-          <Pos p={u.mainPosition} />
-          <Pos p={u.subPosition} dim />
-          <span className="muted">현</span>
-          <TierBadge tier={u.soloTier} rank={u.soloRank} lp={apexLp(u.soloTier, u.soloLp)} status={u.tierStatus} />
-          <span className="muted">최고</span>
-          {u.peakTier ? <TierBadge tier={u.peakTier} rank={u.peakRank} lp={apexLp(u.peakTier, u.peakLp)} /> : <span className="muted">-</span>}
+          <PlayerTags p={u} />
           {u.streak > 1 && <span className="up">{u.streak}연승</span>}
           {u.streak < -1 && <span className="down">{-u.streak}연패</span>}
         </span>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, post, put } from '../api';
 import { useToast } from '../toast';
-import { Card, Empty, Icon, Pos, TierBadge } from './ui';
+import { Card, Empty, Icon, PlayerTags, Pos, TierBadge } from './ui';
 import { LANES, POSITION_LABEL, RATING, RATING_SHORT, STATUS_LABEL } from '../format';
 
 export type Act = (fn: () => Promise<any>, ok?: string) => Promise<any>;
@@ -25,7 +25,7 @@ export function PlayerItem({ p, end, badge }: { p: any; end?: React.ReactNode; b
           {p.nickname}
         </Link>
         <span className="item-sub">
-          <Pos p={p.mainPosition} /> <Pos p={p.subPosition} dim /> <TierBadge tier={p.soloTier} rank={p.soloRank} />
+          <PlayerTags p={p} />
           {p.games < 10 && <span className="tiny">내전 {p.games}판</span>}
         </span>
       </div>
@@ -134,8 +134,8 @@ export function TeamsEditor({ m, slots, onChange, readOnly }: { m: any; slots: S
                           {p.isCaptain && <CaptainMark no={t} />}
                           {p.nickname}
                         </b>
-                        <span className="tiny muted">
-                          {POSITION_LABEL[p.mainPosition]} / {POSITION_LABEL[p.subPosition]} · <TierBadge tier={p.soloTier} rank={p.soloRank} />
+                        <span className="item-sub tiny">
+                          <PlayerTags p={p} />
                         </span>
                       </span>
                       <b className="small">{p.mmr}</b>
@@ -242,12 +242,10 @@ export function CaptainSetup({ m, busy, act }: { m: any; busy: boolean; act: Act
           return (
             <button key={p.userId} className={`captain-pick${idx >= 0 ? ' on' : ''}`} onClick={() => toggle(p.userId)} disabled={busy}>
               <b className="ellipsis small">{p.nickname}</b>
-              <span className="tiny muted">
-                <TierBadge tier={p.soloTier} rank={p.soloRank} lp={apexLp(p.soloTier, p.soloLp)} /> · {p.mmr}
+              <span className="item-sub tiny">
+                <PlayerTags p={p} />
               </span>
-              <span className="tiny muted">
-                최고 {p.peakTier ? <TierBadge tier={p.peakTier} rank={p.peakRank} lp={p.peakLp} /> : '-'}
-              </span>
+              <span className="tiny muted">{p.mmr}</span>
             </button>
           );
         })}
