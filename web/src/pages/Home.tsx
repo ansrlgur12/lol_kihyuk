@@ -70,7 +70,7 @@ export default function HomePage() {
         <Stat label="활동 회원" value={data.memberCount} />
         <Stat label="치른 내전" value={data.totalMatches} />
         <Stat label="게임 중 클랜원" value={r.liveMembers?.length ?? '-'} />
-        <Stat label="현재 패치" value={r.version || '-'} />
+        <Stat label="현재 패치" value={r.version || '-'} sub={<Link to="/patch" className="stat-link">패치노트 보러가기</Link>} />
       </div>
 
       <div className="grid2">

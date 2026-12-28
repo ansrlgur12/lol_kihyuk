@@ -977,3 +977,33 @@ img.img-broken { background-color: rgba(0, 0, 0, 0.08); }
 @media (min-width: 760px) {
   .rs-list { grid-template-columns: 1fr 1fr; gap: 12px; }
 }
+
+/* 패치 노트 */
+.stat-link { font-weight: 700; font-size: 12.5px; }
+.pn-list { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 760px) { .pn-list { grid-template-columns: 1fr 1fr; gap: 12px; } }
+.pn-champ { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; border-top: 3px solid var(--line); }
+.pn-champ.buff { border-top-color: var(--blue); }
+.pn-champ.nerf { border-top-color: var(--red); }
+.pn-champ.adjust { border-top-color: var(--gold); }
+.pn-head { display: flex; align-items: center; gap: 12px; }
+.pn-portrait { width: 52px; height: 52px; border-radius: 12px; flex: none; display: block; object-fit: cover; background-color: rgba(0, 0, 0, 0.08); }
+.pn-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pn-name b { font-size: 17px; }
+.pn-tag { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 9px; flex: none; }
+.pn-tag.buff { color: var(--blue); background: var(--blue-soft); }
+.pn-tag.nerf { color: var(--red); background: var(--red-soft); }
+.pn-tag.adjust { color: var(--gold-ink); background: var(--gold-soft); }
+.pn-summary { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.pn-ability { margin-top: 12px; }
+.pn-ab-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.pn-skill { width: 30px; height: 30px; border-radius: 6px; flex: none; display: block; object-fit: cover; background-color: rgba(0, 0, 0, 0.08); }
+.pn-ability ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 38px; display: flex; flex-direction: column; gap: 6px; }
+.pn-line { font-size: 13px; line-height: 1.5; }
+.pn-label { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.pn-vals { word-break: keep-all; overflow-wrap: anywhere; }
+.pn-before { color: var(--muted); }
+.pn-arrow { margin: 0 6px; color: var(--muted); }
+.pn-after.up { color: var(--blue); }
+.pn-after.down { color: var(--red); }
+.pn-source { text-align: center; display: block; padding: 4px 0 8px; }

@@ -1,4 +1,5 @@
 import ResultsPage from './pages/Results';
+import PatchNotesPage from './pages/PatchNotes';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useToast } from './toast';
@@ -209,6 +210,7 @@ export default function App() {
           <Route path="/members/:id" element={<Guard><MemberPage /></Guard>} />
           <Route path="/community" element={<Guard><CommunityPage /></Guard>} />
           <Route path="/results" element={<Guard><ResultsPage /></Guard>} />
+          <Route path="/patch" element={<PatchNotesPage />} />
           <Route path="/community/:id" element={<Guard><PostDetailPage /></Guard>} />
           <Route path="/me" element={<Guard><MyPage /></Guard>} />
           <Route path="/admin" element={<Guard admin><AdminPage /></Guard>} />
