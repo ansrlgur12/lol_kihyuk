@@ -44,3 +44,25 @@ export function mmrDelta(
   }
   return LOSS_OTHER_DELTA;
 }
+
+/** 처음 점수에서 현재 티어와 직전 3시즌 최고 티어의 비중 (2026-12-28 Moon 결정: 60 : 40) */
+export const CURRENT_WEIGHT = 0.6;
+export const PEAK_WEIGHT = 0.4;
+
+/**
+ * 처음 내전레이팅 = 현재 티어 점수 60% + 최고 티어 점수 40% (10점 단위 반올림).
+ * 현재 티어 점수보다 낮아지지 않는다. 최고 티어가 없으면 현재 티어 점수 그대로.
+ */
+export function blendedInitialMmr(
+  current: { tier?: string | null; rank?: string | null; lp?: number | null },
+  peak?: { tier?: string | null; rank?: string | null; lp?: number | null } | null,
+): number {
+  const cur = initialMmrFromTier(current.tier, current.rank, current.lp);
+  if (!peak?.tier) return cur;
+  const p = initialMmrFromTier(peak.tier, peak.rank, peak.lp);
+  return Math.max(cur, Math.round((cur * CURRENT_WEIGHT + p * PEAK_WEIGHT) / 10) * 10);
+}
+
+/** 회원 정보로 처음 점수 계산 */
+export const initialMmrOfUser = (u: { soloTier?: string | null; soloRank?: string | null; soloLp?: number | null; peakTier?: string | null; peakRank?: string | null; peakLp?: number | null }) =>
+  blendedInitialMmr({ tier: u.soloTier, rank: u.soloRank, lp: u.soloLp }, { tier: u.peakTier, rank: u.peakRank, lp: u.peakLp });

@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Match, MatchParticipant, Position, Prisma, User } from '@prisma/client';
 import { bestAssignment } from '../domain/balance';
-import { initialMmrFromTier } from '../domain/mmr';
+import { initialMmrOfUser } from '../domain/mmr';
 import { LANES } from '../domain/positions';
 import { capacitiesOf, draftOrder, draftTurn, proposeMultiTeams, roundLabel, roundsOf, TEAM_SIZE, teamCount, type TeamPlayer } from '../domain/teams';
 import { PrismaService } from '../prisma/prisma.service';
@@ -17,9 +17,9 @@ type MatchWithParts = Match & {
   games: Match[];
 };
 
-/** 티어 점수: 현재 솔로 랭크 티어를 800~1500 점수로. 언랭·조회 실패면 내전레이팅을 그대로 쓴다 */
+/** 티어 점수: 현재 티어 60% + 최고 티어 40%. 둘 다 없으면 내전레이팅을 그대로 쓴다 */
 export function tierScoreOf(u: User) {
-  return u.soloTier ? initialMmrFromTier(u.soloTier, u.soloRank, u.soloLp) : u.mmr;
+  return u.soloTier || u.peakTier ? initialMmrOfUser(u) : u.mmr;
 }
 const teamColor = (teamNo: number) => (teamNo % 2 === 1 ? 'BLUE' : 'RED');
 

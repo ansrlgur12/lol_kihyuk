@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RiotApiClient } from '../riot/riot-api.client';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
-import { initialMmrFromTier } from '../domain/mmr';
+import { blendedInitialMmr, initialMmrFromTier } from '../domain/mmr';
 import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
@@ -99,7 +99,7 @@ export class AdminController {
       data.nickname = `${look.account.gameName}#${look.account.tagLine}`;
     }
     // 승인 전이면 제안 점수도 다시 맞춘다. 승인된 회원의 내전MMR은 바꾸지 않는다.
-    if (u.status === 'PENDING' && look.tierStatus !== 'FAILED') data.mmr = look.initialMmr;
+    if (u.status === 'PENDING' && look.tierStatus !== 'FAILED') data.mmr = blendedInitialMmr({ tier: look.tier, rank: look.rank, lp: look.lp }, { tier: u.peakTier, rank: u.peakRank, lp: u.peakLp });
     const updated = await this.prisma.user.update({ where: { id: u.id }, data });
     return { ...look, user: publicUser(updated) };
   }

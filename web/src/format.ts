@@ -85,3 +85,20 @@ export const RATING_SHORT = '레이팅';
 export const RATING_NOTE = '라이엇 공식 랭크와 무관한 클랜 내전 점수예요';
 /** 문의처. 공개 저장소에 개인 연락처를 넣지 않도록 web/.env 의 VITE_CONTACT 로 넣는다. */
 export const CONTACT: string = (import.meta as any).env?.VITE_CONTACT || '클랜 디스코드·오픈채팅의 운영자';
+
+/** 서버와 같은 처음 점수 계산: 현재 티어 60% + 최고 티어 40%, 현재보다 낮아지지 않음 */
+const TIER_ORDER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
+const APEX_TIERS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
+const DIV: Record<string, number> = { IV: 0, III: 1, II: 2, I: 3 };
+export function tierPoints(tier?: string | null, rank?: string | null, lp?: number | string | null) {
+  if (!tier) return 1000;
+  if (APEX_TIERS.includes(tier)) return 3000 + Math.floor(Math.max(0, Number(lp) || 0) / 100) * 100;
+  const t = TIER_ORDER.indexOf(tier);
+  if (t < 0) return 1000;
+  return 1000 + (t * 4 + (DIV[rank || 'IV'] ?? 0) - 8) * 100;
+}
+export function startRating(cur: { tier?: string | null; rank?: string | null; lp?: any }, peak?: { tier?: string | null; rank?: string | null; lp?: any } | null) {
+  const c = tierPoints(cur.tier, cur.rank, cur.lp);
+  if (!peak?.tier || peak.tier === 'NONE') return c;
+  return Math.max(c, Math.round((c * 0.6 + tierPoints(peak.tier, peak.rank, peak.lp) * 0.4) / 10) * 10);
+}

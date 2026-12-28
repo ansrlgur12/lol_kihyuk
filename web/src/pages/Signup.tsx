@@ -8,7 +8,7 @@ import { Brand, TierBadge } from '../components/ui';
 import InfoTip from '../components/InfoTip';
 import TierSelect, { APEX, peakPayload } from '../components/TierSelect';
 import ConsentChecks, { allAgreed, type Agreements } from '../components/ConsentChecks';
-import { POSITION_LABEL, POSITIONS, RATING, SITE_NAME } from '../format';
+import { POSITION_LABEL, POSITIONS, RATING, SITE_NAME, startRating } from '../format';
 
 export default function SignupPage() {
   const { setMe } = useAuth();
@@ -121,7 +121,7 @@ export default function SignupPage() {
                 </span>
               </button>
               <span className="field-help">
-                현재 티어는 자동으로 조회돼요. 처음 {RATING}은 {account.initialMmr}점으로 신청되고, 관리자가 승인하면서 조정할 수 있어요.
+                현재 티어는 자동으로 조회돼요. 처음 {RATING}은 {startRating(account, peak)}점으로 신청되고, 관리자가 승인하면서 조정할 수 있어요.
               </span>
             </div>
           )}

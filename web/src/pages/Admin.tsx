@@ -63,7 +63,7 @@ function useAction(reload: () => void) {
 function tierDone(r: any) {
   if (!r) return '티어를 다시 조회했어요';
   if (r.tierStatus === 'UNRANKED') return '다시 조회했어요: 언랭이에요';
-  if (r.tierStatus === 'RANKED') return `다시 조회했어요: ${r.tier} ${r.rank ?? ''} · 초기 점수 ${r.initialMmr}`;
+  if (r.tierStatus === 'RANKED') return `다시 조회했어요: ${r.tier} ${r.rank ?? ''} · 초기 점수 ${r.user?.mmr ?? r.initialMmr}`;
   return '티어를 다시 조회했어요';
 }
 

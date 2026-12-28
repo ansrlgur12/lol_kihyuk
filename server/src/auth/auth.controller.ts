@@ -8,6 +8,7 @@ import { parseRiotId, selfUser } from '../common/serialize';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotService } from '../riot/riot.service';
 import { DdragonService } from '../riot/ddragon.service';
+import { initialMmrOfUser } from '../domain/mmr';
 import { ChangePasswordDto, ConsentDto, LoginDto, peakTierData, RiotLookupDto, SignupDto, WithdrawDto } from './auth.dto';
 import { CONSENT_VERSION } from '../common/config';
 import { randomBytes } from 'crypto';
@@ -102,7 +103,7 @@ export class AuthController {
         soloLp: look.lp,
         tierStatus: look.tierStatus,
         tierCheckedAt: new Date(),
-        mmr: look.initialMmr,
+        mmr: initialMmrOfUser({ soloTier: look.tier, soloRank: look.rank, soloLp: look.lp, ...peakTierData(dto.peakTier, dto.peakRank, dto.peakLp) }),
         status: 'PENDING',
         termsAgreedAt: new Date(),
         privacyAgreedAt: new Date(),

@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RiotService } from '../riot/riot.service';
 import { StatsService } from './stats.service';
 import { PeakTierDto, peakTierData } from '../auth/auth.dto';
+import { initialMmrOfUser } from '../domain/mmr';
 
 class PositionsDto {
   @IsIn(POSITIONS)
@@ -110,7 +111,24 @@ export class MembersController {
   /** 직전 3시즌 최고 티어는 본인이 직접 고친다 */
   @Patch('members/me/peak-tier')
   async peakTier(@CurrentUser() user: User, @Body() dto: PeakTierDto) {
-    const u = await this.prisma.user.update({ where: { id: user.id }, data: peakTierData(dto.peakTier, dto.peakRank, dto.peakLp) });
+    const peak = peakTierData(dto.peakTier, dto.peakRank, dto.peakLp);
+    const u = await this.prisma.$transaction(async (tx) => {
+      const cur = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
+      const data: any = { ...peak };
+      // 아직 내전을 한 판도 안 했으면 처음 점수를 새 최고 티어로 다시 계산한다
+      if (cur.games === 0) {
+        const next = initialMmrOfUser({ ...cur, ...peak });
+        if (next !== cur.mmr) {
+          data.mmr = next;
+          if (cur.status !== 'PENDING') {
+            await tx.mmrHistory.create({
+              data: { userId: cur.id, type: 'MANUAL', mmrBefore: cur.mmr, mmrAfter: next, delta: next - cur.mmr, reason: '최고 티어 변경으로 처음 점수 다시 계산' },
+            });
+          }
+        }
+      }
+      return tx.user.update({ where: { id: user.id }, data });
+    });
     return selfUser(u);
   }
 
