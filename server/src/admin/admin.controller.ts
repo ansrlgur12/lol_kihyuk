@@ -110,7 +110,7 @@ export class AdminController {
       });
       if (!already) {
         await tx.mmrHistory.create({
-          data: { userId: u.id, type: 'INITIAL', mmrBefore: dto.initialMmr, mmrAfter: dto.initialMmr, delta: 0, reason: `초기 내전MMR (${tierText})`, createdById: admin.id },
+          data: { userId: u.id, type: 'INITIAL', mmrBefore: dto.initialMmr, mmrAfter: dto.initialMmr, delta: 0, reason: `초기 점수 (${tierText})`, createdById: admin.id },
         });
       }
       return res;
@@ -141,6 +141,7 @@ export class AdminController {
   async restore(@Param('id') id: string) {
     const u = await this.user(id);
     if (u.status !== 'SUSPENDED' && u.status !== 'LEFT') throw new BadRequestException('정지·탈퇴 회원만 복구할 수 있어요');
+    if (u.loginId.startsWith('left_')) throw new BadRequestException('스스로 탈퇴해 정보가 지워진 계정은 복구할 수 없어요. 다시 가입해야 해요');
     const hadInitial = await this.prisma.mmrHistory.count({ where: { userId: u.id, type: 'INITIAL' } });
     if (!hadInitial) throw new BadRequestException('승인된 적 없는 회원이에요. 가입 승인에서 처리해 주세요');
     return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'ACTIVE', rejectReason: null } }));

@@ -4,16 +4,18 @@ import { post } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { Brand, TierBadge } from '../components/ui';
-import { POSITION_LABEL, POSITIONS } from '../format';
+import { POSITION_LABEL, POSITIONS, RATING } from '../format';
+import ConsentChecks, { allAgreed, type Agreements } from '../components/ConsentChecks';
 
 export default function SignupPage() {
   const { setMe } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
-  const [f, setF] = useState({ loginId: '', password: '', password2: '', nickname: '', riotId: '', mainPosition: 'MID', subPosition: 'FILL' });
+  const [f, setF] = useState({ loginId: '', password: '', password2: '', riotId: '', mainPosition: 'MID', subPosition: 'FILL' });
   const [lookup, setLookup] = useState<any>(null);
   const [looking, setLooking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [agree, setAgree] = useState<Agreements>({ agreeTerms: false, agreePrivacy: false, agreeRecords: false });
   const set = (k: keyof typeof f) => (e: any) => setF({ ...f, [k]: e.target.value });
 
   async function check() {
@@ -34,9 +36,10 @@ export default function SignupPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (f.password !== f.password2) return toast.error('비밀번호가 서로 달라요');
+    if (!allAgreed(agree)) return toast.error('필수 항목에 모두 동의해 주세요');
     setBusy(true);
     try {
-      const r = await post('/auth/signup', f);
+      const r = await post('/auth/signup', { ...f, ...agree });
       setMe(r.user);
       toast.success('가입 신청을 보냈어요');
       nav('/pending', { replace: true });
@@ -51,7 +54,7 @@ export default function SignupPage() {
     <div className="auth wide">
       <div className="auth-hero">
         <Brand />
-        <p>가입 신청 후 관리자가 승인하면 이용할 수 있어요</p>
+        <p>사이트에서는 라이엇 ID로 표시돼요. 관리자가 승인하면 이용할 수 있어요</p>
       </div>
       <div className="card">
         <form onSubmit={submit} className="form">
@@ -71,7 +74,7 @@ export default function SignupPage() {
                 <TierBadge tier={lookup.tier} rank={lookup.rank} lp={lookup.lp} status={lookup.tierStatus} />
               </div>
               <div className="small muted">
-                초기 내전MMR <b style={{ color: 'var(--text)' }}>{lookup.initialMmr}</b>
+                초기 {RATING} <b style={{ color: 'var(--text)' }}>{lookup.initialMmr}</b>
                 {lookup.tierStatus === 'UNRANKED' && ' · 언랭은 기본 1000점, 관리자가 조정할 수 있어요'}
                 {lookup.tierStatus === 'FAILED' && ' · 가입은 할 수 있고, 관리자가 승인할 때 다시 조회해요'}
               </div>
@@ -91,10 +94,6 @@ export default function SignupPage() {
               </select>
             </label>
             <label>
-              사이트 닉네임
-              <input value={f.nickname} onChange={set('nickname')} placeholder="2~16자" required />
-            </label>
-            <label>
               아이디
               <input value={f.loginId} onChange={set('loginId')} placeholder="영문·숫자 4~20자" autoComplete="username" autoCapitalize="none" required />
             </label>
@@ -107,7 +106,8 @@ export default function SignupPage() {
               <input type="password" value={f.password2} onChange={set('password2')} autoComplete="new-password" required />
             </label>
           </div>
-          <button className="btn primary block" disabled={busy}>
+          <ConsentChecks value={agree} onChange={setAgree} />
+          <button className="btn primary block" disabled={busy || !allAgreed(agree)}>
             {busy ? '신청 중…' : '가입 신청'}
           </button>
         </form>

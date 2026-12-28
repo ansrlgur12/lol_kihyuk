@@ -120,6 +120,11 @@ model User {
   approvedById  BigInt?    @map("approved_by")
   approvedAt    DateTime?  @map("approved_at")
   rejectReason  String?    @map("reject_reason") @db.Text
+  // 동의 기록: 이용약관, 개인정보처리방침, 내 내전 기록·라이엇 정보를 클랜원에게 공개
+  termsAgreedAt    DateTime? @map("terms_agreed_at")
+  privacyAgreedAt  DateTime? @map("privacy_agreed_at")
+  recordsConsentAt DateTime? @map("records_consent_at")
+  consentVersion   String?   @map("consent_version") @db.VarChar(20)
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
 

@@ -50,7 +50,7 @@ export default function LoginPage() {
         </form>
       </div>
       <p className="center muted small" style={{ marginTop: 16 }}>
-        처음이신가요? <Link to="/signup">가입 신청하기</Link>
+        처음이신가요? <Link to="/signup">가입 신청하기</Link> · <Link to="/about">사이트 소개</Link>
       </p>
     </div>
   );

@@ -7,7 +7,9 @@ import { SimpleRateLimiter } from '../common/rate-limit';
 import { parseRiotId, selfUser } from '../common/serialize';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotService } from '../riot/riot.service';
-import { ChangePasswordDto, LoginDto, RiotLookupDto, SignupDto } from './auth.dto';
+import { ChangePasswordDto, ConsentDto, LoginDto, RiotLookupDto, SignupDto, WithdrawDto } from './auth.dto';
+import { CONSENT_VERSION } from '../common/config';
+import { randomBytes } from 'crypto';
 
 const loginLimiter = new SimpleRateLimiter(8, 10 * 60_000);
 const lookupLimiter = new SimpleRateLimiter(15, 60_000);
@@ -92,6 +94,10 @@ export class AuthController {
         tierCheckedAt: new Date(),
         mmr: look.initialMmr,
         status: 'PENDING',
+        termsAgreedAt: new Date(),
+        privacyAgreedAt: new Date(),
+        recordsConsentAt: new Date(),
+        consentVersion: CONSENT_VERSION,
       },
     });
     await regenerate(req);
@@ -131,6 +137,58 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: User) {
     return { user: selfUser(user) };
+  }
+
+  /** 약관이 바뀌었거나 예전에 가입한 회원이 다시 동의 */
+  @AllowPending()
+  @Post('consent')
+  @HttpCode(200)
+  async consent(@CurrentUser() user: User, @Body() _dto: ConsentDto) {
+    const now = new Date();
+    const u = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { termsAgreedAt: now, privacyAgreedAt: now, recordsConsentAt: now, consentVersion: CONSENT_VERSION },
+    });
+    return { user: selfUser(u) };
+  }
+
+  /**
+   * 회원 탈퇴: 로그인 정보와 라이엇 계정 정보를 지우고 "탈퇴한 회원"으로 바꾼다.
+   * 다른 회원의 전적이 맞도록 내전 기록 숫자(승패·점수 변동)는 이름 없이 남긴다.
+   */
+  @AllowPending()
+  @Post('withdraw')
+  @HttpCode(200)
+  async withdraw(@CurrentUser() user: User, @Body() dto: WithdrawDto, @Req() req: Request) {
+    if (!(await bcrypt.compare(dto.password, user.passwordHash))) throw new BadRequestException('비밀번호가 맞지 않아요');
+    if (user.role === 'ADMIN') {
+      const admins = await this.prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE', NOT: { id: user.id } } });
+      if (!admins) throw new BadRequestException('마지막 관리자는 탈퇴할 수 없어요. 다른 관리자를 먼저 지정해 주세요');
+    }
+    const tag = user.id.toString();
+    await this.prisma.$transaction([
+      this.prisma.nicknameRequest.deleteMany({ where: { userId: user.id } }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          status: 'LEFT',
+          role: 'MEMBER',
+          loginId: `left_${tag}`,
+          passwordHash: await bcrypt.hash(randomBytes(24).toString('hex'), 10),
+          nickname: `탈퇴한 회원#${tag}`,
+          riotGameName: '탈퇴한 회원',
+          riotTagLine: tag.slice(-8),
+          riotPuuid: null,
+          soloTier: null,
+          soloRank: null,
+          soloLp: null,
+          tierStatus: 'FAILED',
+          rejectReason: null,
+        },
+      }),
+    ]);
+    await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
+    return { ok: true };
   }
 
   @AllowPending()

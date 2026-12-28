@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { useFetch } from '../hooks';
 import { Card, Champ, Empty, ErrorBox, Loading, Stat, StatusBadge } from '../components/ui';
-import { ago, dateTime, STATUS_LABEL } from '../format';
+import { ago, dateTime, STATUS_LABEL, RATING, RATING_NOTE } from '../format';
 
 export default function HomePage() {
   const { me } = useAuth();
@@ -14,7 +14,9 @@ export default function HomePage() {
     <div className="stack">
       <div>
         <h2>안녕하세요, {me?.nickname}님</h2>
-        <div className="muted small">내전MMR {me?.mmr}</div>
+        <div className="muted small">
+          {RATING} {me?.mmr} · {RATING_NOTE}
+        </div>
       </div>
 
       {data.myNext && (
@@ -57,7 +59,7 @@ export default function HomePage() {
           )}
         </Card>
 
-        <Card title="내전MMR 톱 5" right={<Link to="/ranking">랭킹</Link>}>
+        <Card title={`${RATING} 톱 5`} right={<Link to="/ranking">랭킹</Link>}>
           {data.top.length ? (
             <div className="list">
               {data.top.map((u: any) => (

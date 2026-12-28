@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading, Pos, TierBadge } from '../components/ui';
-import { dateOnly, dateTime, STATUS_LABEL } from '../format';
+import { dateOnly, dateTime, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 
 type Tab = 'pending' | 'members' | 'riotid' | 'system';
 
@@ -97,7 +97,7 @@ function Pending({ onChange }: { onChange: () => void }) {
               {!u.hasPuuid && <span className="badge warn">계정 미연결</span>}
             </div>
             <div className="field-row" style={{ alignItems: 'center' }}>
-              <span className="small muted" style={{ flex: 'none' }}>초기 내전MMR</span>
+              <span className="small muted" style={{ flex: 'none' }}>초기 {RATING}</span>
               <input className="num" type="number" inputMode="numeric" value={mmr[u.id] ?? u.mmr} onChange={(e) => setMmr({ ...mmr, [u.id]: e.target.value })} />
               <button
                 className="btn small"
@@ -206,10 +206,10 @@ function Members() {
                           const d = prompt('더하거나 뺄 점수 (예: 20, -15)');
                           if (!d) return;
                           const reason = prompt('조정 사유 (필수)');
-                          if (reason) a.run(() => post(`/admin/users/${u.id}/mmr-adjust`, { delta: Number(d), reason }), '내전MMR을 조정했어요');
+                          if (reason) a.run(() => post(`/admin/users/${u.id}/mmr-adjust`, { delta: Number(d), reason }), `${RATING}을 조정했어요`);
                         }}
                       >
-                        MMR 조정
+                        {RATING_SHORT} 조정
                       </button>
                       {u.status === 'ACTIVE' && u.id !== me?.id && (
                         <button className="btn small" disabled={a.busy} onClick={() => a.run(() => post(`/admin/users/${u.id}/role`, { role: u.role === 'ADMIN' ? 'MEMBER' : 'ADMIN' }), '권한을 바꿨어요')}>

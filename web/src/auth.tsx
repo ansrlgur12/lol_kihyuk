@@ -15,6 +15,7 @@ export interface Me {
   soloRank: string | null;
   tierStatus: string;
   rejectReason: string | null;
+  needsConsent: boolean;
 }
 
 interface AuthState {

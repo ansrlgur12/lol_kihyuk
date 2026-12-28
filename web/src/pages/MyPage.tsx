@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, ErrorBox, Loading } from '../components/ui';
-import { POSITION_LABEL, POSITIONS } from '../format';
+import { POSITION_LABEL, POSITIONS, RATING } from '../format';
 
 export default function MyPage() {
   const { refresh, logout } = useAuth();
@@ -15,6 +15,7 @@ export default function MyPage() {
   const [riotId, setRiotId] = useState('');
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [busy, setBusy] = useState(false);
+  const [leavePw, setLeavePw] = useState('');
 
   async function run(fn: () => Promise<any>, ok: string) {
     setBusy(true);
@@ -43,7 +44,7 @@ export default function MyPage() {
           <div className="col">
             <h2 style={{ margin: 0, wordBreak: 'break-all' }}>{u.nickname}</h2>
             <span className="muted small">
-              아이디 {u.loginId} · 내전MMR {u.mmr}
+              아이디 {u.loginId} · {RATING} {u.mmr}
             </span>
           </div>
           <Link to={`/members/${u.id}`} className="btn small soft">
@@ -124,6 +125,35 @@ export default function MyPage() {
       <button className="btn ghost block" onClick={logout}>
         로그아웃
       </button>
+
+      <details className="card">
+        <summary>회원 탈퇴</summary>
+        <div className="form" style={{ marginTop: 8 }}>
+          <p className="muted small" style={{ margin: 0 }}>
+            탈퇴하면 아이디, 라이엇 ID, 랭크 정보가 바로 지워지고 되돌릴 수 없어요. 이미 치른 내전의 승패는 다른 회원 기록을 위해 이름 없이 남아요.
+          </p>
+          <input type="password" value={leavePw} onChange={(e) => setLeavePw(e.target.value)} placeholder="비밀번호 확인" autoComplete="current-password" />
+          <button
+            className="btn danger block"
+            disabled={busy || !leavePw}
+            onClick={async () => {
+              if (!confirm('정말 탈퇴할까요? 되돌릴 수 없어요.')) return;
+              setBusy(true);
+              try {
+                await post('/auth/withdraw', { password: leavePw });
+                toast.success('탈퇴했어요');
+                await logout();
+              } catch (e) {
+                toast.error((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            탈퇴하기
+          </button>
+        </div>
+      </details>
     </div>
   );
 }

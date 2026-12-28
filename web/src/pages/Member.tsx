@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Loading, MmrChart, Pos, Stat, TierBadge } from '../components/ui';
-import { ago, dateOnly, dateTime, STATUS_LABEL, tierText, winRate } from '../format';
+import { ago, dateOnly, dateTime, STATUS_LABEL, tierText, winRate, RATING, RATING_NOTE } from '../format';
 
 export default function MemberPage() {
   const { id } = useParams();
@@ -41,10 +41,11 @@ export default function MemberPage() {
           </div>
         )}
         <div className="stat-grid" style={{ marginTop: 12 }}>
-          <Stat label="내전MMR" value={u.mmr} sub={ranking ? `${ranking}위` : '판수 부족'} />
+          <Stat label={RATING} value={u.mmr} sub={ranking ? `${ranking}위` : '판수 부족'} />
           <Stat label="내전 전적" value={`${s.wins}승 ${s.losses}패`} sub={`승률 ${s.winRate}%`} />
           <Stat label="평균 KDA" value={s.avgKda ? `${s.avgKda.kills}/${s.avgKda.deaths}/${s.avgKda.assists}` : '-'} />
         </div>
+        <p className="muted tiny" style={{ margin: '6px 0 0' }}>{RATING_NOTE}</p>
         {r?.available && (
           <div className="rank-boxes" style={{ marginTop: 8 }}>
             <RankBox title="솔로 랭크" q={r.solo} />
@@ -90,7 +91,7 @@ export default function MemberPage() {
         )}
       </Card>
 
-      <Card title="내전MMR 추이">
+      <Card title={`${RATING} 추이`}>
         <MmrChart points={mmrHistory} />
       </Card>
 
@@ -188,7 +189,7 @@ export default function MemberPage() {
         </Card>
       )}
 
-      <Card title="내전MMR 기록">
+      <Card title={`${RATING} 기록`}>
         <div className="list">
           {[...mmrHistory].reverse().slice(0, 30).map((h: any) => (
             <div key={h.id} className="item">

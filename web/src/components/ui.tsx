@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { POSITION_LABEL, signed, tierText } from '../format';
+import { POSITION_LABEL, RATING, signed, tierText } from '../format';
 
 export function TierBadge({ tier, rank, lp, status }: { tier?: string | null; rank?: string | null; lp?: number | null; status?: string }) {
   if (status === 'FAILED') return <span className="tier tier-none small">조회 실패</span>;
@@ -83,9 +83,9 @@ export function StatusBadge({ status, label }: { status: string; label: string }
   return <span className={`badge st-${status.toLowerCase()}`}>{label}</span>;
 }
 
-/** 내전MMR 추이 그래프 (SVG) */
+/** 점수 추이 그래프 (SVG) */
 export function MmrChart({ points }: { points: { after: number; at: string; type: string; delta: number; matchTitle?: string | null }[] }) {
-  if (points.length < 2) return <Empty>경기를 치르면 내전MMR 추이가 여기에 그려져요.</Empty>;
+  if (points.length < 2) return <Empty>경기를 치르면 {RATING} 추이가 여기에 그려져요.</Empty>;
   const W = 600;
   const H = 200;
   const P = 30;
@@ -99,7 +99,7 @@ export function MmrChart({ points }: { points: { after: number; at: string; type
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.after).toFixed(1)}`).join(' ');
   const area = `${d} L${x(points.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="내전MMR 추이">
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`${RATING} 추이`}>
       <line x1={P} x2={W - P / 2} y1={y(hi)} y2={y(hi)} className="grid" />
       <line x1={P} x2={W - P / 2} y1={y(lo)} y2={y(lo)} className="grid" />
       <text x={0} y={y(hi) + 4} className="axis">{hi}</text>

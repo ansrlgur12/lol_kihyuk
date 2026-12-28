@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { Brand, Icon, Loading } from './components/ui';
-import { SITE_NAME } from './format';
+import { SITE_NAME, RATING } from './format';
 import LoginPage from './pages/Login';
 import SignupPage from './pages/Signup';
 import PendingPage from './pages/Pending';
@@ -14,6 +14,9 @@ import MembersPage from './pages/Members';
 import MemberPage from './pages/Member';
 import MyPage from './pages/MyPage';
 import AdminPage from './pages/Admin';
+import AboutPage from './pages/About';
+import ConsentPage from './pages/Consent';
+import { PrivacyPage, TermsPage } from './pages/Legal';
 
 
 const NAV = [
@@ -27,7 +30,10 @@ const NAV = [
 function Footer({ withTabbar }: { withTabbar: boolean }) {
   return (
     <footer className={`footer${withTabbar ? '' : ' no-tabbar'}`}>
-      <p>내전MMR은 라이엇 공식 MMR이 아니라 클랜 내전 기록으로만 계산한 점수예요. 승인된 클랜원만 볼 수 있어요.</p>
+      <p>{RATING}은 라이엇 공식 랭크나 매치메이킹 점수가 아니라, 클랜 내전 기록으로만 계산한 클랜 안의 점수예요. 승인된 클랜원만 볼 수 있어요.</p>
+      <p>
+        <NavLink to="/about">소개</NavLink> · <NavLink to="/terms">이용약관</NavLink> · <NavLink to="/privacy">개인정보처리방침</NavLink>
+      </p>
       <p>
         {SITE_NAME}는 Riot Games의 &quot;Legal Jibber Jabber&quot; 정책에 따라 Riot Games 소유 자료를 사용해 만들었습니다. Riot Games는 이 사이트를
         보증하거나 후원하지 않습니다. League of Legends와 Riot Games는 Riot Games, Inc.의 상표 또는 등록 상표입니다.
@@ -88,15 +94,16 @@ function Guard({ children, admin }: { children: ReactElement; admin?: boolean })
   const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <Loading />;
-  if (!me) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
+  if (!me) return loc.pathname === '/' ? <AboutPage /> : <Navigate to="/login" state={{ from: loc.pathname }} replace />;
   if (me.status !== 'ACTIVE') return <Navigate to="/pending" replace />;
+  if (me.needsConsent) return <ConsentPage />;
   if (admin && me.role !== 'ADMIN') return <Navigate to="/" replace />;
   return children;
 }
 
 export default function App() {
   const { me, loading } = useAuth();
-  const active = me?.status === 'ACTIVE';
+  const active = me?.status === 'ACTIVE' && !me.needsConsent;
   return (
     <div className="app">
       <TopBar active={active} />
@@ -105,6 +112,9 @@ export default function App() {
           <Route path="/login" element={!loading && me ? <Navigate to={active ? '/' : '/pending'} replace /> : <LoginPage />} />
           <Route path="/signup" element={!loading && me ? <Navigate to="/" replace /> : <SignupPage />} />
           <Route path="/pending" element={<PendingPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/" element={<Guard><HomePage /></Guard>} />
           <Route path="/ranking" element={<Guard><RankingPage /></Guard>} />
           <Route path="/matches" element={<Guard><MatchesPage /></Guard>} />

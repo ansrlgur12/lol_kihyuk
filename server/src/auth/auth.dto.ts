@@ -1,4 +1,4 @@
-import { IsIn, IsString, Length, Matches } from 'class-validator';
+import { Equals, IsIn, IsString, Length, Matches } from 'class-validator';
 import { POSITIONS } from '../domain/positions';
 
 export class RiotLookupDto {
@@ -25,6 +25,32 @@ export class SignupDto {
 
   @IsIn(POSITIONS)
   subPosition: string;
+
+  @Equals(true, { message: '이용약관에 동의해 주세요' })
+  agreeTerms: boolean;
+
+  @Equals(true, { message: '개인정보처리방침에 동의해 주세요' })
+  agreePrivacy: boolean;
+
+  @Equals(true, { message: '내 내전 기록과 라이엇 정보 공개에 동의해 주세요' })
+  agreeRecords: boolean;
+}
+
+export class ConsentDto {
+  @Equals(true, { message: '이용약관에 동의해 주세요' })
+  agreeTerms: boolean;
+
+  @Equals(true, { message: '개인정보처리방침에 동의해 주세요' })
+  agreePrivacy: boolean;
+
+  @Equals(true, { message: '내 내전 기록과 라이엇 정보 공개에 동의해 주세요' })
+  agreeRecords: boolean;
+}
+
+export class WithdrawDto {
+  @IsString()
+  @Length(1, 100)
+  password: string;
 }
 
 export class LoginDto {

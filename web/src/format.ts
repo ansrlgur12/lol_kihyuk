@@ -74,3 +74,13 @@ export function winRate(w: number, g: number) {
   return g ? Math.round((w / g) * 100) : 0;
 }
 export const SITE_NAME = 'JUYEOP.LOL';
+
+/**
+ * 점수 이름. 라이엇 공식 랭크와 헷갈리지 않게 한 곳에서 관리한다.
+ * RATING: 화면에 쓰는 이름, RATING_SHORT: 짧은 자리(합계·차이)에 쓰는 이름
+ */
+export const RATING = '내전레이팅';
+export const RATING_SHORT = '레이팅';
+export const RATING_NOTE = '라이엇 공식 랭크와 무관한 클랜 내전 점수예요';
+/** 문의처. 공개 저장소에 개인 연락처를 넣지 않도록 web/.env 의 VITE_CONTACT 로 넣는다. */
+export const CONTACT: string = (import.meta as any).env?.VITE_CONTACT || '클랜 디스코드·오픈채팅의 운영자';

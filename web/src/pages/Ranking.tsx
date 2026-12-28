@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { RATING, RATING_NOTE } from '../format';
 import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading, Pos, TierBadge } from '../components/ui';
 
@@ -34,8 +35,8 @@ export default function RankingPage() {
   return (
     <div className="stack">
       <div>
-        <h2>내전MMR 랭킹</h2>
-        <div className="muted small">{data.minGames}판 이상 치른 회원만 순위에 들어가요</div>
+        <h2>{RATING} 랭킹</h2>
+        <div className="muted small">{data.minGames}판 이상 치른 회원만 순위에 들어가요 · {RATING_NOTE}</div>
       </div>
       {top3.length === 3 && (
         <div className="podium">

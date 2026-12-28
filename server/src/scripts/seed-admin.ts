@@ -7,6 +7,7 @@ import '../common/config';
 import bcrypt from 'bcryptjs';
 import { PrismaClient, type Position } from '@prisma/client';
 import { parseRiotId } from '../common/serialize';
+import { CONSENT_VERSION } from '../common/config';
 
 async function main() {
   const prisma = new PrismaClient();
@@ -37,6 +38,10 @@ async function main() {
         role: 'ADMIN',
         mmr: 1000,
         approvedAt: new Date(),
+        termsAgreedAt: new Date(),
+        privacyAgreedAt: new Date(),
+        recordsConsentAt: new Date(),
+        consentVersion: CONSENT_VERSION,
       },
     });
     await prisma.mmrHistory.create({ data: { userId: u.id, type: 'INITIAL', mmrBefore: 1000, mmrAfter: 1000, delta: 0, reason: '첫 관리자 (승인 화면에서 티어를 다시 조회해 점수를 조정하세요)' } });

@@ -4,7 +4,7 @@ import { post } from '../api';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Bar, Card, Empty, ErrorBox, Icon, Loading, StatusBadge } from '../components/ui';
-import { dateTime, STATUS_LABEL } from '../format';
+import { dateTime, STATUS_LABEL, RATING_SHORT } from '../format';
 
 export const PICK_LABEL: Record<string, string> = {
   TOURNAMENT_DRAFT: '토너먼트 드래프트',
@@ -116,11 +116,11 @@ export default function MatchesPage() {
               ) : m.status === 'COMPLETED' ? (
                 <div className="small">
                   <span className={m.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{m.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</span>
-                  <span className="muted"> · MMR 합 {m.blueMmrSum} : {m.redMmrSum}</span>
+                  <span className="muted"> · {RATING_SHORT} 합 {m.blueMmrSum} : {m.redMmrSum}</span>
                 </div>
               ) : m.status === 'LOCKED' ? (
                 <div className="small muted">
-                  MMR 합 {m.blueMmrSum} : {m.redMmrSum}
+                  {RATING_SHORT} 합 {m.blueMmrSum} : {m.redMmrSum}
                 </div>
               ) : null}
               <div className="muted tiny" style={{ marginTop: 4 }}>만든 사람 {m.createdBy}</div>

@@ -1,4 +1,5 @@
 import type { User } from '@prisma/client';
+import { CONSENT_VERSION } from './config';
 
 /** 화면에 보내도 되는 회원 정보만 고른다 (비밀번호 해시 제외). */
 export function publicUser(u: User) {
@@ -32,7 +33,7 @@ export function riotIdOf(u: Pick<User, 'riotGameName' | 'riotTagLine'>) {
 }
 
 export function selfUser(u: User) {
-  return { ...publicUser(u), loginId: u.loginId, rejectReason: u.rejectReason };
+  return { ...publicUser(u), loginId: u.loginId, rejectReason: u.rejectReason, needsConsent: u.consentVersion !== CONSENT_VERSION };
 }
 
 export function parseRiotId(input: string): { gameName: string; tagLine: string } | null {

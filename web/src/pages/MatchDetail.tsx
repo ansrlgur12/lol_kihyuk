@@ -6,7 +6,7 @@ import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBadge, TierBadge } from '../components/ui';
-import { dateTime, duration, LANES, POSITION_LABEL, STATUS_LABEL } from '../format';
+import { dateTime, duration, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import { PICK_LABEL } from './Matches';
 
 interface Slot {
@@ -208,7 +208,7 @@ function OpenSection({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
           ) : (
             <>
               <button className="btn soft block" disabled={busy} onClick={loadProposals}>
-                <Icon name="refresh" size={16} /> {proposals ? '추천 다시 받기' : '내전MMR·포지션으로 팀 추천 받기'}
+                <Icon name="refresh" size={16} /> {proposals ? '추천 다시 받기' : `${RATING}·포지션으로 팀 추천 받기`}
               </button>
               {proposals && (
                 <div className="chips" style={{ marginTop: 10 }}>
@@ -216,7 +216,7 @@ function OpenSection({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
                     <button key={i} className={`proposal${chosen === i ? ' active' : ''}`} onClick={() => applyProposal(pr, i)}>
                       <b className="small">추천 {i + 1}</b>
                       <div className="tiny muted">
-                        MMR 차이 {pr.mmrDiff} · 포지션 벌점 {pr.bluePenalty + pr.redPenalty}
+                        {RATING_SHORT} 차이 {pr.mmrDiff} · 포지션 벌점 {pr.bluePenalty + pr.redPenalty}
                       </div>
                     </button>
                   ))}
@@ -230,7 +230,7 @@ function OpenSection({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
                       <div key={team} className={`team team-${team.toLowerCase()}`}>
                         <div className="team-head">
                           <span className="team-name">{team === 'BLUE' ? '블루' : '레드'}</span>
-                          <span className="small">MMR 합 <b>{sum(team)}</b></span>
+                          <span className="small">{RATING_SHORT} 합 <b>{sum(team)}</b></span>
                         </div>
                         {LANES.map((lane) => {
                           const s = slots.find((x) => x.team === team && x.position === lane);
@@ -253,7 +253,7 @@ function OpenSection({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
                     ))}
                   </div>
                   <div className="balance-line">
-                    MMR 합 차이 <b>{Math.abs(sum('BLUE') - sum('RED'))}</b>
+                    {RATING_SHORT} 합 차이 <b>{Math.abs(sum('BLUE') - sum('RED'))}</b>
                   </div>
                   <div className="btn-row">
                     <button className="btn" disabled={busy} onClick={() => act(() => put(`/matches/${m.id}/teams`, { slots }), '팀을 저장했어요')}>
@@ -262,7 +262,7 @@ function OpenSection({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
                     <button
                       className="btn primary"
                       disabled={busy}
-                      onClick={() => confirm('이 팀으로 확정할까요? 지금 내전MMR로 계산하고 참가 신청이 마감돼요.') && act(() => post(`/matches/${m.id}/lock`, { slots }), '팀을 확정했어요')}
+                      onClick={() => confirm(`이 팀으로 확정할까요? 지금 ${RATING}으로 계산하고 참가 신청이 마감돼요.`) && act(() => post(`/matches/${m.id}/lock`, { slots }), '팀을 확정했어요')}
                     >
                       팀 확정
                     </button>
@@ -290,7 +290,7 @@ function TeamsView({ m, showResult }: { m: any; showResult?: boolean }) {
               <span className="team-name">
                 {team === 'BLUE' ? '블루' : '레드'} {showResult && (won ? '승리' : '패배')}
               </span>
-              <span className="small">MMR 합 <b>{team === 'BLUE' ? m.blueMmrSum : m.redMmrSum}</b></span>
+              <span className="small">{RATING_SHORT} 합 <b>{team === 'BLUE' ? m.blueMmrSum : m.redMmrSum}</b></span>
             </div>
             {list.map((p: any) => (
               <div key={p.userId}>
@@ -413,7 +413,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
                     <button
                       className="btn primary"
                       disabled={busy || !preview.ready}
-                      onClick={() => confirm('이 결과를 반영할까요? 10명의 내전MMR과 전적이 바뀌어요.') && act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fix }), '결과를 반영했어요')}
+                      onClick={() => confirm(`이 결과를 반영할까요? 10명의 ${RATING}과 전적이 바뀌어요.`) && act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fix }), '결과를 반영했어요')}
                     >
                       결과 반영
                     </button>

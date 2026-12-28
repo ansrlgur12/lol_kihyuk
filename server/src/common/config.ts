@@ -14,6 +14,9 @@ function bool(name: string, fallback: boolean): boolean {
   return ['1', 'true', 'yes', 'on'].includes(v.toLowerCase());
 }
 
+/** 약관·개인정보처리방침을 바꾸면 이 값을 올린다. 다르면 다음 로그인 때 다시 동의를 받는다. */
+export const CONSENT_VERSION = '2026-12-28';
+
 export type TournamentMode = 'disabled' | 'stub' | 'production';
 
 export const config = {

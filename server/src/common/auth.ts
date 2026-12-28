@@ -10,6 +10,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { CONSENT_VERSION } from './config';
 
 export const IS_PUBLIC = 'isPublic';
 export const ALLOW_PENDING = 'allowPending';
@@ -52,6 +53,10 @@ export class AuthGuard implements CanActivate {
     const allowPending = this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING, targets);
     if (user.status !== 'ACTIVE' && !allowPending) {
       throw new ForbiddenException({ code: 'NOT_ACTIVE', message: '관리자 승인 후 이용할 수 있어요' });
+    }
+    // 동의하지 않은 회원은 동의할 때까지 다른 회원 정보를 보지 못한다
+    if (!allowPending && user.consentVersion !== CONSENT_VERSION) {
+      throw new ForbiddenException({ code: 'CONSENT_REQUIRED', message: '이용약관과 개인정보처리방침에 동의해 주세요' });
     }
     if (this.reflector.getAllAndOverride<boolean>(ADMIN_ONLY, targets) && user.role !== 'ADMIN') {
       throw new ForbiddenException({ code: 'ADMIN_ONLY', message: '관리자만 할 수 있어요' });
