@@ -633,3 +633,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .br-champ.on { border: 2px solid var(--gold); background: var(--gold-soft); color: var(--gold-ink); }
 .br-champ b { font-size: 20px; color: var(--text); }
 .br-champ .br-names { white-space: normal; }
+
+/* 관리자 알림 빨간 점 */
+.icon-btn, .has-dot { position: relative; }
+.red-dot { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px var(--navy); pointer-events: none; }
+.has-dot .red-dot { top: 2px; right: -8px; }

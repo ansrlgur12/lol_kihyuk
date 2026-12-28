@@ -30,9 +30,9 @@ export default function AdminPage() {
           연동 상태
         </button>
       </div>
-      {tab === 'pending' && <Pending onChange={summary.reload} />}
+      {tab === 'pending' && <Pending onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
       {tab === 'members' && <Members />}
-      {tab === 'riotid' && <RiotIdRequests onChange={summary.reload} />}
+      {tab === 'riotid' && <RiotIdRequests onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
       {tab === 'system' && <System s={s} reload={summary.reload} />}
     </div>
   );

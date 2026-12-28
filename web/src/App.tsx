@@ -1,7 +1,8 @@
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useToast } from './toast';
 import { useAuth } from './auth';
+import { get } from './api';
 import { Brand, Icon, Loading } from './components/ui';
 import { SITE_NAME, RATING } from './format';
 import LoginPage from './pages/Login';
@@ -45,8 +46,34 @@ function Footer({ withTabbar }: { withTabbar: boolean }) {
   );
 }
 
+/** 관리자가 처리할 요청(가입 승인, 라이엇 ID 변경)이 있는지. 화면을 옮기거나 30초마다 다시 본다 */
+function useAdminAlert(enabled: boolean) {
+  const loc = useLocation();
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) return setCount(0);
+    let alive = true;
+    const load = () =>
+      get('/admin/summary')
+        .then((s: any) => alive && setCount((s.pending || 0) + (s.nicknameRequests || 0)))
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 30_000);
+    window.addEventListener('admin-requests-changed', load);
+    window.addEventListener('focus', load);
+    return () => {
+      alive = false;
+      clearInterval(t);
+      window.removeEventListener('admin-requests-changed', load);
+      window.removeEventListener('focus', load);
+    };
+  }, [enabled, loc.pathname]);
+  return count;
+}
+
 function TopBar({ active }: { active: boolean; }) {
   const { me, logout } = useAuth();
+  const alert = useAdminAlert(active && me?.role === 'ADMIN');
   return (
     <header className="topbar">
       <div className="topbar-inner">
@@ -60,13 +87,18 @@ function TopBar({ active }: { active: boolean; }) {
                 {n.label}
               </NavLink>
             ))}
-            {me?.role === 'ADMIN' && <NavLink to="/admin">관리자</NavLink>}
+            {me?.role === 'ADMIN' && (
+              <NavLink to="/admin" className="has-dot">
+                관리자{alert > 0 && <span className="red-dot" />}
+              </NavLink>
+            )}
           </nav>
         )}
         <div className="topbar-right">
           {active && me?.role === 'ADMIN' && (
             <NavLink to="/admin" className={({ isActive }) => `icon-btn${isActive ? ' active' : ''}`} title="관리자" aria-label="관리자">
               <Icon name="shield" />
+              {alert > 0 && <span className="red-dot" />}
             </NavLink>
           )}
           {me ? (
