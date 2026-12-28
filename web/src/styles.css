@@ -96,7 +96,8 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 
 /* ---------- 공통 ---------- */
 .stack { display: flex; flex-direction: column; gap: 12px; }
-.grid2, .grid3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.grid2, .grid3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.grid2 > *, .grid3 > *, .stack > * { min-width: 0; }
 @media (min-width: 760px) { .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; border: 1px solid var(--line); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
@@ -731,3 +732,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .app:has(.member-grid) .footer { max-width: 1440px; }
 /* 관리자 탭은 줄바꿈해서 다 보이게 */
 .seg.admin-tabs { flex-wrap: wrap; overflow: visible; }
+/* 홈 통계 칸: 가로 스크롤 없이 모바일 2×2, PC 4칸 */
+.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; }
+.chips .stat { min-width: 0; }
+@media (min-width: 760px) { .chips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
