@@ -164,7 +164,7 @@ export default function SignupPage() {
               <span className="label-row">
                 비밀번호
                 <InfoTip title="비밀번호">
-                  {SITE_NAME}에 로그인할 때만 쓰는 <b>이 사이트 전용 비밀번호</b>예요. 라이엇 계정 비밀번호는 절대 넣지 마세요. 8자 이상이에요.
+                  {SITE_NAME}에 로그인할 때만 쓰는 <b>이 사이트 전용 비밀번호</b>예요. 8자 이상으로 정해 주세요.
                 </InfoTip>
               </span>
               <input type="password" value={f.password} onChange={set('password')} placeholder="8자 이상" autoComplete="new-password" required />

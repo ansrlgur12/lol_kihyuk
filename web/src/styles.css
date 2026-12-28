@@ -326,16 +326,19 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
   background: var(--primary-soft); color: var(--primary); transition: background 0.15s, color 0.15s, transform 0.15s; }
 .infotip-btn:hover, .infotip.open .infotip-btn { background: var(--primary); color: #fff; }
 .infotip-btn:active { transform: scale(0.92); }
-.infotip-bubble { position: absolute; top: calc(100% + 10px); left: -14px; z-index: 30; width: min(270px, calc(100vw - 48px));
-  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px;
+.infotip-bubble { position: fixed; top: 0; left: 0; z-index: 60; width: 280px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere;
   background: #fff; color: var(--text); border: 1px solid rgba(91, 91, 240, 0.18);
   box-shadow: 0 12px 32px rgba(32, 36, 80, 0.16), 0 2px 6px rgba(32, 36, 80, 0.06);
-  opacity: 0; transform: translateY(-6px) scale(0.97); transform-origin: 22px 0; pointer-events: none;
+  opacity: 0; transform: translateY(-6px) scale(0.97); transform-origin: var(--arrow-left, 22px) 0; pointer-events: none;
   transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-.infotip-bubble::before { content: ''; position: absolute; top: -7px; left: 18px; width: 12px; height: 12px; background: #fff;
+.infotip-bubble[hidden] { display: none; }
+.infotip-bubble::before { content: ''; position: absolute; top: -7px; left: var(--arrow-left, 18px); width: 12px; height: 12px; background: #fff;
   border-left: 1px solid rgba(91, 91, 240, 0.18); border-top: 1px solid rgba(91, 91, 240, 0.18); transform: rotate(45deg); border-radius: 3px 0 0 0; }
 .infotip-bubble::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 14px 14px 0 0;
   background: linear-gradient(90deg, #5b5bf0, #8b7bff); }
+.infotip.above .infotip-bubble { transform: translateY(6px) scale(0.97); transform-origin: var(--arrow-left, 22px) 100%; }
+.infotip.above .infotip-bubble::before { top: auto; bottom: -7px; transform: rotate(225deg); }
 .infotip.open .infotip-bubble { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
 .infotip-title { font-weight: 800; font-size: 13.5px; color: var(--primary); }
 .infotip-body { font-weight: 500; font-size: 13px; line-height: 1.55; color: #3c4456; }
