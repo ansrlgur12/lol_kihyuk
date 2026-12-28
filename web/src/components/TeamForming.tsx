@@ -27,7 +27,7 @@ export function PlayerItem({ p, end, badge }: { p: any; end?: React.ReactNode; b
         </Link>
         <span className="item-sub">
           <PlayerTags p={p} />
-          {p.games < 10 && <span className="tiny">내전 {p.games}판</span>}
+          {p.wins != null && <span className="tiny">{p.wins}승 {p.losses}패</span>}
         </span>
       </div>
       <div className="item-end">

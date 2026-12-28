@@ -34,7 +34,7 @@ export class InfoController {
         orderBy: { scheduledAt: 'asc' },
       }),
       this.prisma.user.count({ where: { status: 'ACTIVE' } }),
-      this.prisma.match.count({ where: { status: 'COMPLETED', winnerTeam: { not: null } } }),
+      this.prisma.match.count({ where: { status: 'COMPLETED', winnerTeam: { not: null }, mapType: 'SUMMONERS_RIFT' } }),
       // 5인 모집(자유랭크·칼바람): 모집 중이고 시작 시간이 6시간 넘게 지나지 않은 방
       this.prisma.match.findMany({
         where: { kind: 'PARTY', status: 'OPEN', scheduledAt: { gte: new Date(now.getTime() - 6 * 3600_000) } },

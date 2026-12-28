@@ -267,10 +267,30 @@ export class MatchesService {
     return this.detail(id, user);
   }
 
+  /** 협곡 내전 승·패 (칼바람 제외) */
+  private async riftRecord(userIds: bigint[]): Promise<Map<string, { wins: number; losses: number }>> {
+    const out = new Map<string, { wins: number; losses: number }>();
+    if (!userIds.length) return out;
+    const rows = await this.prisma.matchParticipant.groupBy({
+      by: ['userId', 'result'],
+      where: { userId: { in: userIds }, result: { not: null }, match: { status: 'COMPLETED', mapType: 'SUMMONERS_RIFT' } },
+      _count: { _all: true },
+    });
+    for (const r of rows) {
+      const k = r.userId.toString();
+      const v = out.get(k) ?? { wins: 0, losses: 0 };
+      if (r.result === 'WIN') v.wins += r._count._all;
+      else v.losses += r._count._all;
+      out.set(k, v);
+    }
+    return out;
+  }
+
   async detail(id: string, viewer: User) {
     const m = await this.load(id);
     const active = m.participants.filter((p) => p.entryStatus !== 'CANCELED');
     const me = m.participants.find((p) => p.userId === viewer.id);
+    const rec = await this.riftRecord(m.participants.map((p) => p.userId));
     const part = async (p: MatchWithParts['participants'][number]) => ({
       userId: p.userId.toString(),
       nickname: p.user.nickname,
@@ -285,6 +305,8 @@ export class MatchesService {
       mmr: m.status === 'OPEN' ? p.user.mmr : p.mmrBefore ?? p.user.mmr,
       currentMmr: p.user.mmr,
       games: p.user.games,
+      wins: rec.get(p.userId.toString())?.wins ?? 0,
+      losses: rec.get(p.userId.toString())?.losses ?? 0,
       mainPosition: m.status === 'OPEN' ? p.user.mainPosition : p.mainPositionAtLock ?? p.user.mainPosition,
       subPosition: m.status === 'OPEN' ? p.user.subPosition : p.subPositionAtLock ?? p.user.subPosition,
       tierScore: tierScoreOf(p.user),
@@ -473,10 +495,10 @@ export class MatchesService {
     const joined = this.assertFull(m);
     const n = teamCount(m.capacity);
     const proposals = proposeMultiTeams(joined.map((p) => this.toTeamPlayer(p, m.mapType === 'HOWLING_ABYSS')), n, 1, n >= 8 ? 60 : 150);
-    const games = new Map(joined.map((p) => [p.userId.toString(), p.user.games]));
+    const rec = await this.riftRecord(joined.map((p) => p.userId));
     return proposals.map((pr) => ({
       ...pr,
-      teams: pr.teams.map((t) => ({ ...t, slots: t.slots.map((s) => ({ ...s, games: games.get(s.userId) ?? 0 })) })),
+      teams: pr.teams.map((t) => ({ ...t, slots: t.slots.map((s) => ({ ...s, wins: rec.get(s.userId)?.wins ?? 0, losses: rec.get(s.userId)?.losses ?? 0 })) })),
     }));
   }
 
