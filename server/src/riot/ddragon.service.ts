@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { config } from '../common/config';
 import { RiotCacheService } from './riot-cache.service';
 
@@ -60,12 +60,23 @@ const QUEUE_KO: Record<number, string> = {
   2400: '칼바람 나락: 무작위',
 };
 
+/** 마지막으로 알아낸 Data Dragon 버전 (회원 목록 등에서 프로필 아이콘 주소를 만들 때) */
+export let knownDdragonVersion: string | null = null;
+export function profileIconUrl(id: number | null | undefined) {
+  return id != null && knownDdragonVersion ? `https://ddragon.leagueoflegends.com/cdn/${knownDdragonVersion}/img/profileicon/${id}.png` : null;
+}
+
 @Injectable()
-export class DdragonService {
+export class DdragonService implements OnModuleInit {
   private readonly log = new Logger('DataDragon');
   private mem: { version?: string; at?: number; champs?: Map<string, ChampionInfo>; champsVersion?: string } = {};
 
   constructor(private readonly cache: RiotCacheService) {}
+
+  /** 서버를 켜자마자 버전을 알아 둔다 (회원 목록 프로필 아이콘 주소에 필요) */
+  onModuleInit() {
+    this.version().catch(() => null);
+  }
 
   private failedAt = new Map<string, number>();
 
@@ -93,6 +104,7 @@ export class DdragonService {
         return list[0];
       });
       this.mem.version = v || this.mem.version;
+      if (this.mem.version) knownDdragonVersion = this.mem.version;
       this.mem.at = Date.now();
     } catch (e) {
       if (!(e as any).quiet) this.log.warn(`버전을 가져오지 못했어요: ${(e as Error).message}`);

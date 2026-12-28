@@ -16,7 +16,7 @@ export default function HomePage() {
       <Hero
         champ={champOfDay()}
         kicker="JUYEOP.LOL"
-        title={<>안녕하세요, <span className="pii">{me?.nickname ?? data.demoName}</span>님</>}
+        title={<>안녕하세요,<br /><span className="pii">{me?.nickname ?? data.demoName}</span>님</>}
         sub={<span className="pii">{RATING} {me?.mmr ?? data.demoMmr}</span>}
       />
       <p className="muted tiny" style={{ margin: '-4px 2px 0' }}>{RATING_NOTE}</p>

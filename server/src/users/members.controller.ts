@@ -110,7 +110,7 @@ export class MembersController {
   /** 직전 3시즌 최고 티어는 본인이 직접 고친다 */
   @Patch('members/me/peak-tier')
   async peakTier(@CurrentUser() user: User, @Body() dto: PeakTierDto) {
-    const u = await this.prisma.user.update({ where: { id: user.id }, data: peakTierData(dto.peakTier, dto.peakRank) });
+    const u = await this.prisma.user.update({ where: { id: user.id }, data: peakTierData(dto.peakTier, dto.peakRank, dto.peakLp) });
     return selfUser(u);
   }
 
@@ -150,6 +150,10 @@ export class MembersController {
     if (!u || u.status === 'PENDING' || u.status === 'REJECTED') throw new NotFoundException('회원을 찾을 수 없어요');
     if (!this.riot.enabled) return { available: false, reason: '라이엇 API 키가 설정되지 않았어요' };
     if (!u.riotPuuid) return { available: false, reason: '라이엇 계정이 아직 연결되지 않았어요. 관리자가 티어를 다시 조회하면 연결돼요' };
-    return { available: true, ...(await this.riot.memberProfile(u.riotPuuid)) };
+    const prof: any = await this.riot.memberProfile(u.riotPuuid);
+    // 프로필을 볼 때 아이콘이 바뀌었으면 같이 저장 (회원 목록 아이콘)
+    const iconId = prof?.summoner?.profileIconId;
+    if (iconId != null && iconId !== u.profileIconId) await this.prisma.user.update({ where: { id: u.id }, data: { profileIconId: iconId } }).catch(() => null);
+    return { available: true, ...prof };
   }
 }

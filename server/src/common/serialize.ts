@@ -1,3 +1,4 @@
+import { profileIconUrl } from '../riot/ddragon.service';
 import type { User } from '@prisma/client';
 import { CONSENT_VERSION } from './config';
 
@@ -18,6 +19,8 @@ export function publicUser(u: User) {
     soloLp: u.soloLp,
     peakTier: u.peakTier,
     peakRank: u.peakRank,
+    peakLp: u.peakLp,
+    profileIcon: profileIconUrl(u.profileIconId),
     tierStatus: u.tierStatus,
     tierCheckedAt: u.tierCheckedAt,
     status: u.status,

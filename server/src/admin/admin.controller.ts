@@ -70,7 +70,7 @@ export class AdminController {
       rejectReason: u.rejectReason,
       lastPlayedAt: lastByUser.get(u.id.toString()) ?? null,
       // 최고 티어로 계산한 초기 점수 (관리자가 승인할 때 참고)
-      peakInitialMmr: u.peakTier ? initialMmrFromTier(u.peakTier, u.peakRank) : null,
+      peakInitialMmr: u.peakTier ? initialMmrFromTier(u.peakTier, u.peakRank, u.peakLp) : null,
     }));
   }
 

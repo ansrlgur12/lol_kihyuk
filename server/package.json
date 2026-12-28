@@ -11,6 +11,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "seed:admin": "node dist/scripts/seed-admin.js",
+    "seed:test-rooms": "node dist/scripts/seed-test-rooms.js",
     "postinstall": "prisma generate"
   },
   "engines": {

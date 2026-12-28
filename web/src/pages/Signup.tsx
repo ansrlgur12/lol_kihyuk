@@ -6,7 +6,7 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { Brand, TierBadge } from '../components/ui';
 import InfoTip from '../components/InfoTip';
-import TierSelect from '../components/TierSelect';
+import TierSelect, { APEX, peakPayload } from '../components/TierSelect';
 import ConsentChecks, { allAgreed, type Agreements } from '../components/ConsentChecks';
 import { POSITION_LABEL, POSITIONS, RATING, SITE_NAME } from '../format';
 
@@ -15,7 +15,7 @@ export default function SignupPage() {
   const toast = useToast();
   const nav = useNavigate();
   const [f, setF] = useState({ loginId: '', password: '', password2: '', riotId: '', mainPosition: 'MID', subPosition: 'FILL' });
-  const [peak, setPeak] = useState({ tier: '', rank: 'IV' });
+  const [peak, setPeak] = useState({ tier: '', rank: 'IV', lp: '' });
   const [account, setAccount] = useState<any>(null); // 아이디 인증 결과
   const [picked, setPicked] = useState(false); // 결과 계정을 눌러 선택했는지
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
@@ -48,11 +48,12 @@ export default function SignupPage() {
     e.preventDefault();
     if (!picked) return toast.error('아이디 인증 후 나온 계정을 눌러 선택해 주세요');
     if (!peak.tier) return toast.error('최고 티어를 골라 주세요');
+    if (APEX.includes(peak.tier) && !peak.lp) return toast.error('최고 점수(LP)를 적어 주세요');
     if (f.password !== f.password2) return toast.error('비밀번호가 서로 달라요');
     if (!allAgreed(agree)) return toast.error('필수 항목에 모두 동의해 주세요');
     setBusy(true);
     try {
-      const r = await post('/auth/signup', { ...f, riotId: account.riotId, peakTier: peak.tier, peakRank: peak.rank, ...agree });
+      const r = await post('/auth/signup', { ...f, riotId: account.riotId, ...peakPayload(peak), ...agree });
       setMe(r.user);
       toast.success('가입 신청을 보냈어요');
       nav('/pending', { replace: true });
@@ -132,7 +133,7 @@ export default function SignupPage() {
                 최근 3시즌 동안 솔로 랭크에서 찍었던 <b>가장 높은 티어</b>를 골라 주세요. 지난 시즌 티어는 라이엇 API로 조회할 수 없어서 직접 입력해요. 관리자가 팀 밸런스를 맞출 때 참고해요.
               </InfoTip>
             </span>
-            <TierSelect tier={peak.tier} rank={peak.rank} onChange={(tier, rank) => setPeak({ tier, rank })} />
+            <TierSelect value={peak} onChange={setPeak} />
           </label>
 
           <div className="section-label">2. 포지션</div>

@@ -19,7 +19,7 @@ type MatchWithParts = Match & {
 
 /** 티어 점수: 현재 솔로 랭크 티어를 800~1500 점수로. 언랭·조회 실패면 내전레이팅을 그대로 쓴다 */
 export function tierScoreOf(u: User) {
-  return u.soloTier ? initialMmrFromTier(u.soloTier, u.soloRank) : u.mmr;
+  return u.soloTier ? initialMmrFromTier(u.soloTier, u.soloRank, u.soloLp) : u.mmr;
 }
 const teamColor = (teamNo: number) => (teamNo % 2 === 1 ? 'BLUE' : 'RED');
 

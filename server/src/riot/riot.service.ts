@@ -136,7 +136,7 @@ export class RiotService {
         lp: solo.leaguePoints,
         wins: solo.wins,
         losses: solo.losses,
-        initialMmr: initialMmrFromTier(solo.tier, solo.rank),
+        initialMmr: initialMmrFromTier(solo.tier, solo.rank, solo.leaguePoints),
       };
     } catch (e) {
       return failed(this.describe(e), true, account);

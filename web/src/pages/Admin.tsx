@@ -96,7 +96,7 @@ function Pending({ onChange }: { onChange: () => void }) {
               <span className="small">현재</span>
               <TierBadge tier={u.soloTier} rank={u.soloRank} lp={u.soloLp} status={u.tierStatus} />
               <span className="small">· 최고</span>
-              {u.peakTier ? <TierBadge tier={u.peakTier} rank={u.peakRank} /> : <span className="small muted">기록 없음</span>}
+              {u.peakTier ? <TierBadge tier={u.peakTier} rank={u.peakRank} lp={u.peakLp} /> : <span className="small muted">기록 없음</span>}
               {!u.hasPuuid && <span className="badge warn">계정 미연결</span>}
             </div>
             <div className="field-row" style={{ alignItems: 'center' }}>
@@ -192,7 +192,7 @@ function Members() {
                     <span className="item-sub">
                       {u.loginId} · {STATUS_LABEL[u.status]} · 최근 {u.lastPlayedAt ? dateOnly(u.lastPlayedAt) : '-'}
                       <TierBadge tier={u.soloTier} rank={u.soloRank} status={u.tierStatus} />
-                      {u.peakTier && <span className="tiny">최고 <TierBadge tier={u.peakTier} rank={u.peakRank} /></span>}
+                      {u.peakTier && <span className="tiny">최고 <TierBadge tier={u.peakTier} rank={u.peakRank} lp={u.peakLp} /></span>}
                     </span>
                   </div>
                   <div className="item-end">

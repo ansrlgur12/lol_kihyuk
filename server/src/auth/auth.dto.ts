@@ -1,13 +1,15 @@
-import { Equals, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { Type } from 'class-transformer';
+import { Equals, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 
 export const PEAK_TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
 export const DIVISIONS = ['I', 'II', 'III', 'IV'];
 const APEX_TIERS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
 
 /** 최고 티어 입력값을 DB 값으로 */
-export function peakTierData(peakTier: string, peakRank?: string) {
-  if (!peakTier || peakTier === 'NONE') return { peakTier: null, peakRank: null };
-  return { peakTier: peakTier as any, peakRank: APEX_TIERS.includes(peakTier) ? null : ((peakRank || 'IV') as any) };
+export function peakTierData(peakTier: string, peakRank?: string, peakLp?: number) {
+  if (!peakTier || peakTier === 'NONE') return { peakTier: null, peakRank: null, peakLp: null };
+  const apex = APEX_TIERS.includes(peakTier);
+  return { peakTier: peakTier as any, peakRank: apex ? null : ((peakRank || 'IV') as any), peakLp: apex ? Math.max(0, Math.round(peakLp ?? 0)) : null };
 }
 import { POSITIONS } from '../domain/positions';
 
@@ -44,6 +46,14 @@ export class SignupDto {
   @IsIn(DIVISIONS)
   peakRank?: string;
 
+  /** 마스터 이상일 때 최고 LP */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: '최고 점수는 숫자로 적어 주세요' })
+  @Min(0, { message: '최고 점수는 0 이상이에요' })
+  @Max(5000, { message: '최고 점수가 너무 커요' })
+  peakLp?: number;
+
   @Equals(true, { message: '이용약관에 동의해 주세요' })
   agreeTerms: boolean;
 
@@ -61,6 +71,13 @@ export class PeakTierDto {
   @IsOptional()
   @IsIn(DIVISIONS)
   peakRank?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: '최고 점수는 숫자로 적어 주세요' })
+  @Min(0, { message: '최고 점수는 0 이상이에요' })
+  @Max(5000, { message: '최고 점수가 너무 커요' })
+  peakLp?: number;
 }
 
 export class ConsentDto {

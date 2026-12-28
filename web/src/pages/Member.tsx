@@ -29,7 +29,8 @@ export default function MemberPage() {
             {r?.summoner && <span className="muted tiny">Lv.{r.summoner.level}</span>}
             {u.peakTier && (
               <span className="badge">
-                최고 <TierBadge tier={u.peakTier} rank={u.peakRank} />
+                <span>최고</span>
+                <TierBadge tier={u.peakTier} rank={u.peakRank} lp={u.peakLp} />
               </span>
             )}
           </>

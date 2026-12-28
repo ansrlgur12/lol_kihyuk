@@ -7,7 +7,7 @@ import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, ErrorBox, Loading } from '../components/ui';
 import InfoTip from '../components/InfoTip';
-import TierSelect from '../components/TierSelect';
+import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 import { POSITION_LABEL, POSITIONS, RATING } from '../format';
 
 export default function MyPage() {
@@ -19,7 +19,7 @@ export default function MyPage() {
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [busy, setBusy] = useState(false);
   const [leavePw, setLeavePw] = useState('');
-  const [peak, setPeak] = useState<{ tier: string; rank: string } | null>(null);
+  const [peak, setPeak] = useState<PeakValue | null>(null);
 
   async function run(fn: () => Promise<any>, ok: string) {
     setBusy(true);
@@ -83,15 +83,11 @@ export default function MyPage() {
         }
       >
         <div className="form">
-          <TierSelect
-            tier={peak?.tier ?? (u.peakTier || 'NONE')}
-            rank={peak?.rank ?? (u.peakRank || 'IV')}
-            onChange={(tier, rank) => setPeak({ tier, rank })}
-          />
+          <TierSelect value={peak ?? { tier: u.peakTier || 'NONE', rank: u.peakRank || 'IV', lp: u.peakLp != null ? String(u.peakLp) : '' }} onChange={setPeak} />
           <button
             className="btn primary block"
-            disabled={busy || !peak || !peak.tier}
-            onClick={() => peak && run(() => patch('/members/me/peak-tier', { peakTier: peak.tier, peakRank: peak.rank }), '최고 티어를 저장했어요')}
+            disabled={busy || !peak || !peak.tier || (APEX.includes(peak.tier) && !peak.lp)}
+            onClick={() => peak && run(() => patch('/members/me/peak-tier', peakPayload(peak)), '최고 티어를 저장했어요')}
           >
             저장
           </button>

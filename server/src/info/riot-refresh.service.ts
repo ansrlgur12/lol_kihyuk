@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { config } from '../common/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,12 +7,31 @@ import { RiotService } from '../riot/riot.service';
 
 /** 정기 작업: 게임 중인 회원 확인, 솔로 랭크·라이엇 ID 갱신, 캐시 정리. 호출 제한 안에서 나눠서 돈다. */
 @Injectable()
-export class RiotRefreshService {
+export class RiotRefreshService implements OnApplicationBootstrap {
   private readonly log = new Logger('RiotRefresh');
   private liveCursor = 0;
   private running = false;
 
   constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly cache: RiotCacheService) {}
+
+  /** 서버를 켤 때 프로필 아이콘이 비어 있는 회원만 채운다 (한 번) */
+  onApplicationBootstrap() {
+    setTimeout(() => this.fillProfileIcons().catch((e) => this.log.warn(`프로필 아이콘 채우기 실패: ${(e as Error).message}`)), 5000);
+  }
+
+  async fillProfileIcons() {
+    if (!this.riot.enabled) return;
+    const users = await this.prisma.user.findMany({ where: { profileIconId: null, riotPuuid: { not: null }, status: { in: ['ACTIVE', 'PENDING', 'SUSPENDED'] } }, select: { id: true, riotPuuid: true } });
+    let n = 0;
+    for (const u of users) {
+      const s = await this.riot.summoner(u.riotPuuid!).catch(() => null);
+      if (s?.profileIconId != null) {
+        await this.prisma.user.update({ where: { id: u.id }, data: { profileIconId: s.profileIconId } });
+        n++;
+      }
+    }
+    if (users.length) this.log.log(`프로필 아이콘 ${n}/${users.length}명 채움`);
+  }
 
   @Cron(CronExpression.EVERY_5_MINUTES)
   async checkLiveGames() {
@@ -43,7 +62,11 @@ export class RiotRefreshService {
     let updated = 0;
     for (const u of users) {
       try {
-        const [acc, entries] = await Promise.all([this.riot.accountByPuuid(u.riotPuuid!), this.riot.leagueEntries(u.riotPuuid!, true)]);
+        const [acc, entries, summ] = await Promise.all([
+          this.riot.accountByPuuid(u.riotPuuid!),
+          this.riot.leagueEntries(u.riotPuuid!, true),
+          this.riot.summoner(u.riotPuuid!).catch(() => null),
+        ]);
         const solo = entries?.find((e) => e.queueType === 'RANKED_SOLO_5x5');
         const data: any = {
           tierCheckedAt: new Date(),
@@ -52,6 +75,7 @@ export class RiotRefreshService {
           soloRank: solo?.rank ?? null,
           soloLp: solo?.leaguePoints ?? null,
         };
+        if (summ?.profileIconId != null) data.profileIconId = summ.profileIconId;
         // 롤에서 라이엇 ID를 바꾼 회원은 바로 바꾸지 않고, 관리자 승인용 변경 신청을 대신 만들어 둔다
         if (acc && (acc.gameName !== u.riotGameName || acc.tagLine !== u.riotTagLine)) {
           const pending = await this.prisma.nicknameRequest.findFirst({ where: { userId: u.id, status: 'PENDING' } });

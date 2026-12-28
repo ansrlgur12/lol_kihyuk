@@ -19,7 +19,11 @@ export default function MembersPage() {
           <div className="member-grid">
             {list.map((u) => (
               <Link key={u.id} to={`/members/${u.id}`} className="item">
-                <div className="avatar pii" style={{ width: 40, height: 40, fontSize: 16, borderRadius: 12 }}>{u.nickname.slice(0, 1)}</div>
+                {u.profileIcon ? (
+                  <img className="avatar pii" src={u.profileIcon} alt="" loading="lazy" style={{ width: 40, height: 40, borderRadius: 12 }} />
+                ) : (
+                  <div className="avatar pii" style={{ width: 40, height: 40, fontSize: 16, borderRadius: 12 }}>{u.nickname.slice(0, 1)}</div>
+                )}
                 <div className="item-main">
                   <span className="item-title pii">{u.nickname}</span>
                   <span className="item-sub pii">
