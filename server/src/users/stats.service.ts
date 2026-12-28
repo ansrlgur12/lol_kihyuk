@@ -31,14 +31,16 @@ export class StatsService {
   async memberStats(userId: bigint) {
     const mine = await this.prisma.matchParticipant.findMany({
       where: { userId, result: { not: null }, match: { status: 'COMPLETED' } },
-      include: { match: { select: { id: true, title: true, scheduledAt: true, completedAt: true, winnerTeam: true, riotMatchId: true } } },
+      include: { match: { select: { id: true, title: true, scheduledAt: true, completedAt: true, winnerTeam: true, riotMatchId: true, mapType: true } } },
       orderBy: [{ match: { completedAt: 'desc' } }, { matchId: 'desc' }],
     });
     const games = mine.length;
     const wins = mine.filter((m) => m.result === 'WIN').length;
 
+    // 포지션별 승률·많이 한 챔피언은 협곡 경기만 (칼바람 제외)
+    const rift = mine.filter((m) => m.match.mapType !== 'HOWLING_ABYSS');
     const byPos = new Map<string, { position: string; games: number; wins: number }>();
-    for (const m of mine) {
+    for (const m of rift) {
       const k = m.position || 'UNKNOWN';
       const s = byPos.get(k) || { position: k, games: 0, wins: 0 };
       s.games++;
@@ -47,7 +49,7 @@ export class StatsService {
     }
 
     const byChamp = new Map<string, { championKey: string; games: number; wins: number; k: number; d: number; a: number }>();
-    for (const m of mine) {
+    for (const m of rift) {
       if (!m.championKey) continue;
       const s = byChamp.get(m.championKey) || { championKey: m.championKey, games: 0, wins: 0, k: 0, d: 0, a: 0 };
       s.games++;
