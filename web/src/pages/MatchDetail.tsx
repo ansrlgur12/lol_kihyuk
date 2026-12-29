@@ -418,7 +418,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
                       </div>
                     ))}
                   </div>
-                  <p className="muted tiny">노란 줄은 배정한 포지션과 실제 경기 포지션이 달라요. 고쳤으면 다시 계산을 눌러 주세요.</p>
+                  <p className="muted tiny">노란 줄은 배정한 포지션과 실제 경기 포지션이 달라요. 수정했으면 다시 계산을 눌러 주세요.</p>
                   <div className="btn-row">
                     <button className="btn" disabled={busy} onClick={() => refresh(fix)}>다시 계산</button>
                     <button
@@ -468,7 +468,7 @@ function CompletedSection({ m, isAdmin, act, busy }: { m: any; isAdmin: boolean;
                 <input placeholder="수정 사유 (필수)" value={reason} onChange={(e) => setReason(e.target.value)} />
                 <div className="btn-row">
                   <button className="btn" onClick={() => setEdit(false)}>취소</button>
-                  <button className="btn danger" disabled={busy || !reason} onClick={() => act(() => put(`/admin/matches/${m.id}/result`, { winnerTeam: winner, reason }), '결과를 고쳤어요')}>
+                  <button className="btn danger" disabled={busy || !reason} onClick={() => act(() => put(`/admin/matches/${m.id}/result`, { winnerTeam: winner, reason }), '결과를 수정했어요')}>
                     수정 반영
                   </button>
                 </div>

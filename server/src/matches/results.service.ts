@@ -517,7 +517,7 @@ export class ResultsService {
    */
   async edit(matchId: string, winnerTeam: Team, overrides: Record<string, string> | undefined, reason: string, admin: User) {
     const m = await this.matches.load(matchId);
-    if (m.status !== 'COMPLETED') throw new BadRequestException('완료된 내전만 결과를 고칠 수 있어요');
+    if (m.status !== 'COMPLETED') throw new BadRequestException('완료된 내전만 결과를 수정할 수 있어요');
     if (m.kind === 'TOURNAMENT' && m.parentId && m.round) {
       const later = await this.prisma.match.count({ where: { parentId: m.parentId, round: { gt: m.round } } });
       if (later) throw new BadRequestException('다음 라운드 경기가 이미 만들어져서 승패를 바꿀 수 없어요');

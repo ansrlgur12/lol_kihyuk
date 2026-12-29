@@ -34,7 +34,7 @@ function NoticeForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (i
     try {
       if (initial) {
         await patch(`/notices/${initial.id}`, f);
-        toast.success('공지를 고쳤어요');
+        toast.success('공지를 수정했어요');
         onSaved(initial.id);
       } else {
         const r = await post('/notices', f);
@@ -48,7 +48,7 @@ function NoticeForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (i
     }
   }
   return (
-    <Card title={initial ? '공지 고치기' : '새 공지'}>
+    <Card title={initial ? '공지 수정하기' : '새 공지'}>
       <form className="form" onSubmit={submit}>
         <label>
           제목
@@ -140,7 +140,7 @@ export function NoticeDetailPage() {
           <div className="notice-body rich" dangerouslySetInnerHTML={{ __html: plainToHtml(n.body) }} />
           {isAdmin && (
             <div className="btn-row notice-actions">
-              <button className="btn small" onClick={() => setEditing(true)}>고치기</button>
+              <button className="btn small" onClick={() => setEditing(true)}>수정하기</button>
               <button className="btn small" onClick={() => run(() => patch(`/notices/${n.id}`, { pinned: !n.pinned }), n.pinned ? '고정을 풀었어요' : '상단에 고정했어요')}>
                 {n.pinned ? '고정 풀기' : '상단 고정'}
               </button>

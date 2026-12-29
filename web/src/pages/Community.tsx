@@ -75,7 +75,7 @@ function PostForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (id:
     try {
       if (initial) {
         await patch(`/posts/${initial.id}`, f);
-        toast.success('글을 고쳤어요');
+        toast.success('글을 수정했어요');
         onSaved(initial.id);
       } else {
         const r = await post('/posts', f);
@@ -89,7 +89,7 @@ function PostForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (id:
     }
   }
   return (
-    <Card title={initial ? '글 고치기' : '새 글'}>
+    <Card title={initial ? '글 수정하기' : '새 글'}>
       <form className="form" onSubmit={submit}>
         <label>
           제목
@@ -214,7 +214,7 @@ function Comment({ c, postId, reply, busy, run, top }: { c: any; postId: string;
       {c.deleted ? (
         <div className="comment-body muted">삭제된 댓글이에요.</div>
       ) : mode === 'edit' ? (
-        <CommentBox placeholder="댓글 고치기" initial={c.body} busy={busy} onCancel={() => setMode('')} onSubmit={(body) => run(() => patch(`/comments/${c.id}`, { body }), '댓글을 고쳤어요').then((ok) => (ok && setMode(''), ok))} />
+        <CommentBox placeholder="댓글 수정하기" initial={c.body} busy={busy} onCancel={() => setMode('')} onSubmit={(body) => run(() => patch(`/comments/${c.id}`, { body }), '댓글을 수정했어요').then((ok) => (ok && setMode(''), ok))} />
       ) : (
         <>
           <div className="comment-head">

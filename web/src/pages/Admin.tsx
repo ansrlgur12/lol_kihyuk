@@ -102,7 +102,7 @@ function PeakEdit({ u, onDone }: { u: any; onDone: () => void }) {
           setBusy(true);
           try {
             const r = await post(`/admin/users/${u.id}/peak-tier`, peakPayload(v));
-            toast.success(r.mmrDelta ? `최고 티어를 고쳤어요 (${RATING} ${r.mmrDelta > 0 ? '+' : ''}${r.mmrDelta})` : '최고 티어를 고쳤어요');
+            toast.success(r.mmrDelta ? `최고 티어를 수정했어요 (${RATING} ${r.mmrDelta > 0 ? '+' : ''}${r.mmrDelta})` : '최고 티어를 수정했어요');
             onDone();
           } catch (e) {
             toast.error((e as Error).message);
@@ -627,7 +627,7 @@ function System({ s, reload }: { s: any; reload: () => void }) {
       ) : (
         <div className="muted small">서버가 켜진 뒤 아직 라이엇 API를 부르지 않았어요.</div>
       )}
-      <p className="muted tiny">개발 키는 24시간마다 꺼져요. 키를 바꾸면 서버 .env를 고치고 재시작해 주세요.</p>
+      <p className="muted tiny">개발 키는 24시간마다 꺼져요. 키를 바꾸면 서버 .env를 수정하고 재시작해 주세요.</p>
     </Card>
   );
 }

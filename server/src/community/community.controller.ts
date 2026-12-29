@@ -173,7 +173,7 @@ export class CommunityController {
   async update(@Param('id') id: string, @Body() dto: PostUpdateDto, @CurrentUser() user: User) {
     const x = await this.prisma.post.findUnique({ where: { id: big(id) } });
     if (!x) throw new NotFoundException('글을 찾을 수 없어요');
-    if (!this.can(user, x.authorId)) throw new ForbiddenException('작성자나 관리자만 고칠 수 있어요');
+    if (!this.can(user, x.authorId)) throw new ForbiddenException('작성자나 관리자만 수정할 수 있어요');
     const data: any = {};
     if (dto.title !== undefined) data.title = dto.title.trim();
     if (dto.body !== undefined) {

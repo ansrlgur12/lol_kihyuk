@@ -211,7 +211,7 @@ export class AdminController {
   async peakTier(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: PeakTierDto) {
     const u = await this.user(id);
     const peak = peakTierData(dto.peakTier, dto.peakRank, dto.peakLp);
-    const updated = await this.prisma.$transaction((tx) => this.applyPeak(tx, u.id, peak, admin, '관리자가 최고 티어를 고쳐 처음 점수 다시 계산'));
+    const updated = await this.prisma.$transaction((tx) => this.applyPeak(tx, u.id, peak, admin, '관리자가 최고 티어를 수정해 처음 점수 다시 계산'));
     await adminLog(this.prisma, admin, '최고 티어 수정', `${riotIdOf(u)} · ${tierLabel(u.peakTier, u.peakRank, u.peakLp)} → ${tierLabel(peak.peakTier, peak.peakRank, peak.peakLp)} · 레이팅 ${signed(updated.mmr - u.mmr)}`);
     return { ...publicUser(updated), mmrDelta: updated.mmr - u.mmr };
   }
