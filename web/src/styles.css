@@ -579,7 +579,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 /* 뽑기 화면은 위 카드·상단바까지 같은 폭으로 넓힌다 */
 .draft-wide { margin-inline: 0; }
 .app:has(.draft-wide) .main,
-.app:has(.draft-wide) .topbar-inner,
 .app:has(.draft-wide) .footer { max-width: 1840px; }
 .app:has(.draft-wide) .main { padding-inline: 16px; }
 
@@ -613,7 +612,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 
 /* ---------- 토너먼트 대진표 (PC 기준) ---------- */
 .app:has(.bracket-wide) .main,
-.app:has(.bracket-wide) .topbar-inner,
 .app:has(.bracket-wide) .footer { max-width: 1840px; }
 .app:has(.bracket-wide) .main { padding-inline: 16px; }
 .bracket-wide { overflow-x: auto; }
@@ -730,7 +728,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 
 /* 회원 목록(두 줄 배치)은 PC에서 화면을 넓혀 티어가 잘리지 않게 */
 .app:has(.member-grid) .main,
-.app:has(.member-grid) .topbar-inner,
 .app:has(.member-grid) .footer { max-width: 1440px; }
 /* 관리자 탭은 줄바꿈해서 다 보이게 */
 .seg.admin-tabs { flex-wrap: wrap; overflow: visible; }
