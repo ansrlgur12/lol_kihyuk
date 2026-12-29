@@ -27,6 +27,7 @@ function ChampPlays({ champ, lane }: { champ: string; lane: string }) {
             {p.guest && <span className="badge mb-guest">게스트</span>}
           </span>
           <span className="cs-play-kda">{p.k ?? '-'} / {p.d ?? '-'} / {p.a ?? '-'}</span>
+          <b className="cs-play-ratio">{p.k == null ? '-' : !p.d ? 'Perfect' : ((p.k + (p.a || 0)) / p.d).toFixed(2)}</b>
           <span className="cs-play-date muted">{shortDate(p.at)}</span>
         </Link>
       ))}
