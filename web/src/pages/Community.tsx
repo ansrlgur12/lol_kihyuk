@@ -9,6 +9,34 @@ import Hero from '../components/Hero';
 import RichEditor from '../components/RichEditor';
 import { askConfirm, askText } from '../dialog';
 
+/** 좋아요 버튼: 누를 때마다 켜고 끔, 화면은 바로 바꾸고 서버 결과로 맞춤 */
+function LikeButton({ url, liked: l0, likes: n0, small }: { url: string; liked: boolean; likes: number; small?: boolean }) {
+  const toast = useToast();
+  const [s, setS] = useState({ liked: !!l0, likes: n0 || 0 });
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    if (busy) return;
+    const prev = s;
+    setS({ liked: !s.liked, likes: s.likes + (s.liked ? -1 : 1) });
+    setBusy(true);
+    try {
+      const r = await post<{ liked: boolean; likes: number }>(url);
+      setS(r);
+    } catch (e) {
+      setS(prev);
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className={`like-btn${small ? ' small' : ''}${s.liked ? ' on' : ''}`} onClick={toggle} aria-pressed={s.liked} aria-label="좋아요">
+      <Icon name="heart" size={small ? 14 : 18} />
+      <span>{small ? (s.likes > 0 ? s.likes : '좋아요') : `좋아요 ${s.likes}`}</span>
+    </button>
+  );
+}
+
 function Author({ a }: { a: any }) {
   if (!a) return <span className="muted">탈퇴한 회원</span>;
   return (
@@ -110,7 +138,7 @@ export function CommunityPage() {
                     </span>
                     <span className="post-by">
                       <b className="pii ellipsis">{p.author?.nickname ?? '탈퇴한 회원'}</b>
-                      <span className="muted">{dateOnly(p.createdAt)} · 조회 {p.views}</span>
+                      <span className="muted">{dateOnly(p.createdAt)} · 조회 {p.views}{p.likes > 0 ? ` · 좋아요 ${p.likes}` : ''}</span>
                     </span>
                   </span>
                 </Link>
@@ -179,6 +207,7 @@ function Comment({ c, postId, reply, busy, run, top }: { c: any; postId: string;
           </div>
           <div className="comment-body">{c.body}</div>
           <div className="comment-actions">
+            <LikeButton key={c.id} url={`/comments/${c.id}/like`} liked={c.liked} likes={c.likes} small />
             <button type="button" onClick={() => setMode(mode === 'reply' ? '' : 'reply')}>답글</button>
             {c.canEdit && <button type="button" onClick={() => setMode('edit')}>수정</button>}
             {c.canEdit && (
@@ -247,6 +276,9 @@ export function PostDetailPage() {
             </div>
           </div>
           <div className="notice-body rich" dangerouslySetInnerHTML={{ __html: p.body }} />
+          <div className="post-like-row">
+            <LikeButton key={p.id} url={`/posts/${p.id}/like`} liked={p.liked} likes={p.likes} />
+          </div>
           {p.canEdit && (
             <div className="btn-row notice-actions">
               <button className="btn small" onClick={() => setEditing(true)}>수정</button>

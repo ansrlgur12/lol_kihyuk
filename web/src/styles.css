@@ -756,6 +756,13 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .comment-body { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; }
 .comment-actions { display: flex; gap: 12px; }
 .comment-actions button { background: none; border: 0; padding: 0; font-size: 12px; color: var(--muted); cursor: pointer; }
+.comment-actions .like-btn.small { display: inline-flex; align-items: center; gap: 3px; }
+.like-btn.on { color: #e5484d !important; }
+.like-btn.on svg { fill: currentColor; }
+.post-like-row { display: flex; justify-content: center; margin-top: 22px; }
+.like-btn:not(.small) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 120px; height: 40px; padding: 0 18px; border-radius: 20px; border: 1px solid var(--line); background: #fff; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
+.like-btn:not(.small).on { border-color: #f3b6b8; background: #fff5f5; }
+@media (hover: hover) { .like-btn:not(.small):hover { border-color: #f3b6b8; color: #e5484d; } }
 .comment .comment-box { margin: 8px 0 0; }
 .login-opts { display: flex; gap: 18px; }
 

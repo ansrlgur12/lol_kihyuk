@@ -151,6 +151,8 @@ model User {
   peakReviewed      PeakTierRequest[]  @relation("PeakRequestReviewer")
   notices           Notice[]
   pushSubs          PushSubscription[]
+  postLikes         PostLike[]
+  commentLikes      CommentLike[]
 
   @@unique([riotGameName, riotTagLine])
   @@index([status, mmr])
@@ -400,6 +402,7 @@ model Post {
 
   author   User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
   comments PostComment[]
+  likes    PostLike[]
 
   @@index([createdAt])
   @@map("posts")
@@ -420,6 +423,7 @@ model PostComment {
   parent  PostComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies PostComment[] @relation("CommentReplies")
   author  User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  likes   CommentLike[]
 
   @@index([postId, createdAt])
   @@index([parentId])
@@ -439,4 +443,32 @@ model PushSubscription {
 
   @@index([userId])
   @@map("push_subscriptions")
+}
+
+/// 커뮤니티 글 좋아요 (한 사람 한 번)
+model PostLike {
+  postId    BigInt   @map("post_id")
+  userId    BigInt   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("post_likes")
+}
+
+/// 커뮤니티 댓글·대댓글 좋아요 (한 사람 한 번)
+model CommentLike {
+  commentId BigInt   @map("comment_id")
+  userId    BigInt   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  comment PostComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+  @@map("comment_likes")
 }

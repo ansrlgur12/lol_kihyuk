@@ -74,7 +74,7 @@ export class CommunityController {
         orderBy: { createdAt: 'desc' },
         skip: (p - 1) * take,
         take,
-        include: { author: authorSelect, _count: { select: { comments: { where: { deletedAt: null } } } } },
+        include: { author: authorSelect, _count: { select: { comments: { where: { deletedAt: null } }, likes: true } } },
       }),
     ]);
     return {
@@ -86,6 +86,7 @@ export class CommunityController {
         title: x.title,
         views: x.views,
         comments: x._count.comments,
+        likes: x._count.likes,
         author: author(x.author),
         createdAt: x.createdAt,
         updatedAt: x.updatedAt,
@@ -96,13 +97,13 @@ export class CommunityController {
   @Get(':id')
   async get(@Param('id') id: string, @CurrentUser() user: User) {
     const x = await this.prisma.post
-      .update({ where: { id: big(id) }, data: { views: { increment: 1 } }, include: { author: authorSelect } })
+      .update({ where: { id: big(id) }, data: { views: { increment: 1 } }, include: { author: authorSelect, _count: { select: { likes: true } }, likes: { where: { userId: user.id }, select: { userId: true } } } })
       .catch(() => null);
     if (!x) throw new NotFoundException('글을 찾을 수 없어요');
     const comments = await this.prisma.postComment.findMany({
       where: { postId: x.id },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: { author: authorSelect },
+      include: { author: authorSelect, _count: { select: { likes: true } }, likes: { where: { userId: user.id }, select: { userId: true } } },
     });
     const view = (c: (typeof comments)[number]) => ({
       id: c.id.toString(),
@@ -113,6 +114,8 @@ export class CommunityController {
       createdAt: c.createdAt,
       edited: !c.deletedAt && c.updatedAt.getTime() - c.createdAt.getTime() > 1000,
       canEdit: !c.deletedAt && this.can(user, c.authorId),
+      likes: c.deletedAt ? 0 : c._count.likes,
+      liked: !c.deletedAt && c.likes.length > 0,
     });
     const top = comments.filter((c) => !c.parentId);
     return {
@@ -124,6 +127,8 @@ export class CommunityController {
       createdAt: x.createdAt,
       updatedAt: x.updatedAt,
       canEdit: this.can(user, x.authorId),
+      likes: x._count.likes,
+      liked: x.likes.length > 0,
       comments: top.map((c) => ({ ...view(c), replies: comments.filter((r) => r.parentId === c.id).map(view) })),
       commentCount: comments.filter((c) => !c.deletedAt).length,
     };
@@ -166,6 +171,20 @@ export class CommunityController {
     return { ok: true };
   }
 
+  /** 좋아요 누르기·취소 (누를 때마다 바뀜) */
+  @Post(':id/like')
+  @HttpCode(200)
+  async like(@Param('id') id: string, @CurrentUser() user: User) {
+    const post = await this.prisma.post.findUnique({ where: { id: big(id) } });
+    if (!post) throw new NotFoundException('글을 찾을 수 없어요');
+    const key = { postId_userId: { postId: post.id, userId: user.id } };
+    const had = await this.prisma.postLike.findUnique({ where: key });
+    if (had) await this.prisma.postLike.delete({ where: key }).catch(() => undefined);
+    else await this.prisma.postLike.create({ data: { postId: post.id, userId: user.id } }).catch(() => undefined);
+    const likes = await this.prisma.postLike.count({ where: { postId: post.id } });
+    return { liked: !had, likes };
+  }
+
   @Post(':id/comments')
   async comment(@Param('id') id: string, @Body() dto: CommentDto, @CurrentUser() user: User) {
     const post = await this.prisma.post.findUnique({ where: { id: big(id) } });
@@ -204,6 +223,20 @@ export class CommentsController {
     return { ok: true };
   }
 
+  /** 댓글·대댓글 좋아요 누르기·취소 */
+  @Post(':id/like')
+  @HttpCode(200)
+  async like(@Param('id') id: string, @CurrentUser() user: User) {
+    const c = await this.prisma.postComment.findUnique({ where: { id: big(id, '댓글') } });
+    if (!c || c.deletedAt) throw new NotFoundException('댓글을 찾을 수 없어요');
+    const key = { commentId_userId: { commentId: c.id, userId: user.id } };
+    const had = await this.prisma.commentLike.findUnique({ where: key });
+    if (had) await this.prisma.commentLike.delete({ where: key }).catch(() => undefined);
+    else await this.prisma.commentLike.create({ data: { commentId: c.id, userId: user.id } }).catch(() => undefined);
+    const likes = await this.prisma.commentLike.count({ where: { commentId: c.id } });
+    return { liked: !had, likes };
+  }
+
   /** 답글이 달린 댓글은 "삭제된 댓글"로 남기고, 아니면 지운다 */
   @Delete(':id')
   @HttpCode(200)
@@ -211,6 +244,7 @@ export class CommentsController {
     const c = await this.mine(id, user);
     if (c._count.replies > 0) {
       await this.prisma.postComment.update({ where: { id: c.id }, data: { deletedAt: new Date(), body: '' } });
+      await this.prisma.commentLike.deleteMany({ where: { commentId: c.id } });
     } else {
       await this.prisma.postComment.delete({ where: { id: c.id } });
       // 지운 답글이 마지막이었고 부모가 이미 삭제 표시면 부모도 정리
