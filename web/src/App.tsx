@@ -15,7 +15,7 @@ import PendingPage from './pages/Pending';
 import HomePage from './pages/Home';
 import RankingPage from './pages/Ranking';
 import MatchesPage from './pages/Matches';
-import MatchDetailPage from './pages/MatchDetail';
+import MatchDetailPage, { AutoTeamsPage } from './pages/MatchDetail';
 import MembersPage from './pages/Members';
 import MemberPage from './pages/Member';
 import MyPage from './pages/MyPage';
@@ -244,6 +244,7 @@ export default function App() {
           <Route path="/ranking" element={<Guard preview><RankingPage /></Guard>} />
           <Route path="/matches" element={<Guard preview><MatchesPage key="s" /></Guard>} />
           <Route path="/matches/:id" element={<Guard><MatchDetailPage /></Guard>} />
+          <Route path="/matches/:id/teams" element={<Guard><AutoTeamsPage /></Guard>} />
           <Route path="/tournaments" element={<Guard preview><MatchesPage key="t" kind="TOURNAMENT" /></Guard>} />
           <Route path="/tournaments/:id" element={<Guard><MatchDetailPage /></Guard>} />
           <Route path="/members" element={<Guard preview><MembersPage /></Guard>} />

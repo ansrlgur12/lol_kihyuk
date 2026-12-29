@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { get, post, put } from '../api';
 import { useToast } from '../toast';
 import { Card, Empty, Icon, PlayerTags, Pos, TierBadge } from './ui';
@@ -187,8 +187,9 @@ function EditAndLock({ m, busy, act, initial }: { m: any; busy: boolean; act: Ac
 }
 
 /** 자동 배정 (참가 신청 중, 방장) */
-export function AutoTeams({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
+export function AutoTeams({ m, busy, act, page }: { m: any; busy: boolean; act: Act; page?: boolean }) {
   const toast = useToast();
+  const nav = useNavigate();
   const full = m.joined.length === m.capacity;
   const saved = savedSlots(m);
   const [proposals, setProposals] = useState<any[] | null>(null);
@@ -207,6 +208,24 @@ export function AutoTeams({ m, busy, act }: { m: any; busy: boolean; act: Act })
       setSlots(toSlots(r.proposals[0]));
       toast.info('팀을 나눴어요');
     }
+  }
+  // 팀 나누기 화면: 들어오면 바로 나눈다 (저장해 둔 팀이 있으면 그 팀을 보여 준다)
+  useEffect(() => {
+    if (page && full && !slots) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+  if (!page) {
+    return (
+      <Card title="팀 나누기 · 자동 배정">
+        {!full ? (
+          <Empty>참가자가 {m.capacity}명이 되면 팀을 나눌 수 있어요.</Empty>
+        ) : (
+          <button className="btn soft block" onClick={() => nav(`/matches/${m.id}/teams`)}>
+            <Icon name="refresh" size={16} /> 자동으로 팀 나누기
+          </button>
+        )}
+      </Card>
+    );
   }
   return (
     <Card title="팀 나누기 · 자동 배정">

@@ -206,6 +206,43 @@ function AddMemberCard({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
   );
 }
 
+/** 자동 배정 팀 나누기 화면 (방에서 '자동으로 팀 나누기'를 누르면 이리로 온다) */
+export function AutoTeamsPage() {
+  const { id } = useParams();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { data: m, error, loading, reload, setData } = useFetch<any>(`/matches/${id}`);
+  const [busy, setBusy] = useState(false);
+  const act: Act = async (fn, ok) => {
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (r && r.id && r.status) setData(r);
+      else if (!r || (!r.proposals && !r.preview)) await reload();
+      if (r?.codeError) toast.error(`팀은 확정했지만 대회 코드를 만들지 못했어요: ${r.codeError}`);
+      else if (ok) toast.success(ok);
+      return r;
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // 팀을 확정하면 방 화면으로 돌아간다
+  useEffect(() => {
+    if (m && m.status !== 'OPEN') navigate(`/matches/${id}`, { replace: true });
+  }, [m?.status, id, navigate]);
+  if (loading && !m) return <Loading />;
+  if (error) return <ErrorBox error={error} />;
+  if (!m) return null;
+  return (
+    <div className="stack">
+      <Link to={`/matches/${m.id}`} className="small">‹ {m.title}</Link>
+      <AutoTeams m={m} busy={busy} act={act} page />
+    </div>
+  );
+}
+
 function toLocalInput(v: string) {
   const d = new Date(v);
   const pad = (n: number) => String(n).padStart(2, '0');
