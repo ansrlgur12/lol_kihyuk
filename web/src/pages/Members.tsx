@@ -7,15 +7,38 @@ import Hero from '../components/Hero';
 export default function MembersPage() {
   const { data, error, loading } = useFetch<any[]>('/members');
   const [q, setQ] = useState('');
+  const [sort, setSort] = useState<'joined' | 'winRate' | 'rating'>('joined');
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const norm = (v: string) => (v || '').replace(/\s+/g, '').toLowerCase();
   const nq = norm(q);
-  const list = (data || []).filter((u) => !nq || norm(u.riotId).includes(nq) || norm(u.nickname).includes(nq));
+  const rate = (u: any) => (u.games ? u.wins / u.games : -1);
+  const list = (data || [])
+    .filter((u) => !nq || norm(u.riotId).includes(nq) || norm(u.nickname).includes(nq))
+    .sort((x, y) =>
+      sort === 'winRate'
+        ? rate(y) - rate(x) || y.games - x.games || y.mmr - x.mmr
+        : sort === 'rating'
+          ? y.mmr - x.mmr
+          : new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime(),
+    );
   return (
     <div className="stack">
       <Hero champ="Lux" title="멤버" sub={`클랜원 ${data?.length ?? 0}명`} />
       <input className="search" placeholder="라이엇 ID로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="seg">
+        {(
+          [
+            ['joined', '가입일순'],
+            ['winRate', '승률'],
+            ['rating', '레이팅'],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} className={sort === k ? 'active' : ''} onClick={() => setSort(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <Card>
         {list.length ? (
           <div className="member-grid m-cards">
