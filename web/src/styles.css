@@ -920,8 +920,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .mb-items img, .mb-items .noimg { width: 19px; height: 19px; border-radius: 4px; display: block; }
 .mb-items .noimg { background: rgba(0, 0, 0, 0.08); }
 .mb-items.big img, .mb-items.big .noimg { width: 34px; height: 34px; }
-.mb-stats { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; }
-.mb-dmg { position: relative; width: 52px; height: 15px; border-radius: 3px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
+.mb-stats { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; align-self: stretch; }
+.mb-dmg { position: relative; flex: 1; min-width: 40px; height: 15px; border-radius: 3px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
 .mb-dmg i { position: absolute; left: 0; top: 0; bottom: 0; }
 .mb-dmg.blue i { background: #5b8def; }
 .mb-dmg.red i { background: #ef6b72; }
