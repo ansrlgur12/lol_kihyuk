@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFetch } from '../hooks';
 import { Card, Empty, ErrorBox, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
@@ -9,6 +9,16 @@ export default function MembersPage() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'joined' | 'winRate' | 'rating'>('joined');
   const [asc, setAsc] = useState(true);
+  const [page, setPage] = useState(1);
+  const mq = '(max-width: 759px)';
+  const [mobile, setMobile] = useState(() => window.matchMedia(mq).matches);
+  useEffect(() => {
+    const m = window.matchMedia(mq);
+    const on = () => setMobile(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  useEffect(() => setPage(1), [q, sort, asc, mobile]);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const norm = (v: string) => (v || '').replace(/\s+/g, '').toLowerCase();
@@ -23,6 +33,10 @@ export default function MembersPage() {
         ? (x.games ? -1 : 1)
         : (asc ? 1 : -1) * (key(x) - key(y) || (sort === 'winRate' ? x.games - y.games : 0)),
     );
+  const per = mobile ? 10 : 20;
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  const cur = Math.min(page, pages);
+  const shown = list.slice((cur - 1) * per, cur * per);
   const pick = (k: typeof sort) => {
     if (k === sort) setAsc(!asc);
     else {
@@ -51,7 +65,7 @@ export default function MembersPage() {
       <Card>
         {list.length ? (
           <div className="member-grid m-cards">
-            {list.map((u) => (
+            {shown.map((u) => (
               <Link key={u.id} to={`/members/${u.id}`} className="item">
                 {u.profileIcon ? (
                   <img className="avatar pii" src={u.profileIcon} alt="" loading="lazy" style={{ width: 40, height: 40, borderRadius: 12 }} />
@@ -82,6 +96,13 @@ export default function MembersPage() {
         ) : (
           <Empty>찾는 회원이 없어요.</Empty>
         )}
+        <div className="pager">
+          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+            <button key={n} className={n === cur ? 'active' : ''} onClick={() => setPage(n)}>
+              {n}
+            </button>
+          ))}
+        </div>
       </Card>
     </div>
   );
