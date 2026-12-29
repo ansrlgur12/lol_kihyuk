@@ -43,6 +43,10 @@ export const config = {
     publicKey: str('DISCORD_PUBLIC_KEY'),
     guildId: str('DISCORD_GUILD_ID'),
     channelId: str('DISCORD_CHANNEL_ID'),
+    /** 방 종류별 알림 채널 (비우면 DISCORD_CHANNEL_ID) */
+    scrimChannelId: str('DISCORD_CHANNEL_SCRIM'),
+    flexChannelId: str('DISCORD_CHANNEL_FLEX'),
+    aramChannelId: str('DISCORD_CHANNEL_ARAM'),
   },
   riot: {
     apiKey: str('RIOT_API_KEY'),

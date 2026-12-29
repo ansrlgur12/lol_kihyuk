@@ -24,6 +24,13 @@ export function kstText(d: Date) {
   return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(d);
 }
 
+/** 알림 채널: 내전(협곡·칼바람 모두)은 내전 채널, 5인 자유랭크는 자랭 채널, 5인 칼바람은 칼바람 채널. 비어 있으면 기본 채널 */
+export function channelFor(m: { kind: string; mapType: string }) {
+  const d = config.discord;
+  if (m.kind === 'PARTY') return (m.mapType === 'HOWLING_ABYSS' ? d.aramChannelId : d.flexChannelId) || d.channelId;
+  return d.scrimChannelId || d.channelId;
+}
+
 export function roomLabel(m: { kind: string; mapType: string; capacity: number }) {
   if (m.kind === 'PARTY') return m.mapType === 'HOWLING_ABYSS' ? '칼바람 5인' : '자유랭크 5인';
   return `${m.mapType === 'HOWLING_ABYSS' ? '칼바람 ' : ''}내전 ${m.capacity}인`;
@@ -39,7 +46,8 @@ export class DiscordService {
   constructor(private readonly prisma: PrismaService, private readonly cache: RiotCacheService) {}
 
   get enabled() {
-    return !!(config.discord.botToken && config.discord.channelId);
+    const d = config.discord;
+    return !!(d.botToken && (d.channelId || d.scrimChannelId || d.flexChannelId || d.aramChannelId));
   }
 
   get site() {
@@ -87,8 +95,8 @@ export class DiscordService {
     this.queues.set(key, next);
   }
 
-  recruitDeleted(messageId: string) {
-    this.fire('모집 카드 삭제', () => this.api('DELETE', `/channels/${config.discord.channelId}/messages/${messageId}`));
+  recruitDeleted(messageId: string, room: { kind: string; mapType: string }) {
+    this.fire('모집 카드 삭제', () => this.api('DELETE', `/channels/${channelFor(room)}/messages/${messageId}`));
   }
 
   private async syncRecruit(id: bigint) {
@@ -104,7 +112,7 @@ export class DiscordService {
     const waiting = m.participants.length - joined.length;
     const full = joined.length >= m.capacity;
     const status = m.status === 'OPEN' && full ? '모집 완료' : STATUS_TEXT[m.status] || m.status;
-    const names = joined.map((p) => p.user.nickname).join(', ');
+    const names = joined.map((p) => p.user.nickname).join('\n');
     const embed = {
       title: `[${roomLabel(m)}] ${m.title}`.slice(0, 256),
       url: `${this.site}/matches/${m.id}`,
@@ -122,7 +130,7 @@ export class DiscordService {
       m.status === 'OPEN'
         ? [{ type: 1, components: [{ type: 2, style: 5, label: '참여하기', url: `${this.site}/matches/${m.id}` }] }]
         : [];
-    const ch = config.discord.channelId;
+    const ch = channelFor(m);
     let msgId = m.discordMessageId;
     if (msgId) {
       const edited = await this.api('PATCH', `/channels/${ch}/messages/${msgId}`, { embeds: [embed], components });
@@ -206,7 +214,7 @@ export class DiscordService {
         ],
       });
     }
-    for (let i = 0; i < embeds.length; i += 10) await this.api('POST', `/channels/${config.discord.channelId}/messages`, { embeds: embeds.slice(i, i + 10) });
+    for (let i = 0; i < embeds.length; i += 10) await this.api('POST', `/channels/${channelFor(room)}/messages`, { embeds: embeds.slice(i, i + 10) });
   }
 
   // ---------- 4. 결과 게시 ----------
@@ -238,7 +246,7 @@ export class DiscordService {
     const win = g.winnerTeam;
     const lose = win === 'BLUE' ? 'RED' : 'BLUE';
     const name = (t: string) => (t === 'BLUE' ? '블루' : '레드');
-    await this.api('POST', `/channels/${config.discord.channelId}/messages`, {
+    await this.api('POST', `/channels/${channelFor(g)}/messages`, {
       embeds: [
         {
           title: `결과 · ${g.title} — ${name(win)}팀 승리`.slice(0, 256),

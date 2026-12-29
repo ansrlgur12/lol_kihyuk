@@ -5,6 +5,7 @@ import { CurrentUser } from '../common/auth';
 import { profileIconUrl } from '../riot/ddragon.service';
 import { cleanNoticeHtml } from '../notices/notices.controller';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from '../push/push.service';
 import { adminLog } from '../common/admin-log';
 
 export class PostDto {
@@ -55,11 +56,32 @@ const author = (u: any) =>
   u ? { id: u.id.toString(), nickname: u.nickname, profileIcon: u.isBot ? '/bot-l.svg' : profileIconUrl(u.profileIconId) } : null;
 const isEmpty = (html: string) => !html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
 const authorSelect = { select: { id: true, nickname: true, profileIconId: true, isBot: true } };
+const snippet = (t: string, n = 60) => {
+  const x = t.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  return x.length > n ? x.slice(0, n) + '…' : x;
+};
+/** 좋아요(1)·싫어요(-1): 같은 걸 다시 누르면 취소, 다른 걸 누르면 바꿈. 새로 좋아요가 된 경우 true */
+async function react(find: () => Promise<{ value: number } | null>, del: () => Promise<unknown>, up: (value: number) => Promise<unknown>, value: 1 | -1) {
+  const had = await find();
+  if (had?.value === value) {
+    await del().catch(() => undefined);
+    return false;
+  }
+  await up(value).catch(() => undefined);
+  return value === 1;
+}
+const counts = (rows: { value: number; userId: bigint }[], me: bigint) => ({
+  likes: rows.filter((r) => r.value === 1).length,
+  dislikes: rows.filter((r) => r.value === -1).length,
+  liked: rows.some((r) => r.value === 1 && r.userId === me),
+  disliked: rows.some((r) => r.value === -1 && r.userId === me),
+});
+const likeSel = { select: { value: true, userId: true } };
 
 /** 커뮤니티: 승인된 회원 누구나 글·댓글·대댓글. 수정·삭제는 작성자와 관리자만 */
 @Controller('posts')
 export class CommunityController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly push: PushService) {}
 
   private can(user: User, authorId: bigint | null) {
     return user.role === 'ADMIN' || (authorId !== null && authorId === user.id);
@@ -77,7 +99,7 @@ export class CommunityController {
         orderBy: { createdAt: 'desc' },
         skip: (p - 1) * take,
         take,
-        include: { author: authorSelect, _count: { select: { comments: { where: { deletedAt: null } }, likes: true } } },
+        include: { author: authorSelect, _count: { select: { comments: { where: { deletedAt: null } }, likes: { where: { value: 1 } } } } },
       }),
     ]);
     return {
@@ -100,13 +122,13 @@ export class CommunityController {
   @Get(':id')
   async get(@Param('id') id: string, @CurrentUser() user: User) {
     const x = await this.prisma.post
-      .update({ where: { id: big(id) }, data: { views: { increment: 1 } }, include: { author: authorSelect, _count: { select: { likes: true } }, likes: { where: { userId: user.id }, select: { userId: true } } } })
+      .update({ where: { id: big(id) }, data: { views: { increment: 1 } }, include: { author: authorSelect, likes: likeSel } })
       .catch(() => null);
     if (!x) throw new NotFoundException('글을 찾을 수 없어요');
     const comments = await this.prisma.postComment.findMany({
       where: { postId: x.id },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: { author: authorSelect, _count: { select: { likes: true } }, likes: { where: { userId: user.id }, select: { userId: true } } },
+      include: { author: authorSelect, likes: likeSel },
     });
     const view = (c: (typeof comments)[number]) => ({
       id: c.id.toString(),
@@ -117,8 +139,7 @@ export class CommunityController {
       createdAt: c.createdAt,
       edited: !c.deletedAt && c.updatedAt.getTime() - c.createdAt.getTime() > 1000,
       canEdit: !c.deletedAt && this.can(user, c.authorId),
-      likes: c.deletedAt ? 0 : c._count.likes,
-      liked: !c.deletedAt && c.likes.length > 0,
+      ...(c.deletedAt ? { likes: 0, dislikes: 0, liked: false, disliked: false } : counts(c.likes, user.id)),
     });
     const top = comments.filter((c) => !c.parentId);
     return {
@@ -130,8 +151,7 @@ export class CommunityController {
       createdAt: x.createdAt,
       updatedAt: x.updatedAt,
       canEdit: this.can(user, x.authorId),
-      likes: x._count.likes,
-      liked: x.likes.length > 0,
+      ...counts(x.likes, user.id),
       comments: top.map((c) => ({ ...view(c), replies: comments.filter((r) => r.parentId === c.id).map(view) })),
       commentCount: comments.filter((c) => !c.deletedAt).length,
     };
@@ -179,18 +199,35 @@ export class CommunityController {
     return { ok: true };
   }
 
-  /** 좋아요 누르기·취소 (누를 때마다 바뀜) */
+  /** 좋아요·싫어요 누르기·취소 (같은 걸 다시 누르면 취소, 다른 걸 누르면 바뀜) */
   @Post(':id/like')
   @HttpCode(200)
-  async like(@Param('id') id: string, @CurrentUser() user: User) {
+  like(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.reactPost(id, user, 1);
+  }
+
+  @Post(':id/dislike')
+  @HttpCode(200)
+  dislike(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.reactPost(id, user, -1);
+  }
+
+  private async reactPost(id: string, user: User, value: 1 | -1) {
     const post = await this.prisma.post.findUnique({ where: { id: big(id) } });
     if (!post) throw new NotFoundException('글을 찾을 수 없어요');
     const key = { postId_userId: { postId: post.id, userId: user.id } };
-    const had = await this.prisma.postLike.findUnique({ where: key });
-    if (had) await this.prisma.postLike.delete({ where: key }).catch(() => undefined);
-    else await this.prisma.postLike.create({ data: { postId: post.id, userId: user.id } }).catch(() => undefined);
-    const likes = await this.prisma.postLike.count({ where: { postId: post.id } });
-    return { liked: !had, likes };
+    const liked = await react(
+      () => this.prisma.postLike.findUnique({ where: key }),
+      () => this.prisma.postLike.delete({ where: key }),
+      (v) => this.prisma.postLike.upsert({ where: key, create: { postId: post.id, userId: user.id, value: v }, update: { value: v } }),
+      value,
+    );
+    // 내 글에 남이 좋아요를 누르면 알림
+    if (liked && post.authorId && post.authorId !== user.id) {
+      this.push.toUsers([post.authorId], { title: '내 글에 좋아요', body: `${user.nickname} · ${snippet(post.title, 40)}`, url: `/community/${post.id}`, tag: `post-like-${post.id}` });
+    }
+    const rows = await this.prisma.postLike.findMany({ where: { postId: post.id }, ...likeSel });
+    return counts(rows, user.id);
   }
 
   @Post(':id/comments')
@@ -207,13 +244,27 @@ export class CommunityController {
     const body = dto.body.trim();
     if (!body) throw new BadRequestException('댓글을 적어 주세요');
     const c = await this.prisma.postComment.create({ data: { postId: post.id, parentId, authorId: user.id, body } });
+    // 내 글·내 댓글에 남이 댓글을 달면 알림 (글쓴이, 묶인 댓글 쓴이, 답글을 단 바로 그 댓글 쓴이)
+    const notify = new Set<bigint>();
+    if (post.authorId) notify.add(post.authorId);
+    if (dto.parentId) {
+      const ids = [...new Set([BigInt(dto.parentId), parentId!])];
+      const parents = await this.prisma.postComment.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { authorId: true } });
+      for (const p of parents) if (p.authorId) notify.add(p.authorId);
+    }
+    notify.delete(user.id);
+    const onPost = post.authorId && notify.has(post.authorId) ? [post.authorId] : [];
+    const onComment = [...notify].filter((x) => x !== post.authorId);
+    const text = `${user.nickname}: ${snippet(body)}`;
+    if (onPost.length) this.push.toUsers(onPost, { title: dto.parentId ? '내 글에 답글' : '내 글에 댓글', body: text, url: `/community/${post.id}`, tag: `post-comment-${post.id}` });
+    if (onComment.length) this.push.toUsers(onComment, { title: '내 댓글에 답글', body: text, url: `/community/${post.id}`, tag: `comment-reply-${post.id}` });
     return { id: c.id.toString() };
   }
 }
 
 @Controller('comments')
 export class CommentsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly push: PushService) {}
 
   private async mine(id: string, user: User) {
     const c = await this.prisma.postComment.findUnique({ where: { id: big(id, '댓글') }, include: { _count: { select: { replies: true } } } });
@@ -231,18 +282,35 @@ export class CommentsController {
     return { ok: true };
   }
 
-  /** 댓글·대댓글 좋아요 누르기·취소 */
+  /** 댓글·대댓글 좋아요·싫어요 누르기·취소 */
   @Post(':id/like')
   @HttpCode(200)
-  async like(@Param('id') id: string, @CurrentUser() user: User) {
+  like(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.reactComment(id, user, 1);
+  }
+
+  @Post(':id/dislike')
+  @HttpCode(200)
+  dislike(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.reactComment(id, user, -1);
+  }
+
+  private async reactComment(id: string, user: User, value: 1 | -1) {
     const c = await this.prisma.postComment.findUnique({ where: { id: big(id, '댓글') } });
     if (!c || c.deletedAt) throw new NotFoundException('댓글을 찾을 수 없어요');
     const key = { commentId_userId: { commentId: c.id, userId: user.id } };
-    const had = await this.prisma.commentLike.findUnique({ where: key });
-    if (had) await this.prisma.commentLike.delete({ where: key }).catch(() => undefined);
-    else await this.prisma.commentLike.create({ data: { commentId: c.id, userId: user.id } }).catch(() => undefined);
-    const likes = await this.prisma.commentLike.count({ where: { commentId: c.id } });
-    return { liked: !had, likes };
+    const liked = await react(
+      () => this.prisma.commentLike.findUnique({ where: key }),
+      () => this.prisma.commentLike.delete({ where: key }),
+      (v) => this.prisma.commentLike.upsert({ where: key, create: { commentId: c.id, userId: user.id, value: v }, update: { value: v } }),
+      value,
+    );
+    // 내 댓글에 남이 좋아요를 누르면 알림
+    if (liked && c.authorId && c.authorId !== user.id) {
+      this.push.toUsers([c.authorId], { title: '내 댓글에 좋아요', body: `${user.nickname} · ${snippet(c.body, 40)}`, url: `/community/${c.postId}`, tag: `comment-like-${c.id}` });
+    }
+    const rows = await this.prisma.commentLike.findMany({ where: { commentId: c.id }, ...likeSel });
+    return counts(rows, user.id);
   }
 
   /** 답글이 달린 댓글은 "삭제된 댓글"로 남기고, 아니면 지운다 */

@@ -1006,11 +1006,11 @@ export class MatchesService {
    * 관리자는 결과가 있는 내전도 지울 수 있고 그 경기로 바뀐 레이팅·승패를 되돌린다.
    */
   async remove(id: string, user: User) {
-    const before = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { discordMessageId: true, title: true, createdById: true } });
+    const before = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { discordMessageId: true, title: true, createdById: true, kind: true, mapType: true } });
     const r = await this.removeInner(id, user);
     // 관리자가 남의 내전을 지우면 활동 로그에 남긴다
     if (before && user.role === 'ADMIN' && before.createdById !== user.id) await adminLog(this.prisma, user, '내전 삭제', before.title);
-    if (before?.discordMessageId) this.discord.recruitDeleted(before.discordMessageId);
+    if (before?.discordMessageId) this.discord.recruitDeleted(before.discordMessageId, before);
     return r;
   }
 

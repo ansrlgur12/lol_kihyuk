@@ -63,6 +63,15 @@ export class PushService {
     this.log.log(`모집 알림 ${sent}/${subs.length}건 보냄: ${m.title}`);
   }
 
+  /** 정한 회원들에게 (활동 중인 회원만) */
+  toUsers(userIds: bigint[], data: { title: string; body: string; url: string; tag: string }) {
+    if (!this.ready || !userIds.length) return;
+    (async () => {
+      const subs = await this.prisma.pushSubscription.findMany({ where: { userId: { in: userIds }, user: { status: 'ACTIVE' } } });
+      await this.sendTo(subs, data);
+    })().catch((e) => this.log.warn(`알림 실패: ${(e as Error).message}`));
+  }
+
   /** 가입·변경 신청 알림: 관리자에게만 */
   adminRequest(title: string, body: string, tab: 'pending' | 'riotid' | 'peak') {
     if (!this.ready) return;

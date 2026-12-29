@@ -452,6 +452,8 @@ model PushSubscription {
 model PostLike {
   postId    BigInt   @map("post_id")
   userId    BigInt   @map("user_id")
+  /// 1 좋아요, -1 싫어요 (한 사람은 둘 중 하나만)
+  value     Int      @default(1)
   createdAt DateTime @default(now()) @map("created_at")
 
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -466,6 +468,8 @@ model PostLike {
 model CommentLike {
   commentId BigInt   @map("comment_id")
   userId    BigInt   @map("user_id")
+  /// 1 좋아요, -1 싫어요 (한 사람은 둘 중 하나만)
+  value     Int      @default(1)
   createdAt DateTime @default(now()) @map("created_at")
 
   comment PostComment @relation(fields: [commentId], references: [id], onDelete: Cascade)

@@ -121,7 +121,7 @@ export function MmrChart({ points }: { points: { after: number; at: string; type
 }
 
 /** 아이콘 (외부 의존 없이 SVG) */
-export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload' | 'chat' | 'menu' | 'list' | 'bell' | 'heart' | 'chart'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload' | 'chat' | 'menu' | 'list' | 'bell' | 'heart' | 'chart' | 'thumbdown'; size?: number }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (name) {
     case 'home':
@@ -153,6 +153,8 @@ export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' 
           <circle cx="4" cy="18" r="1" />
         </svg>
       );
+    case 'thumbdown':
+      return <svg {...p}><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9A2 2 0 0 0 4.3 15zM17 2h2.7A2.3 2.3 0 0 1 22 4.3v6.4a2.3 2.3 0 0 1-2.3 2.3H17" /></svg>;
     case 'chart':
       return <svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
     case 'heart':

@@ -10,18 +10,27 @@ import RichEditor from '../components/RichEditor';
 import { askConfirm, askText } from '../dialog';
 
 /** 좋아요 버튼: 누를 때마다 켜고 끔, 화면은 바로 바꾸고 서버 결과로 맞춤 */
-function LikeButton({ url, liked: l0, likes: n0, small }: { url: string; liked: boolean; likes: number; small?: boolean }) {
+type Reaction = { liked: boolean; disliked: boolean; likes: number; dislikes: number };
+/** 좋아요·싫어요: 같은 걸 다시 누르면 취소, 다른 걸 누르면 바뀜. 화면은 바로 바꾸고 서버 결과로 맞춤 */
+function Reactions({ base, init, small }: { base: string; init: Reaction; small?: boolean }) {
   const toast = useToast();
-  const [s, setS] = useState({ liked: !!l0, likes: n0 || 0 });
+  const [s, setS] = useState<Reaction>({ liked: !!init.liked, disliked: !!init.disliked, likes: init.likes || 0, dislikes: init.dislikes || 0 });
   const [busy, setBusy] = useState(false);
-  const toggle = async () => {
+  const press = async (kind: 'like' | 'dislike') => {
     if (busy) return;
     const prev = s;
-    setS({ liked: !s.liked, likes: s.likes + (s.liked ? -1 : 1) });
+    const next = { ...s };
+    if (kind === 'like') {
+      if (s.liked) { next.liked = false; next.likes--; }
+      else { next.liked = true; next.likes++; if (s.disliked) { next.disliked = false; next.dislikes--; } }
+    } else {
+      if (s.disliked) { next.disliked = false; next.dislikes--; }
+      else { next.disliked = true; next.dislikes++; if (s.liked) { next.liked = false; next.likes--; } }
+    }
+    setS(next);
     setBusy(true);
     try {
-      const r = await post<{ liked: boolean; likes: number }>(url);
-      setS(r);
+      setS(await post<Reaction>(`${base}/${kind}`));
     } catch (e) {
       setS(prev);
       toast.error((e as Error).message);
@@ -29,11 +38,18 @@ function LikeButton({ url, liked: l0, likes: n0, small }: { url: string; liked: 
       setBusy(false);
     }
   };
+  const size = small ? 14 : 18;
   return (
-    <button type="button" className={`like-btn${small ? ' small' : ''}${s.liked ? ' on' : ''}`} onClick={toggle} aria-pressed={s.liked} aria-label="좋아요">
-      <Icon name="heart" size={small ? 14 : 18} />
-      <span>{small ? (s.likes > 0 ? s.likes : '좋아요') : `좋아요 ${s.likes}`}</span>
-    </button>
+    <>
+      <button type="button" className={`like-btn${small ? ' small' : ''}${s.liked ? ' on' : ''}`} onClick={() => press('like')} aria-pressed={s.liked} aria-label="좋아요">
+        <Icon name="heart" size={size} />
+        <span>{small ? (s.likes > 0 ? s.likes : '좋아요') : `좋아요 ${s.likes}`}</span>
+      </button>
+      <button type="button" className={`like-btn dislike${small ? ' small' : ''}${s.disliked ? ' on' : ''}`} onClick={() => press('dislike')} aria-pressed={s.disliked} aria-label="싫어요">
+        <Icon name="thumbdown" size={size} />
+        <span>{small ? (s.dislikes > 0 ? s.dislikes : '싫어요') : `싫어요 ${s.dislikes}`}</span>
+      </button>
+    </>
   );
 }
 
@@ -210,7 +226,7 @@ function Comment({ c, postId, reply, busy, run, top }: { c: any; postId: string;
           </div>
           <div className="comment-body">{c.body}</div>
           <div className="comment-actions">
-            <LikeButton key={c.id} url={`/comments/${c.id}/like`} liked={c.liked} likes={c.likes} small />
+            <Reactions key={c.id} base={`/comments/${c.id}`} init={c} small />
             <button type="button" onClick={() => setMode(mode === 'reply' ? '' : 'reply')}>답글</button>
             {c.canEdit && <button type="button" onClick={() => setMode('edit')}>수정</button>}
             {c.canEdit && (
@@ -280,7 +296,7 @@ export function PostDetailPage() {
           </div>
           <div className="notice-body rich" dangerouslySetInnerHTML={{ __html: p.body }} />
           <div className="post-like-row">
-            <LikeButton key={p.id} url={`/posts/${p.id}/like`} liked={p.liked} likes={p.likes} />
+            <Reactions key={p.id} base={`/posts/${p.id}`} init={p} />
           </div>
           {p.canEdit && (
             <div className="btn-row notice-actions">
