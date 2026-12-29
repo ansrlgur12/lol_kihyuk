@@ -18,7 +18,7 @@ async function main() {
     return;
   }
   const prisma = new PrismaClient();
-  const users = await prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: { id: 'asc' }, select: { riotGameName: true, riotTagLine: true, riotPuuid: true } });
+  const users = await prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false }, orderBy: { id: 'asc' }, select: { riotGameName: true, riotTagLine: true, riotPuuid: true } });
   for (const u of users) {
     const name = `${u.riotGameName}#${u.riotTagLine}`;
     const acc = await riot(config.riot.region, `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(u.riotGameName)}/${encodeURIComponent(u.riotTagLine)}`);

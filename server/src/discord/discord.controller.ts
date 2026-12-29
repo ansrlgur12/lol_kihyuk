@@ -70,7 +70,7 @@ export class DiscordController {
   private async ranked() {
     const rec = await this.stats.riftRecords();
     const r = (id: bigint) => rec.get(id.toString()) ?? { games: 0, wins: 0 };
-    const users = (await this.prisma.user.findMany({ where: { status: 'ACTIVE' } })).sort((a, b) => b.mmr - a.mmr || r(b.id).wins - r(a.id).wins || Number(a.id - b.id));
+    const users = (await this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false } })).sort((a, b) => b.mmr - a.mmr || r(b.id).wins - r(a.id).wins || Number(a.id - b.id));
     return { users: users.filter((u) => r(u.id).games >= config.rankingMinGames), r };
   }
 
@@ -93,7 +93,7 @@ export class DiscordController {
     const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
     const want = norm(q);
     if (!want) return { content: '라이엇 ID를 적어 주세요. 예: /전적 이름#태그', flags: 64 };
-    const all = await this.prisma.user.findMany({ where: { status: 'ACTIVE' } });
+    const all = await this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false } });
     const exact = all.filter((u) => norm(`${u.riotGameName}#${u.riotTagLine}`) === want || norm(u.riotGameName) === want);
     const list = exact.length ? exact : all.filter((u) => norm(`${u.riotGameName}#${u.riotTagLine}`).includes(want));
     if (!list.length) return { content: `"${q}" 회원을 찾지 못했어요.`, flags: 64 };

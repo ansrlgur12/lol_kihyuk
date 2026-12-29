@@ -104,7 +104,7 @@ export class ResultsService {
     const hash = createHash('sha256').update(file).digest('hex');
     const used = await this.prisma.match.findFirst({ where: { replayHash: hash }, select: { id: true, title: true } });
 
-    const members = await this.prisma.user.findMany({ where: { status: 'ACTIVE' } });
+    const members = await this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false } });
     const byPuuid = new Map(members.filter((u) => u.riotPuuid).map((u) => [u.riotPuuid!, u]));
     const byId = new Map(members.map((u) => [riotIdKey(u.riotGameName, u.riotTagLine), u]));
     const sideTeam = (side: number) => (side === 200 ? 'RED' : 'BLUE') as Team;
@@ -464,7 +464,7 @@ export class ResultsService {
     });
     // 게스트 중 이미 승인된 회원(그 방에 신청만 안 한 경우)은 바로 전적에 붙인다
     if (pv.replayGuests?.length) {
-      const members = await this.prisma.user.findMany({ where: { status: 'ACTIVE' } });
+      const members = await this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false } });
       for (const g of pv.replayGuests as any[]) {
         const key = g.gameName ? riotIdKey(g.gameName, g.tagLine) : null;
         const u = members.find((x) => (g.puuid && x.riotPuuid === g.puuid) || (key && riotIdKey(x.riotGameName, x.riotTagLine) === key));

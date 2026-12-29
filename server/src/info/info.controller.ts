@@ -67,7 +67,7 @@ export class InfoController {
         where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null, kind: { not: 'PARTY' }, participants: { some: { userId: me.id, entryStatus: { in: ['JOINED', 'WAITING'] } } } },
         orderBy: { scheduledAt: 'asc' },
       }),
-      this.prisma.user.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.user.count({ where: { status: 'ACTIVE', isBot: false } }),
       this.prisma.match.count({ where: { status: 'COMPLETED', winnerTeam: { not: null }, mapType: 'SUMMONERS_RIFT' } }),
       // 인원 모집: 참가 신청 중인 내전 + 5인 모집(자유랭크·칼바람, 시작 시간이 6시간 넘게 지나지 않은 방)
       this.prisma.match.findMany({
@@ -113,7 +113,7 @@ export class InfoController {
     const w = new Map(wins.map((r) => [r.userId.toString(), r._count._all]));
     const ids = [...g.entries()].filter(([, n]) => n >= config.rankingMinGames).map(([id]) => BigInt(id));
     if (!ids.length) return [];
-    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', id: { in: ids } }, select: { id: true, nickname: true, mmr: true } });
+    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false, id: { in: ids } }, select: { id: true, nickname: true, mmr: true } });
     return users
       .map((u) => ({ id: u.id.toString(), nickname: u.nickname, mmr: u.mmr, games: g.get(u.id.toString()) ?? 0, wins: w.get(u.id.toString()) ?? 0 }))
       .sort((a, b) => b.mmr - a.mmr || b.wins - a.wins)
@@ -138,7 +138,7 @@ export class InfoController {
   }
 
   private async liveMembers() {
-    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', riotPuuid: { not: null } }, select: { id: true, nickname: true, riotPuuid: true } });
+    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false, riotPuuid: { not: null } }, select: { id: true, nickname: true, riotPuuid: true } });
     const out: any[] = [];
     for (const u of users) {
       const c = await this.cache.read<any>(`spectator:${u.riotPuuid}`);

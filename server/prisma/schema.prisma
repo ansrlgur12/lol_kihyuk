@@ -121,6 +121,8 @@ model User {
   profileIconId Int?       @map("profile_icon_id")
   status        UserStatus @default(PENDING)
   role          Role       @default(MEMBER)
+  // 운영 봇 계정(JUYEOP#LOL): 멤버 목록·랭킹·라이엇 갱신·통계에서 빠짐
+  isBot         Boolean    @default(false) @map("is_bot")
   mmr           Int        @default(1000)
   games         Int        @default(0)
   wins          Int        @default(0)

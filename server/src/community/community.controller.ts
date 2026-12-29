@@ -50,12 +50,11 @@ const big = (id: string, what = '글') => {
   return BigInt(id);
 };
 
-// 운영 계정 JUYEOP#LOL(로그인 불가, DB로 글·댓글 작성)은 롤 아이콘 대신 'L' 이미지
-const BOT_NICKNAME = 'JUYEOP#LOL';
+// 운영 봇 계정(JUYEOP#LOL)은 롤 아이콘 대신 'L' 이미지
 const author = (u: any) =>
-  u ? { id: u.id.toString(), nickname: u.nickname, profileIcon: u.nickname === BOT_NICKNAME ? '/bot-l.svg' : profileIconUrl(u.profileIconId) } : null;
+  u ? { id: u.id.toString(), nickname: u.nickname, profileIcon: u.isBot ? '/bot-l.svg' : profileIconUrl(u.profileIconId) } : null;
 const isEmpty = (html: string) => !html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
-const authorSelect = { select: { id: true, nickname: true, profileIconId: true } };
+const authorSelect = { select: { id: true, nickname: true, profileIconId: true, isBot: true } };
 
 /** 커뮤니티: 승인된 회원 누구나 글·댓글·대댓글. 수정·삭제는 작성자와 관리자만 */
 @Controller('posts')

@@ -34,7 +34,7 @@ export class MembersController {
     // 판수·승패·최소 판수는 협곡 내전만 센다 (칼바람 제외)
     const rec = await this.stats.riftRecords();
     const r = (u: User) => rec.get(u.id.toString()) ?? { games: 0, wins: 0 };
-    const users = (await this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: [{ mmr: 'desc' }, { id: 'asc' }] })).sort(
+    const users = (await this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false }, orderBy: [{ mmr: 'desc' }, { id: 'asc' }] })).sort(
       (a, b) => b.mmr - a.mmr || r(b).wins - r(a).wins || Number(a.id - b.id),
     );
     const qualified = users.filter((u) => r(u).games >= config.rankingMinGames);
@@ -63,7 +63,7 @@ export class MembersController {
   async list() {
     // 승패는 협곡 내전만 센다 (칼바람 제외)
     const [users, rec] = await Promise.all([
-      this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: { riotGameName: 'asc' } }),
+      this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false }, orderBy: { riotGameName: 'asc' } }),
       this.stats.riftRecords(),
     ]);
     return users.map((u) => this.stats.withRiftRecord(publicUser(u), rec));
@@ -155,7 +155,7 @@ export class MembersController {
       this.stats.memberStats(u.id),
       this.prisma.mmrHistory.findMany({ where: { userId: u.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { match: { select: { title: true, mapType: true } } } }),
       this.stats.riftRecords(),
-      this.prisma.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true, mmr: true } }),
+      this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false }, select: { id: true, mmr: true } }),
     ]);
     // 레이팅 추이에는 칼바람 경기를 넣지 않는다
     const history = allHistory.filter((h) => !(h.type === 'MATCH' && h.match?.mapType === 'HOWLING_ABYSS'));

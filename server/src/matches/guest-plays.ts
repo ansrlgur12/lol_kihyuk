@@ -82,7 +82,7 @@ export async function claimGuestPlays(db: Db, user: ClaimUser) {
 
 /** 모든 활동 회원에게 아직 안 붙은 게스트 기록을 붙인다 (서버 시작·매일 새벽) */
 export async function claimAllGuestPlays(db: PrismaClient) {
-  const users = await db.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true, riotPuuid: true, riotGameName: true, riotTagLine: true, mainPosition: true } });
+  const users = await db.user.findMany({ where: { status: 'ACTIVE', isBot: false }, select: { id: true, riotPuuid: true, riotGameName: true, riotTagLine: true, mainPosition: true } });
   let n = 0;
   for (const u of users) n += await db.$transaction((tx) => claimGuestPlays(tx, u));
   return n;
