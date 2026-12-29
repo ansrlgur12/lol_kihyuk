@@ -742,6 +742,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 /* 커뮤니티 */
 .post-author { display: inline-flex; align-items: center; gap: 5px; color: inherit; font-weight: 600; }
 .post-author img { border-radius: 50%; }
+.post-author-noimg { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #e9ebf0; }
 .post-count { color: var(--primary); font-weight: 700; }
 .pager { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
 .pager button { min-width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
@@ -769,6 +770,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .like-btn.dislike:not(.small).on { border-color: #b9d3f5; background: var(--blue-soft); }
 @media (hover: hover) { .like-btn:not(.small):hover { border-color: #f3b6b8; color: #e5484d; } .like-btn.dislike:not(.small):hover { border-color: #b9d3f5; color: var(--blue); } }
 .comment .comment-box { margin: 8px 0 0; }
+/* 댓글 내용·버튼은 프로필 사진 오른쪽(닉네임 시작)에 맞춤 */
+.comment > .comment-body, .comment > .comment-actions, .comment > .comment-box { margin-left: 35px; }
 .login-opts { display: flex; gap: 18px; }
 
 /* 화면 안 확인 창 */

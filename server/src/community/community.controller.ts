@@ -89,7 +89,7 @@ export class CommunityController {
 
   @Get()
   async list(@Query('page') page?: string, @Query('q') q?: string) {
-    const take = 20;
+    const take = 10;
     const p = Math.max(1, Math.floor(Number(page) || 1));
     const where = q?.trim() ? { title: { contains: q.trim() } } : {};
     const [total, list] = await Promise.all([
@@ -102,6 +102,9 @@ export class CommunityController {
         include: { author: authorSelect, _count: { select: { comments: { where: { deletedAt: null } }, likes: { where: { value: 1 } } } } },
       }),
     ]);
+    // 목록에 좋아요·싫어요 수
+    const reacts = await this.prisma.postLike.groupBy({ by: ['postId', 'value'], where: { postId: { in: list.map((x) => x.id) } }, _count: { _all: true } });
+    const rc = (id: bigint, v: number) => reacts.find((r) => r.postId === id && r.value === v)?._count._all ?? 0;
     return {
       page: p,
       pages: Math.max(1, Math.ceil(total / take)),
@@ -111,7 +114,8 @@ export class CommunityController {
         title: x.title,
         views: x.views,
         comments: x._count.comments,
-        likes: x._count.likes,
+        likes: rc(x.id, 1),
+        dislikes: rc(x.id, -1),
         author: author(x.author),
         createdAt: x.createdAt,
         updatedAt: x.updatedAt,

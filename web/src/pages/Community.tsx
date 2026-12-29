@@ -54,10 +54,10 @@ function Reactions({ base, init, small }: { base: string; init: Reaction; small?
 }
 
 function Author({ a }: { a: any }) {
-  if (!a) return <span className="muted">탈퇴한 회원</span>;
+  if (!a) return <span className="post-author muted"><span className="post-author-noimg" />탈퇴한 회원</span>;
   return (
     <Link to={`/members/${a.id}`} className="post-author">
-      {a.profileIcon ? <img src={a.profileIcon} alt="" width={28} height={28} /> : null}
+      {a.profileIcon ? <img src={a.profileIcon} alt="" width={28} height={28} /> : <span className="post-author-noimg" />}
       <span className="pii">{a.nickname}</span>
     </Link>
   );
@@ -158,7 +158,7 @@ export function CommunityPage() {
                   </span>
                   <span className="post-meta muted">
                     <span>{dateOnly(p.createdAt)}</span>
-                    <span>조회 {p.views}{p.likes > 0 ? ` · 좋아요 ${p.likes}` : ''}</span>
+                    <span>조회 {p.views} · ❤️ {p.likes ?? 0} · 👎 {p.dislikes ?? 0}</span>
                   </span>
                 </Link>
               ))}
@@ -166,7 +166,7 @@ export function CommunityPage() {
           ) : (
             <Empty>{q ? '찾는 글이 없어요.' : '아직 글이 없어요.'}</Empty>
           )}
-          {data?.pages > 1 && (
+          {data?.pages >= 1 && (
             <div className="pager">
               {Array.from({ length: data.pages }, (_, i) => i + 1).map((n) => (
                 <button key={n} className={n === page ? 'active' : ''} onClick={() => setSp({ ...(q ? { q } : {}), page: String(n) })}>
