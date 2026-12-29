@@ -1037,10 +1037,24 @@ img.img-broken { background-color: rgba(0, 0, 0, 0.08); }
 .cs-table .pc-only { display: none; }
 .cs-bar { width: 100%; height: 5px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
 .cs-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; }
-.cs-top { min-width: 0; }
-.cs-top a { display: block; color: var(--text); font-weight: 600; }
+.cs-click { cursor: pointer; }
+.cs-click.open { background: var(--surface2); border-bottom-color: transparent; }
+@media (hover: hover) { .cs-click:hover { background: var(--surface2); } }
+.cs-chev { flex: none; width: 7px; height: 7px; margin-left: -2px; border-right: 1.6px solid #a3a9b8; border-bottom: 1.6px solid #a3a9b8; transform: rotate(45deg) translateY(-2px); transition: transform 0.15s; }
+.cs-click.open .cs-chev { transform: rotate(-135deg) translateY(-1px); }
+.cs-plays { background: var(--surface2); border-bottom: 1px solid var(--line); padding: 2px 8px 8px; max-height: 320px; overflow-y: auto; }
+.cs-play { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 52px; align-items: center; gap: 8px; min-height: 38px; padding: 4px 4px; border-top: 1px solid var(--line); color: var(--text); font-size: 13px; }
+.cs-play:first-child { border-top: 0; }
+.cs-play-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 600; }
+.cs-play-kda { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-play-date { text-align: right; font-size: 12px; white-space: nowrap; }
+.cs-res { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+.cs-res.win { background: var(--blue-soft); color: var(--blue); }
+.cs-res.lose { background: var(--red-soft); color: var(--red); }
 @media (min-width: 760px) {
-  .cs-row { grid-template-columns: 30px minmax(160px, 1fr) 64px 130px 96px 64px 180px; gap: 14px; padding: 8px 6px; font-size: 14px; }
+  .cs-row { grid-template-columns: 30px minmax(160px, 1fr) 72px 150px 104px 72px; gap: 14px; padding: 8px 6px; font-size: 14px; }
+  .cs-plays { padding: 2px 16px 10px 50px; }
+  .cs-play { grid-template-columns: 28px minmax(0, 1fr) 120px 90px; font-size: 13.5px; }
   .cs-table .pc-only { display: block; }
   .cs-table .m-only { display: none; }
   .cs-winRate { flex-direction: row; align-items: center; gap: 10px; }

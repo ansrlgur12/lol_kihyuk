@@ -190,8 +190,8 @@ export class InfoController {
       [...rows.values()]
         .sort((x, y) => y.games - x.games || y.wins / y.games - x.wins / x.games)
         .map(async (r) => {
-          const top = [...r.players.values()].sort((x, y) => y.games - x.games || y.wins - x.wins)[0] || null;
           return {
+            championKey: r.championKey,
             champion: await this.dd.champion(r.championKey),
             games: r.games,
             wins: r.wins,
@@ -199,11 +199,49 @@ export class InfoController {
             pickRate: matchCount ? Math.round((r.games / matchCount) * 1000) / 10 : 0,
             kda: r.d ? Math.round(((r.k + r.a) / r.d) * 100) / 100 : null,
             avg: { k: Math.round((r.k / r.games) * 10) / 10, d: Math.round((r.d / r.games) * 10) / 10, a: Math.round((r.a / r.games) * 10) / 10 },
-            top: top ? { id: top.id, nickname: top.nickname, games: top.games } : null,
           };
         }),
     );
     return { lane, matches: matchCount, champions: list };
+  }
+
+  /** 챔피언 통계에서 챔피언을 누르면: 그 챔피언을 누가 언제 했는지 (최신순) */
+  @Get('champion-stats/plays')
+  async championPlays(@Query('champion') champ?: string, @Query('lane') laneQ?: string) {
+    const key = String(champ || '').slice(0, 40);
+    if (!key) return { plays: [] };
+    const lane = (LANES as readonly string[]).includes(String(laneQ)) ? String(laneQ) : 'ALL';
+    const rift = { status: 'COMPLETED' as const, mapType: { not: 'HOWLING_ABYSS' as const } };
+    const matchSel = { select: { id: true, completedAt: true, scheduledAt: true } };
+    const [parts, guests] = await Promise.all([
+      this.prisma.matchParticipant.findMany({
+        where: { result: { not: null }, championKey: key, match: rift },
+        select: { result: true, riotPosition: true, position: true, kills: true, deaths: true, assists: true, user: { select: { id: true, nickname: true } }, match: matchSel },
+      }),
+      this.prisma.guestPlay.findMany({
+        where: { claimedById: null, championKey: key, match: rift },
+        select: { win: true, riotPosition: true, kills: true, deaths: true, assists: true, gameName: true, tagLine: true, match: matchSel },
+      }),
+    ]);
+    const plays = [
+      ...parts.map((p) => ({
+        lane: riotTeamPositionToLane(p.riotPosition) ?? (p.position && p.position !== 'FILL' ? p.position : null),
+        win: p.result === 'WIN',
+        k: p.kills, d: p.deaths, a: p.assists,
+        name: p.user.nickname, memberId: p.user.id.toString(), guest: false,
+        matchId: p.match.id.toString(), at: p.match.completedAt ?? p.match.scheduledAt,
+      })),
+      ...guests.map((g) => ({
+        lane: riotTeamPositionToLane(g.riotPosition),
+        win: g.win,
+        k: g.kills, d: g.deaths, a: g.assists,
+        name: g.gameName ? `${g.gameName}${g.tagLine ? '#' + g.tagLine : ''}` : '게스트', memberId: null, guest: true,
+        matchId: g.match.id.toString(), at: g.match.completedAt ?? g.match.scheduledAt,
+      })),
+    ]
+      .filter((x) => lane === 'ALL' || x.lane === lane)
+      .sort((a, b) => new Date(b.at as any).getTime() - new Date(a.at as any).getTime());
+    return { plays };
   }
 
   /** 챔피언 목록 (화면에서 초상화·이름 찾기용) */

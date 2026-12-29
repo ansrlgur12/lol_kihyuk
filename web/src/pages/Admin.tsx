@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { post, upload } from '../api';
 import { useAuth } from '../auth';
 import { useToast } from '../toast';
@@ -12,7 +12,13 @@ import { askConfirm, askText } from '../dialog';
 type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'history' | 'system';
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<Tab>('pending');
+  // 알림을 누르면 /admin?tab=pending·riotid·peak 로 와서 그 탭을 연다
+  const [sp] = useSearchParams();
+  const fromUrl = (t: string | null): Tab => (['pending', 'members', 'riotid', 'peak', 'history', 'system'].includes(t || '') ? (t as Tab) : 'pending');
+  const [tab, setTab] = useState<Tab>(() => fromUrl(sp.get('tab')));
+  useEffect(() => {
+    if (sp.get('tab')) setTab(fromUrl(sp.get('tab')));
+  }, [sp]);
   const summary = useFetch<any>('/admin/summary');
   const s = summary.data;
   return (

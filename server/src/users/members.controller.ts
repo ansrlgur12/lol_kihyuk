@@ -6,6 +6,7 @@ import { config } from '../common/config';
 import { parseRiotId, publicUser, riotIdOf, selfUser } from '../common/serialize';
 import { POSITIONS } from '../domain/positions';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from '../push/push.service';
 import { RiotService } from '../riot/riot.service';
 import { StatsService } from './stats.service';
 import { PeakTierDto, peakTierData } from '../auth/auth.dto';
@@ -26,7 +27,7 @@ class RiotIdChangeDto {
 
 @Controller()
 export class MembersController {
-  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly stats: StatsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly stats: StatsService, private readonly push: PushService) {}
 
   @Get('ranking')
   async ranking() {
@@ -125,6 +126,7 @@ export class MembersController {
     const r = await this.prisma.nicknameRequest.create({
       data: { userId: user.id, oldNickname: riotIdOf(user), newNickname: `${gameName}#${tagLine}` },
     });
+    this.push.adminRequest('라이엇 ID 변경 신청', `${r.oldNickname} → ${r.newNickname}`, 'riotid');
     return { id: r.id.toString(), newNickname: r.newNickname };
   }
 
@@ -141,6 +143,7 @@ export class MembersController {
     const r = await this.prisma.peakTierRequest.create({
       data: { userId: user.id, oldTier: user.peakTier, oldRank: user.peakRank, oldLp: user.peakLp, ...peak },
     });
+    this.push.adminRequest('최고 티어 변경 신청', riotIdOf(user), 'peak');
     return { id: r.id.toString() };
   }
 

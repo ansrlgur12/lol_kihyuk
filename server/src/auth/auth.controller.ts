@@ -6,6 +6,8 @@ import { AllowPending, CurrentUser, Public } from '../common/auth';
 import { SimpleRateLimiter } from '../common/rate-limit';
 import { parseRiotId, selfUser } from '../common/serialize';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from '../push/push.service';
+import { POSITION_LABEL } from '../domain/positions';
 import { RiotService } from '../riot/riot.service';
 import { DdragonService } from '../riot/ddragon.service';
 import { initialMmrOfUser } from '../domain/mmr';
@@ -26,7 +28,7 @@ function save(req: Request): Promise<void> {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly dd: DdragonService) {}
+  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly dd: DdragonService, private readonly push: PushService) {}
 
   /** 가입 화면에서 라이엇 ID를 미리 조회해 티어와 초기 내전MMR을 보여 준다. */
   @Public()
@@ -111,6 +113,7 @@ export class AuthController {
         consentVersion: CONSENT_VERSION,
       },
     });
+    this.push.adminRequest('가입 신청', `${user.nickname} · 주 ${POSITION_LABEL[user.mainPosition as keyof typeof POSITION_LABEL] ?? user.mainPosition}`, 'pending');
     await regenerate(req);
     req.session.userId = user.id.toString();
     await save(req);

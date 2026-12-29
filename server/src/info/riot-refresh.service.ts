@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { config } from '../common/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from '../push/push.service';
 import { RiotCacheService } from '../riot/riot-cache.service';
 import { RiotService } from '../riot/riot.service';
 import { RiotApiError } from '../riot/riot-api.client';
@@ -14,7 +15,7 @@ export class RiotRefreshService implements OnApplicationBootstrap {
   private liveCursor = 0;
   private running = false;
 
-  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly cache: RiotCacheService) {}
+  constructor(private readonly prisma: PrismaService, private readonly riot: RiotService, private readonly cache: RiotCacheService, private readonly push: PushService) {}
 
   /** 서버를 켤 때 프로필 아이콘이 비어 있는 회원만 채운다 (한 번) */
   onApplicationBootstrap() {
@@ -160,6 +161,7 @@ export class RiotRefreshService implements OnApplicationBootstrap {
             await this.prisma.nicknameRequest.create({
               data: { userId: u.id, oldNickname: `${u.riotGameName}#${u.riotTagLine}`, newNickname: `${acc.gameName}#${acc.tagLine}` },
             });
+            this.push.adminRequest('라이엇 ID 변경 신청', `${u.riotGameName}#${u.riotTagLine} → ${acc.gameName}#${acc.tagLine}`, 'riotid');
           }
         }
         await this.prisma.user.update({ where: { id: u.id }, data });

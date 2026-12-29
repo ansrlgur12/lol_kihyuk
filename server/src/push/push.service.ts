@@ -53,13 +53,29 @@ export class PushService {
     const subs = await this.prisma.pushSubscription.findMany({
       where: { userId: { not: m.createdById }, user: { status: 'ACTIVE' } },
     });
-    if (!subs.length) return;
-    const payload = JSON.stringify({
+    const payload = {
       title: `[${roomLabel(m)}] ${m.title}`,
       body: `${m.startWhenFull ? '모바시' : kstText(m.scheduledAt)} · 방장 ${m.createdBy.nickname}`,
       url: `/matches/${m.id}`,
       tag: `match-${m.id}`,
-    });
+    };
+    const sent = await this.sendTo(subs, payload);
+    this.log.log(`모집 알림 ${sent}/${subs.length}건 보냄: ${m.title}`);
+  }
+
+  /** 가입·변경 신청 알림: 관리자에게만 */
+  adminRequest(title: string, body: string, tab: 'pending' | 'riotid' | 'peak') {
+    if (!this.ready) return;
+    (async () => {
+      const subs = await this.prisma.pushSubscription.findMany({ where: { user: { role: 'ADMIN', status: 'ACTIVE' } } });
+      const sent = await this.sendTo(subs, { title, body, url: `/admin?tab=${tab}`, tag: `admin-${tab}` });
+      this.log.log(`관리자 알림 ${sent}/${subs.length}건 보냄: ${title}`);
+    })().catch((e) => this.log.warn(`관리자 알림 실패: ${(e as Error).message}`));
+  }
+
+  private async sendTo(subs: { id: bigint; endpoint: string; p256dh: string; auth: string }[], data: { title: string; body: string; url: string; tag: string }) {
+    if (!subs.length) return 0;
+    const payload = JSON.stringify(data);
     let sent = 0;
     await Promise.all(
       subs.map(async (s) => {
@@ -73,6 +89,6 @@ export class PushService {
         }
       }),
     );
-    this.log.log(`모집 알림 ${sent}/${subs.length}건 보냄: ${m.title}`);
+    return sent;
   }
 }
