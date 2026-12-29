@@ -1,7 +1,8 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import { CurrentUser, Public } from '../common/auth';
 import { verdict } from '../domain/patch-notes';
+import { LANES, riotTeamPositionToLane } from '../domain/positions';
 import { PatchNotesService } from './patch-notes.service';
 import { RiotRefreshService } from './riot-refresh.service';
 import { config } from '../common/config';
@@ -147,6 +148,62 @@ export class InfoController {
       }
     }
     return out;
+  }
+
+  /** 클랜 챔피언 통계: 협곡 내전(게스트 포함) 챔피언별 판수·승률·픽률·KDA, 전체 또는 라인별 */
+  @Get('champion-stats')
+  async championStats(@Query('lane') laneQ?: string) {
+    const lane = (LANES as readonly string[]).includes(String(laneQ)) ? String(laneQ) : 'ALL';
+    const rift = { status: 'COMPLETED' as const, mapType: { not: 'HOWLING_ABYSS' as const } };
+    const [parts, guests, matchCount] = await Promise.all([
+      this.prisma.matchParticipant.findMany({
+        where: { result: { not: null }, championKey: { not: null }, match: rift },
+        select: { matchId: true, userId: true, result: true, championKey: true, riotPosition: true, position: true, kills: true, deaths: true, assists: true, user: { select: { nickname: true } } },
+      }),
+      this.prisma.guestPlay.findMany({
+        where: { claimedById: null, championKey: { not: null }, match: rift },
+        select: { matchId: true, win: true, championKey: true, riotPosition: true, kills: true, deaths: true, assists: true },
+      }),
+      this.prisma.match.count({ where: { ...rift, OR: [{ participants: { some: { result: { not: null } } } }, { guestPlays: { some: {} } }] } }),
+    ]);
+    type Row = { championKey: string; games: number; wins: number; k: number; d: number; a: number; players: Map<string, { id: string; nickname: string; games: number; wins: number }> };
+    const rows = new Map<string, Row>();
+    const add = (key: string, laneOf: string | null, win: boolean, k: number | null, d: number | null, a: number | null, who?: { id: string; nickname: string }) => {
+      if (lane !== 'ALL' && laneOf !== lane) return;
+      const r = rows.get(key) || { championKey: key, games: 0, wins: 0, k: 0, d: 0, a: 0, players: new Map() };
+      r.games++;
+      if (win) r.wins++;
+      r.k += k || 0;
+      r.d += d || 0;
+      r.a += a || 0;
+      if (who) {
+        const p = r.players.get(who.id) || { ...who, games: 0, wins: 0 };
+        p.games++;
+        if (win) p.wins++;
+        r.players.set(who.id, p);
+      }
+      rows.set(key, r);
+    };
+    for (const p of parts) add(p.championKey!, riotTeamPositionToLane(p.riotPosition) ?? (p.position && p.position !== 'FILL' ? p.position : null), p.result === 'WIN', p.kills, p.deaths, p.assists, { id: p.userId.toString(), nickname: p.user.nickname });
+    for (const g of guests) add(g.championKey!, riotTeamPositionToLane(g.riotPosition), g.win, g.kills, g.deaths, g.assists);
+    const list = await Promise.all(
+      [...rows.values()]
+        .sort((x, y) => y.games - x.games || y.wins / y.games - x.wins / x.games)
+        .map(async (r) => {
+          const top = [...r.players.values()].sort((x, y) => y.games - x.games || y.wins - x.wins)[0] || null;
+          return {
+            champion: await this.dd.champion(r.championKey),
+            games: r.games,
+            wins: r.wins,
+            winRate: Math.round((r.wins / r.games) * 1000) / 10,
+            pickRate: matchCount ? Math.round((r.games / matchCount) * 1000) / 10 : 0,
+            kda: r.d ? Math.round(((r.k + r.a) / r.d) * 100) / 100 : null,
+            avg: { k: Math.round((r.k / r.games) * 10) / 10, d: Math.round((r.d / r.games) * 10) / 10, a: Math.round((r.a / r.games) * 10) / 10 },
+            top: top ? { id: top.id, nickname: top.nickname, games: top.games } : null,
+          };
+        }),
+    );
+    return { lane, matches: matchCount, champions: list };
   }
 
   /** 챔피언 목록 (화면에서 초상화·이름 찾기용) */
