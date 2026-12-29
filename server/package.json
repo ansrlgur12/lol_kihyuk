@@ -17,6 +17,7 @@
     "discord:register": "node dist/scripts/discord-register.js",
     "push:keys": "node dist/scripts/push-keys.js",
     "fix:unranked": "node dist/scripts/fix-unranked-500.js",
+    "set:initial": "node dist/scripts/set-initial.js",
     "postinstall": "prisma generate"
   },
   "engines": {

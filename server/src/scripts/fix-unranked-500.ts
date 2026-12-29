@@ -33,7 +33,8 @@ async function main() {
       const key = MARK + u.id.toString();
       if (await prisma.riotCache.findUnique({ where: { cacheKey: key } })) continue;
       const peak = { tier: u.peakTier, rank: u.peakRank, lp: u.peakLp };
-      const shift = blendedInitialMmr({ tier: null }, peak) - oldBlend(peak);
+      // 예전 규칙(1000점 기준) 점수로 승인된 회원만 옮긴다. 새 규칙(500점)으로 이미 승인된 회원은 그대로 둔다
+      const shift = h.mmrAfter === oldBlend(peak) ? blendedInitialMmr({ tier: null }, peak) - oldBlend(peak) : 0;
       await prisma.$transaction(async (tx) => {
         if (shift !== 0) {
           await tx.$executeRaw`UPDATE mmr_history SET mmr_before = mmr_before + ${shift}, mmr_after = mmr_after + ${shift} WHERE user_id = ${u.id}`;
