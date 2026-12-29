@@ -706,7 +706,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 @container (max-width: 450px) {
   .ptags .t-long { display: none; }
   .ptags .t-short { display: inline; }
-  .ptags .pt-tier { width: 7.6em; }
+  .ptags .pt-tiers { gap: 6px; }
+  .ptags .pt-tier { width: 6.8em; }
 }
 /* 모바일 카드: 포지션 한 줄, 현재·최고 티어 한 줄 (모든 카드 같은 모양) */
 @media (max-width: 759px) {

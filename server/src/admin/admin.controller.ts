@@ -60,7 +60,8 @@ export class AdminController {
   // ---------- 가입 승인 ----------
   @Get('users')
   async users(@Query('status') status?: string) {
-    const where = status && STATUSES.includes(status as UserStatus) ? { status: status as UserStatus } : {};
+    // 커뮤니티 봇 계정은 관리자 명단에도 안 보이게
+    const where = { isBot: false, ...(status && STATUSES.includes(status as UserStatus) ? { status: status as UserStatus } : {}) };
     const [list, rec] = await Promise.all([
       this.prisma.user.findMany({ where, orderBy: [{ status: 'asc' }, { createdAt: 'desc' }] }),
       this.stats.riftRecords(),
