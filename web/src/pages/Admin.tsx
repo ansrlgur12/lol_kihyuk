@@ -184,7 +184,7 @@ function Pending({ onChange }: { onChange: () => void }) {
               </button>
             </div>
             <div className="row tight" style={{ marginTop: 4 }}>
-              <span className="muted tiny">현재 티어 기준 {u.mmr}점{u.tierStatus !== 'RANKED' ? ' (언랭·조회 실패는 1000점)' : ''}</span>
+              <span className="muted tiny">현재 티어 기준 {u.mmr}점{u.tierStatus !== 'RANKED' ? ' (언랭·조회 실패는 500점)' : ''}</span>
               {u.peakInitialMmr !== null && u.peakInitialMmr !== undefined && (
                 <button className="expand-btn" style={{ padding: 0 }} onClick={() => setMmr({ ...mmr, [u.id]: String(u.peakInitialMmr) })}>
                   · 최고 티어 기준 {u.peakInitialMmr}점 적용

@@ -68,12 +68,6 @@ export default function MembersPage() {
                   <span className="mmr">{u.mmr}</span>
                   <span className="muted tiny">
                     {u.wins}승 {u.losses}패
-                    {u.games > 0 && (
-                      <>
-                        {' '}
-                        <span className={u.wins / u.games > 0.6 ? 'red' : ''}>{Math.round((u.wins / u.games) * 100)}%</span>
-                      </>
-                    )}
                   </span>
                 </div>
               </Link>

@@ -4,7 +4,7 @@
  * - 패배: 그 경기에서 맡은 포지션이 주 포지션이면 -10, 부 포지션이나 그 밖의 포지션이면 -5
  * - 초기값 (2026-12-28 Moon 변경): 현재 솔로 랭크 티어 기준. 실버 IV가 1000점이고 한 단계마다 100점
  *   (실버 III 1100, 실버 II 1200, 실버 I 1300, 골드 IV 1400 …, 아이언 IV 200, 다이아몬드 I 2900)
- *   마스터 이상은 3000점 + LP 100점마다 100점. 언랭·조회 실패는 1000점
+ *   마스터 이상은 3000점 + LP 100점마다 100점. 언랭·조회 실패는 500점 (2026-12-29 Moon 변경, 전에는 1000점)
  */
 import type { PositionValue } from './positions';
 
@@ -12,6 +12,8 @@ export const WIN_DELTA = 10;
 export const LOSS_MAIN_DELTA = -10;
 export const LOSS_OTHER_DELTA = -5;
 export const DEFAULT_INITIAL_MMR = 1000;
+/** 언랭·조회 실패 처음 점수 (실버 IV와 같으면 안 돼서 2026-12-29 Moon이 1000 → 500으로 내림) */
+export const UNRANKED_INITIAL_MMR = 500;
 
 /** 다이아몬드까지 티어 순서. IV가 그 티어의 시작 점수 */
 export const TIER_ORDER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
@@ -22,10 +24,10 @@ const DIVISION_INDEX: Record<string, number> = { IV: 0, III: 1, II: 2, I: 3 };
 const SILVER_IV_INDEX = 2 * 4;
 
 export function initialMmrFromTier(tier?: string | null, division?: string | null, lp?: number | null): number {
-  if (!tier) return DEFAULT_INITIAL_MMR;
+  if (!tier) return UNRANKED_INITIAL_MMR;
   if (APEX_TIERS.includes(tier)) return APEX_BASE + Math.floor(Math.max(0, lp ?? 0) / 100) * DIVISION_STEP;
   const t = TIER_ORDER.indexOf(tier);
-  if (t < 0) return DEFAULT_INITIAL_MMR;
+  if (t < 0) return UNRANKED_INITIAL_MMR;
   return DEFAULT_INITIAL_MMR + (t * 4 + (DIVISION_INDEX[division || 'IV'] ?? 0) - SILVER_IV_INDEX) * DIVISION_STEP;
 }
 

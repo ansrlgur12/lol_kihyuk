@@ -15,6 +15,7 @@
     "check:live": "node dist/scripts/check-live.js",
     "discord:register": "node dist/scripts/discord-register.js",
     "push:keys": "node dist/scripts/push-keys.js",
+    "fix:unranked": "node dist/scripts/fix-unranked-500.js",
     "postinstall": "prisma generate"
   },
   "engines": {

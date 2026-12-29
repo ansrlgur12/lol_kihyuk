@@ -102,10 +102,10 @@ const TIER_ORDER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', '
 const APEX_TIERS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
 const DIV: Record<string, number> = { IV: 0, III: 1, II: 2, I: 3 };
 export function tierPoints(tier?: string | null, rank?: string | null, lp?: number | string | null) {
-  if (!tier) return 1000;
+  if (!tier) return 500;
   if (APEX_TIERS.includes(tier)) return 3000 + Math.floor(Math.max(0, Number(lp) || 0) / 100) * 100;
   const t = TIER_ORDER.indexOf(tier);
-  if (t < 0) return 1000;
+  if (t < 0) return 500;
   return 1000 + (t * 4 + (DIV[rank || 'IV'] ?? 0) - 8) * 100;
 }
 export function startRating(cur: { tier?: string | null; rank?: string | null; lp?: any }, peak?: { tier?: string | null; rank?: string | null; lp?: any } | null) {
