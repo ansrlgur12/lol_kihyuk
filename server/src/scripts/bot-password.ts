@@ -1,5 +1,5 @@
 /**
- * 운영 봇 계정 JUYEOP#LOL(로그인 아이디 juyeop_bot)의 비밀번호를 정한다. 계정이 없으면 만든다.
+ * 운영 봇 계정 JUYEOP.LOL#AI(로그인 아이디 juyeop_bot)의 비밀번호를 정한다. 계정이 없으면 만든다.
  * 비밀번호는 서버 터미널에서 직접 입력하고 화면에는 보이지 않는다.
  * 사용 (server 폴더): npm run bot:password
  */
@@ -53,12 +53,12 @@ async function main() {
       recordsConsentAt: now,
       consentVersion: CONSENT_VERSION,
     };
-    const existing = await prisma.user.findFirst({ where: { OR: [{ loginId: LOGIN_ID }, { nickname: 'JUYEOP#LOL' }] } });
+    const existing = await prisma.user.findFirst({ where: { OR: [{ loginId: LOGIN_ID }, { isBot: true }] } });
     if (existing) {
       await prisma.user.update({ where: { id: existing.id }, data: common });
     } else {
       await prisma.user.create({
-        data: { ...common, loginId: LOGIN_ID, nickname: 'JUYEOP#LOL', riotGameName: 'JUYEOP', riotTagLine: 'LOL', mainPosition: 'FILL', subPosition: 'FILL', tierStatus: 'UNRANKED', approvedAt: now },
+        data: { ...common, loginId: LOGIN_ID, nickname: 'JUYEOP.LOL#AI', riotGameName: 'JUYEOP.LOL', riotTagLine: 'AI', mainPosition: 'FILL', subPosition: 'FILL', tierStatus: 'UNRANKED', approvedAt: now },
       });
     }
     console.log(`봇 계정 비밀번호를 정했어요. 로그인 아이디: ${LOGIN_ID}`);
