@@ -2,7 +2,7 @@ import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-valid
 
 export class ApproveDto {
   @IsInt()
-  @Min(0)
+  @Min(100, { message: '처음 레이팅을 적어 주세요' })
   @Max(5000)
   initialMmr: number;
 }

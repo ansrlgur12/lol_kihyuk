@@ -208,7 +208,7 @@ function Pending({ onChange }: { onChange: () => void }) {
               </button>
               <button
                 className="btn primary"
-                disabled={a.busy}
+                disabled={a.busy || !(Number(mmr[u.id] ?? u.mmr) > 0)}
                 onClick={() => a.run(() => post(`/admin/users/${u.id}/approve`, { initialMmr: Number(mmr[u.id] ?? u.mmr) }), `${u.nickname} 회원을 승인했어요`)}
               >
                 승인
