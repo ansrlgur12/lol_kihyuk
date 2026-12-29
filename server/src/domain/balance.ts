@@ -2,7 +2,7 @@
  * 팀 밸런스 (설계 문서 "팀 밸런스 데이터와 방식")
  * - 10명을 5:5로 나누는 126가지를 전부 계산
  * - 점수 = |블루 MMR 합 - 레드 MMR 합| + 양 팀 포지션 벌점
- * - 포지션 벌점: 주 0, FILL 20, 부 30, 그 밖 100 (한 팀 안 5자리 배정 120가지 중 최소)
+ * - 포지션 벌점: 주 0, FILL 20, 부 30, 그 밖 100, 부 포지션 없음(NONE)인데 주 포지션이 아니면 300 (한 팀 안 5자리 배정 120가지 중 최소)
  */
 import { LANES, type Lane, type PositionValue } from './positions';
 
@@ -11,7 +11,7 @@ export interface BalancePlayer {
   nickname: string;
   mmr: number;
   mainPosition: PositionValue;
-  subPosition: PositionValue;
+  subPosition: PositionValue | 'NONE';
 }
 
 export interface TeamSlot {
@@ -37,9 +37,12 @@ export const PENALTY_MAIN = 0;
 export const PENALTY_FILL = 20;
 export const PENALTY_SUB = 30;
 export const PENALTY_OTHER = 100;
+/** 부 포지션 없음: 주 포지션 말고는 되도록 안 보낸다 */
+export const PENALTY_NONE = 300;
 
 export function positionPenalty(p: Pick<BalancePlayer, 'mainPosition' | 'subPosition'>, lane: Lane): number {
   if (p.mainPosition === lane) return PENALTY_MAIN;
+  if (p.subPosition === 'NONE' && p.mainPosition !== 'FILL') return PENALTY_NONE;
   let best = PENALTY_OTHER;
   if (p.mainPosition === 'FILL' || p.subPosition === 'FILL') best = Math.min(best, PENALTY_FILL);
   if (p.subPosition === lane) best = Math.min(best, PENALTY_SUB);

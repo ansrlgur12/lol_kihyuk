@@ -5,7 +5,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import type { Match, MatchParticipant, Position, Prisma, User } from '@prisma/client';
 import { bestAssignment } from '../domain/balance';
 import { initialMmrOfUser } from '../domain/mmr';
-import { LANES } from '../domain/positions';
+import { LANES, type PositionValue } from '../domain/positions';
 import { capacitiesOf, draftOrder, draftTurn, proposeMultiTeams, roundLabel, roundsOf, TEAM_SIZE, teamCount, type TeamPlayer } from '../domain/teams';
 import { PrismaService } from '../prisma/prisma.service';
 import { adminLog } from '../common/admin-log';
@@ -55,13 +55,15 @@ export class MatchesService {
 
   /** 3판 2선(10명 내전 + 2·3경기): 1경기는 방 자체. 경기가 하나뿐이면 null */
   private async seriesOf(m: MatchWithParts) {
-    const single = (x: { kind: string; capacity: number; parentId: bigint | null }) => !x.parentId && x.kind === 'SCRIM' && x.capacity <= 10;
+    // 1경기 = 10명 내전 방 또는 20·30명 방의 경기 하나, 2·3경기 = 그 아래 경기
+    const isChild = (x: { parent?: { kind: string; capacity: number } | null }) => !!x.parent && x.parent.kind === 'SCRIM' && x.parent.capacity <= 10;
+    const single = (x: { kind: string; capacity: number; parent?: { kind: string; capacity: number } | null }) => x.kind === 'SCRIM' && x.capacity <= 10 && !isChild(x);
     let room: { id: bigint; status: string; winnerTeam: string | null } | null = null;
     let games: { id: bigint; gameNo: number | null; status: string; winnerTeam: string | null }[] = [];
     if (single(m)) {
       room = m;
       games = m.games;
-    } else if (m.parent && single(m.parent)) {
+    } else if (m.parent && isChild(m)) {
       room = m.parent;
       games = await this.prisma.match.findMany({ where: { parentId: m.parent.id }, orderBy: { gameNo: 'asc' }, select: { id: true, gameNo: true, status: true, winnerTeam: true } });
     }
@@ -551,7 +553,7 @@ export class MatchesService {
       mmr: p.user.mmr,
       tierScore: tierScoreOf(p.user),
       // 칼바람은 포지션이 없어 모두 '상관없음'으로 본다
-      mainPosition: aram ? 'FILL' : p.user.mainPosition,
+      mainPosition: aram ? 'FILL' : (p.user.mainPosition as PositionValue),
       subPosition: aram ? 'FILL' : p.user.subPosition,
     };
   }
@@ -832,6 +834,7 @@ export class MatchesService {
             teamMode: m.teamMode,
             parentId: m.id,
             gameNo: g,
+            discordNotify: m.discordNotify,
             status: 'LOCKED',
             lockedAt: new Date(),
             blueMmrSum: sum(blueNo),
@@ -998,6 +1001,13 @@ export class MatchesService {
     const back = m.teamMode === 'RELAY' ? 'DRAFTING' : 'OPEN';
     if (this.isMultiRoom(m)) {
       if (m.games.some((g) => g.resultReadyAt || g.status === 'COMPLETED')) throw new BadRequestException('결과가 도착했거나 끝난 경기가 있어 풀 수 없어요');
+      const sub = (await this.prisma.match.findMany({ where: { parentId: { in: m.games.map((g) => g.id) } }, select: { id: true } })).map((g) => g.id);
+      if (sub.length) {
+        await this.prisma.$transaction([
+          this.prisma.matchParticipant.deleteMany({ where: { matchId: { in: sub } } }),
+          this.prisma.match.deleteMany({ where: { id: { in: sub } } }),
+        ]);
+      }
       const ids = m.games.map((g) => g.id);
       await this.prisma.$transaction([
         this.prisma.matchParticipant.deleteMany({ where: { matchId: { in: ids } } }),
@@ -1032,6 +1042,7 @@ export class MatchesService {
     if (m.status === 'COMPLETED' || m.status === 'CANCELED') throw new BadRequestException('이미 끝났거나 취소된 내전이에요');
     if (m.games.some((g) => g.status === 'COMPLETED')) throw new BadRequestException('이미 끝난 경기가 있는 방은 취소할 수 없어요');
     await this.prisma.$transaction([
+      this.prisma.match.updateMany({ where: { parentId: { in: m.games.map((g) => g.id) } }, data: { status: 'CANCELED' } }),
       this.prisma.match.updateMany({ where: { parentId: m.id }, data: { status: 'CANCELED' } }),
       this.prisma.match.update({ where: { id: m.id }, data: { status: 'CANCELED' } }),
     ]);
@@ -1055,7 +1066,8 @@ export class MatchesService {
     const m = await this.load(id);
     this.assertManage(m, user);
     if (m.parentId) throw new BadRequestException('경기 삭제는 방에서 해 주세요');
-    const ids = [m.id, ...m.games.map((g) => g.id)];
+    const sub = (await this.prisma.match.findMany({ where: { parentId: { in: m.games.map((g) => g.id) } }, select: { id: true } })).map((g) => g.id);
+    const ids = [m.id, ...m.games.map((g) => g.id), ...sub];
     const parts = await this.prisma.matchParticipant.findMany({ where: { matchId: { in: ids }, result: { not: null } } });
     if (parts.length && user.role !== 'ADMIN') throw new ForbiddenException('결과가 반영된 내전은 관리자만 삭제할 수 있어요');
     await this.prisma.$transaction(async (tx) => {
@@ -1073,6 +1085,7 @@ export class MatchesService {
       await tx.mmrHistory.deleteMany({ where: { matchId: { in: ids } } });
       await tx.guestPlay.deleteMany({ where: { matchId: { in: ids } } });
       await tx.matchParticipant.deleteMany({ where: { matchId: { in: ids } } });
+      if (sub.length) await tx.match.deleteMany({ where: { id: { in: sub } } });
       await tx.match.deleteMany({ where: { parentId: m.id } });
       await tx.match.delete({ where: { id: m.id } });
     });

@@ -5,10 +5,13 @@ export const POSITION_LABEL: Record<string, string> = {
   ADC: '원딜',
   SUPPORT: '서폿',
   FILL: '상관없음',
+  NONE: '없음',
   UNKNOWN: '기록 없음',
 };
 export const LANES = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
 export const POSITIONS = [...LANES, 'FILL'];
+/** 부 포지션은 '없음'도 고를 수 있다 */
+export const SUB_POSITIONS = [...POSITIONS, 'NONE'];
 
 export const TIER_LABEL: Record<string, string> = {
   IRON: '아이언',

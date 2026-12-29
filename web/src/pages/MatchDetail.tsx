@@ -386,7 +386,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
   const toast = useToast();
   const t = m.tournament;
   // 3판 2선: 10명 내전은 1·2·3경기 리플레이를 따로 넣고 한 번에 반영한다 (1경기 = 이 방)
-  const series = !m.parent && m.kind === 'SCRIM' && m.capacity <= 10;
+  const series = !m.seriesChild && m.kind === 'SCRIM' && m.capacity <= 10;
   const [tab, setTab] = useState(1);
   const [previews, setPreviews] = useState<Record<number, any>>({});
   const [fixes, setFixes] = useState<Record<number, Record<string, string>>>({});

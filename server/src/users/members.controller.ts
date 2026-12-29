@@ -4,7 +4,7 @@ import type { Position, User } from '@prisma/client';
 import { CurrentUser } from '../common/auth';
 import { config } from '../common/config';
 import { parseRiotId, publicUser, riotIdOf, selfUser } from '../common/serialize';
-import { POSITIONS } from '../domain/positions';
+import { POSITIONS, SUB_POSITIONS } from '../domain/positions';
 import { PrismaService } from '../prisma/prisma.service';
 import { PushService } from '../push/push.service';
 import { RiotService } from '../riot/riot.service';
@@ -14,7 +14,7 @@ import { PeakTierDto, peakTierData } from '../auth/auth.dto';
 class PositionsDto {
   @IsIn(POSITIONS)
   mainPosition: string;
-  @IsIn(POSITIONS)
+  @IsIn(SUB_POSITIONS)
   subPosition: string;
 }
 

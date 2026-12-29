@@ -8,7 +8,7 @@ import { useFetch } from '../hooks';
 import { Card, ErrorBox, Loading, TierBadge } from '../components/ui';
 import InfoTip from '../components/InfoTip';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
-import { POSITION_LABEL, POSITIONS, RATING } from '../format';
+import { POSITION_LABEL, POSITIONS, SUB_POSITIONS, RATING } from '../format';
 import { askConfirm, askText } from '../dialog';
 
 export default function MyPage() {
@@ -62,7 +62,7 @@ export default function MyPage() {
             <label>
               부 포지션
               <select value={cur.subPosition} onChange={(e) => setPos({ ...cur, subPosition: e.target.value })}>
-                {POSITIONS.map((p) => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}
+                {SUB_POSITIONS.map((p) => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}
               </select>
             </label>
           </div>

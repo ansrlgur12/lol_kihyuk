@@ -11,7 +11,7 @@ export function peakTierData(peakTier: string, peakRank?: string, peakLp?: numbe
   const apex = APEX_TIERS.includes(peakTier);
   return { peakTier: peakTier as any, peakRank: apex ? null : ((peakRank || 'IV') as any), peakLp: apex ? Math.max(0, Math.round(peakLp ?? 0)) : null };
 }
-import { POSITIONS } from '../domain/positions';
+import { POSITIONS, SUB_POSITIONS } from '../domain/positions';
 
 export class RiotLookupDto {
   @IsString()
@@ -35,7 +35,7 @@ export class SignupDto {
   @IsIn(POSITIONS)
   mainPosition: string;
 
-  @IsIn(POSITIONS)
+  @IsIn(SUB_POSITIONS)
   subPosition: string;
 
   /** 직전 3시즌 최고 티어. 기록이 없으면 NONE */

@@ -18,6 +18,8 @@ enum Position {
   ADC
   SUPPORT
   FILL
+  /// 부 포지션 전용: 부 포지션 없음 (주 포지션만)
+  NONE
 }
 
 enum Tier {

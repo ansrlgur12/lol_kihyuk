@@ -8,7 +8,7 @@ import { Brand, TierBadge } from '../components/ui';
 import InfoTip from '../components/InfoTip';
 import TierSelect, { APEX, peakPayload } from '../components/TierSelect';
 import ConsentChecks, { allAgreed, type Agreements } from '../components/ConsentChecks';
-import { POSITION_LABEL, POSITIONS, RATING, SITE_NAME, startRating } from '../format';
+import { POSITION_LABEL, POSITIONS, SUB_POSITIONS, RATING, SITE_NAME, startRating } from '../format';
 
 export default function SignupPage() {
   const { setMe } = useAuth();
@@ -147,7 +147,7 @@ export default function SignupPage() {
             <label>
               부 포지션
               <select value={f.subPosition} onChange={set('subPosition')}>
-                {POSITIONS.map((p) => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}
+                {SUB_POSITIONS.map((p) => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}
               </select>
             </label>
           </div>

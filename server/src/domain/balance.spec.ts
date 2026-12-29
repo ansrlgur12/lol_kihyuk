@@ -18,6 +18,9 @@ test('포지션 벌점', () => {
   assert.equal(positionPenalty({ mainPosition: 'TOP', subPosition: 'MID' }, 'TOP'), 0);
   assert.equal(positionPenalty({ mainPosition: 'TOP', subPosition: 'MID' }, 'MID'), 30);
   assert.equal(positionPenalty({ mainPosition: 'TOP', subPosition: 'FILL' }, 'ADC'), 20);
+  assert.equal(positionPenalty({ mainPosition: 'TOP', subPosition: 'NONE' }, 'TOP'), 0);
+  assert.equal(positionPenalty({ mainPosition: 'TOP', subPosition: 'NONE' }, 'ADC'), 300);
+  assert.equal(positionPenalty({ mainPosition: 'FILL', subPosition: 'NONE' }, 'ADC'), 20);
   assert.equal(positionPenalty({ mainPosition: 'TOP', subPosition: 'MID' }, 'ADC'), 100);
 });
 

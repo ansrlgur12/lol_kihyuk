@@ -92,6 +92,11 @@ export class ResultsService {
     return this.preview(matchId, overrides);
   }
 
+  /** 3판 2선을 할 수 있는 경기: 10명 내전 방, 또는 20·30명 내전 방의 각 경기 (2·3경기 자신은 제외) */
+  private isSeriesHost(m: { kind: string; capacity: number; parentId: bigint | null; parent?: { kind: string; capacity: number } | null }) {
+    return m.kind === 'SCRIM' && m.capacity <= 10 && !this.isSeriesChild(m);
+  }
+
   /** 3판 2선의 2·3경기 (같은 팀으로 더 한 경기). 1경기는 방 자체 */
   private isSeriesChild(m: { parentId: bigint | null; parent?: { kind: string; capacity: number } | null }) {
     return !!m.parentId && !!m.parent && m.parent.kind === 'SCRIM' && m.parent.capacity <= 10;
@@ -100,7 +105,7 @@ export class ResultsService {
   /** 방의 game번째 경기(2·3)를 찾고, create면 없을 때 팀·포지션을 그대로 옮겨 만든다 (결과 반영 전까지 LOCKED) */
   private async seriesGame(roomId: string, game: number, create: boolean) {
     const room = await this.matches.load(roomId);
-    if (room.parentId || room.kind !== 'SCRIM' || room.capacity > 10) throw new BadRequestException('2·3경기는 10명 내전에서만 넣을 수 있어요');
+    if (!this.isSeriesHost(room)) throw new BadRequestException('2·3경기는 내전 경기에서만 넣을 수 있어요');
     if (room.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 내전만 결과를 올릴 수 있어요');
     if (game < 2 || game > 3) throw new BadRequestException('경기는 1~3경기까지예요');
     const found = room.games.find((g) => g.gameNo === game);
@@ -114,7 +119,8 @@ export class ResultsService {
     return this.prisma.$transaction(async (tx) => {
       const g = await tx.match.create({
         data: {
-          title: this.matches.gameTitle(room.title, room.kind, room.capacity, null, game),
+          title: room.parentId ? `${room.title} ${game}세트` : this.matches.gameTitle(room.title, room.kind, room.capacity, null, game),
+          discordNotify: room.parent ? room.parent.discordNotify : room.discordNotify,
           kind: room.kind,
           mapType: room.mapType,
           pickType: room.pickType,
@@ -530,7 +536,7 @@ export class ResultsService {
     // 3판 2선: 올려 둔 2·3경기도 같이 반영한다 (경기마다 레이팅·전적 따로)
     const room = await this.matches.load(matchId);
     const extra: { id: bigint; gameNo: number; pv: any }[] = [];
-    if (!room.parentId && room.kind === 'SCRIM' && room.capacity <= 10) {
+    if (this.isSeriesHost(room)) {
       for (const g of room.games.filter((x) => x.status === 'LOCKED' && (x.gameNo ?? 0) > 1).sort((a, b) => (a.gameNo ?? 0) - (b.gameNo ?? 0))) {
         const gpv: any = await this.preview(matchId, gameOverrides?.[String(g.gameNo)], g.gameNo!);
         if (!gpv.ready) throw new BadRequestException(`${g.gameNo}경기: ${gpv.problems?.[0] || gpv.reason || '결과를 반영할 수 없어요'}`);
