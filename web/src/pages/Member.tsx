@@ -4,7 +4,7 @@ import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Loading, MmrChart, Pos, Stat, TierBadge } from '../components/ui';
 import Hero, { champOfDay } from '../components/Hero';
-import { ago, dateOnly, dateTime, STATUS_LABEL, tierText, winRate, RATING, RATING_NOTE } from '../format';
+import { ago, dateOnly, dateTime, kdaText, STATUS_LABEL, tierText, winRate, RATING, RATING_NOTE } from '../format';
 
 export default function MemberPage() {
   const { id } = useParams();
@@ -80,7 +80,7 @@ export default function MemberPage() {
                     <div className="row tight">
                       <b className={g.result === 'WIN' ? 'blue' : 'red'}>{g.result === 'WIN' ? '승리' : '패배'}</b>
                       <Pos p={g.position} />
-                      {g.kills !== null && <b className="small">{g.kills}/{g.deaths}/{g.assists}</b>}
+                      {g.kills !== null && <b className="small">{kdaText(g.kills, g.deaths, g.assists)}</b>}
                     </div>
                     <span className="tiny muted ellipsis">
                       {g.title} · {dateOnly(g.scheduledAt)}

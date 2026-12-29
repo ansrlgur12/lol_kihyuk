@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { get } from '../api';
 import { Champ, Empty, Loading } from './ui';
-import { duration } from '../format';
+import { duration, kdaText } from '../format';
 
 /** 내전 한 경기에서 한 회원의 빌드: 아이템 순서, 스킬트리, 룬 */
 export default function BuildDetail({ matchId, userId }: { matchId: string; userId: string }) {
@@ -23,7 +23,7 @@ export default function BuildDetail({ matchId, userId }: { matchId: string; user
           <Champ c={b.champion} size={44} />
           <div className="col grow">
             <b>
-              {b.champion?.name} · {b.kills}/{b.deaths}/{b.assists}
+              {b.champion?.name} · {kdaText(b.kills, b.deaths, b.assists)}
             </b>
             <span className="muted small">
               레벨 {b.level ?? '-'} · CS {b.cs} ({b.csPerMin}){b.durationSec ? ` · ${duration(b.durationSec)}` : ''}

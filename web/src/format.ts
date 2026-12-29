@@ -122,3 +122,16 @@ export function tierShort(tier?: string | null, rank?: string | null, lp?: numbe
   const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier);
   return `${TIER_SHORT[tier] || tier}${apex ? (lp !== undefined && lp !== null ? ` ${lp}` : '') : RANK_NUM[rank || ''] || ''}`;
 }
+
+/** KDA 점수 (킬+어시)/데스. 데스 0이면 Perfect */
+export function kdaScore(k: number | null | undefined, d: number | null | undefined, a: number | null | undefined) {
+  if (k == null) return '-';
+  if (!d) return 'Perfect';
+  return ((k + (a || 0)) / d).toFixed(2);
+}
+
+/** "17/5/9 · KDA 5.20" */
+export function kdaText(k: number | null | undefined, d: number | null | undefined, a: number | null | undefined) {
+  if (k == null) return '-';
+  return `${k}/${d ?? 0}/${a ?? 0} · KDA ${kdaScore(k, d, a)}`;
+}

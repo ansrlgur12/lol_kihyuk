@@ -7,7 +7,7 @@ import { useFetch } from '../hooks';
 import BuildDetail from '../components/BuildDetail';
 import Scoreboard from '../components/Scoreboard';
 import { Bar, Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, Pos, StatusBadge, TierBadge } from '../components/ui';
-import { dateTime, duration, partyLabel, startText, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
+import { dateTime, duration, kdaText, partyLabel, startText, LANES, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT } from '../format';
 import { MAP_LABEL, PICK_LABEL, StartField } from './Matches';
 import { AutoTeams, Bracket, CaptainSetup, DraftBoard, GamesList, RosterCard, TEAM_MODE_LABEL, type Act } from '../components/TeamForming';
 import { askConfirm, askText } from '../dialog';
@@ -280,7 +280,7 @@ function TeamsView({ m, showResult }: { m: any; showResult?: boolean }) {
                       </Link>
                     )}
                     <span className="tiny muted">
-                      {showResult && p.kills !== null ? `${p.kills}/${p.deaths}/${p.assists}` : `${POSITION_LABEL[p.mainPosition]} / ${POSITION_LABEL[p.subPosition]}`}
+                      {showResult && p.kills !== null ? kdaText(p.kills, p.deaths, p.assists) : `${POSITION_LABEL[p.mainPosition]} / ${POSITION_LABEL[p.subPosition]}`}
                       {showResult && m.riotMatchId ? ' · 자세히' : ''}
                     </span>
                   </span>
@@ -408,7 +408,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
                         <div className="grow col">
                           <b className={`small ellipsis ${r.team === 'BLUE' ? 'blue' : 'red'}`}>{r.nickname}</b>
                           <span className="tiny muted">
-                            {r.kills !== null ? `${r.kills}/${r.deaths}/${r.assists}` : '-'} · 실제 {POSITION_LABEL[r.riotPosition] || '-'}
+                            {kdaText(r.kills, r.deaths, r.assists)} · 실제 {POSITION_LABEL[r.riotPosition] || '-'}
                           </span>
                         </div>
                         <select value={fix[r.userId] || r.position || ''} onChange={(e) => setFix({ ...fix, [r.userId]: e.target.value })}>

@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
-import { dateOnly, dateTime, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
+import { dateOnly, dateTime, kdaText, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 import { askConfirm, askText } from '../dialog';
 
@@ -517,7 +517,7 @@ function HistoryImport() {
                 <div className="grow col">
                   <b className={`small ellipsis ${r.team === 'BLUE' ? 'blue' : 'red'}`}>{r.nickname}</b>
                   <span className="tiny muted">
-                    {r.kills !== null ? `${r.kills}/${r.deaths}/${r.assists}` : '-'} · {POSITION_LABEL[r.position] || '-'} · {r.result === 'WIN' ? '승' : '패'}
+                    {kdaText(r.kills, r.deaths, r.assists)} · {POSITION_LABEL[r.position] || '-'} · {r.result === 'WIN' ? '승' : '패'}
                   </span>
                 </div>
                 <Delta v={r.delta} />
@@ -529,7 +529,7 @@ function HistoryImport() {
                 <div className="grow col">
                   <b className={`small ellipsis ${g.team === 'BLUE' ? 'blue' : 'red'}`}>{g.riotId}</b>
                   <span className="tiny muted">
-                    {g.kills ?? '-'}/{g.deaths ?? '-'}/{g.assists ?? '-'} · {POSITION_LABEL[g.position] || '-'} · {g.win ? '승' : '패'}
+                    {kdaText(g.kills, g.deaths, g.assists)} · {POSITION_LABEL[g.position] || '-'} · {g.win ? '승' : '패'}
                   </span>
                 </div>
                 <span className="badge">게스트</span>
