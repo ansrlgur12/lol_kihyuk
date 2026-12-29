@@ -16,6 +16,7 @@ import HomePage from './pages/Home';
 import RankingPage from './pages/Ranking';
 import MatchesPage from './pages/Matches';
 import MatchDetailPage, { AutoTeamsPage } from './pages/MatchDetail';
+import PullToRefresh from './components/PullToRefresh';
 import MembersPage from './pages/Members';
 import MemberPage from './pages/Member';
 import MyPage from './pages/MyPage';
@@ -121,6 +122,8 @@ function TopBar({ active }: { active: boolean; }) {
   const { me, logout } = useAuth();
   const alert = useAdminAlert(active && me?.role === 'ADMIN');
   return (
+    <>
+    <PullToRefresh />
     <header className="topbar">
       <div className="topbar-inner">
         <NavLink to="/">
@@ -160,6 +163,7 @@ function TopBar({ active }: { active: boolean; }) {
         </div>
       </div>
     </header>
+    </>
   );
 }
 
