@@ -54,7 +54,9 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 
 /* ---------- 틀 ---------- */
 .app { position: relative; isolation: isolate; min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip; }
-.topbar { position: sticky; top: 0; z-index: 20; background: rgba(11, 23, 41, 0.96); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(200, 160, 78, 0.35); }
+.topbar { position: sticky; top: 0; z-index: 20; background: rgba(11, 23, 41, 0.96); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(200, 160, 78, 0.35);
+  /* 아이폰 홈 화면 앱: 시간·배터리 표시줄 아래로 헤더 버튼을 내린다 (표시줄 뒤는 헤더 색으로 채움) */
+  padding-top: env(safe-area-inset-top); }
 .topbar-inner { max-width: 1080px; margin: 0 auto; display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 14px; }
 .brand { font-weight: 900; font-size: 18px; letter-spacing: 0.04em; color: #fff; }
 .brand b { color: var(--gold-2); }
@@ -433,7 +435,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .next-card .small { color: rgba(255, 255, 255, 0.75); }
 
 /* 로그인·가입 배경 아트 */
-.auth-backdrop { position: absolute; left: 0; right: 0; top: 54px; height: 340px; z-index: -1; overflow: hidden; background: var(--navy); }
+.auth-backdrop { position: absolute; left: 0; right: 0; top: calc(54px + env(safe-area-inset-top)); height: 340px; z-index: -1; overflow: hidden; background: var(--navy); }
 .auth-backdrop .hero-bg { animation: hero-in 0.8s ease-out both; }
 .auth-backdrop::after { content: ''; position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(11, 23, 41, 0.55) 0%, rgba(11, 23, 41, 0.75) 55%, var(--bg) 100%); }
