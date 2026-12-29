@@ -31,6 +31,14 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   rankingMinGames: int('RANKING_MIN_GAMES', 5),
+  /** 디스코드 봇 (비우면 꺼짐). 토큰·키는 .env로만 받는다 */
+  discord: {
+    botToken: str('DISCORD_BOT_TOKEN'),
+    appId: str('DISCORD_APP_ID'),
+    publicKey: str('DISCORD_PUBLIC_KEY'),
+    guildId: str('DISCORD_GUILD_ID'),
+    channelId: str('DISCORD_CHANNEL_ID'),
+  },
   riot: {
     apiKey: str('RIOT_API_KEY'),
     platform: str('RIOT_PLATFORM', 'kr'), // league-v4, summoner-v4, spectator-v5 ...

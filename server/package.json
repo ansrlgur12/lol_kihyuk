@@ -13,6 +13,7 @@
     "seed:admin": "node dist/scripts/seed-admin.js",
     "seed:test-rooms": "node dist/scripts/seed-test-rooms.js",
     "check:live": "node dist/scripts/check-live.js",
+    "discord:register": "node dist/scripts/discord-register.js",
     "postinstall": "prisma generate"
   },
   "engines": {

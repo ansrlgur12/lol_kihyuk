@@ -1,3 +1,4 @@
+import { DiscordService } from '../discord/discord.service';
 import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { Position, Prisma, Team, User } from '@prisma/client';
@@ -47,6 +48,7 @@ export class ResultsService {
     private readonly tournament: TournamentService,
     private readonly riot: RiotService,
     private readonly dd: DdragonService,
+    private readonly discord: DiscordService,
   ) {}
 
   private normalizePositions(input?: Record<string, string>): Map<string, Lane> {
@@ -470,6 +472,9 @@ export class ResultsService {
       }
     }
     if (nextGame) await this.matches.issueCodeQuietly(nextGame);
+    this.discord.resultApplied(matchId);
+    const room = await this.prisma.match.findUnique({ where: { id: BigInt(matchId) }, select: { parentId: true } });
+    this.discord.recruitChanged(room?.parentId ?? matchId);
     const created = nextGame as bigint | null;
     return { ok: true, nextGameId: created ? created.toString() : null };
   }

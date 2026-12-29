@@ -15,7 +15,7 @@ import { PrismaSessionStore } from './common/session-store';
 };
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['log', 'warn', 'error'] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['log', 'warn', 'error'], rawBody: true });
   if (config.trustProxy) app.set('trust proxy', 1); // nginx 뒤에서 실제 IP·https 인식
   app.setGlobalPrefix('api');
   app.disable('x-powered-by');

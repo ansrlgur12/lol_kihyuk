@@ -1,3 +1,4 @@
+import { DiscordService } from '../discord/discord.service';
 import { riotIdKey, type ReplayInfo } from '../domain/replay';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Match, MatchParticipant, Position, Prisma, User } from '@prisma/client';
@@ -32,6 +33,7 @@ export class MatchesService {
     private readonly tournament: TournamentService,
     private readonly riot: RiotService,
     private readonly dd: DdragonService,
+    private readonly discord: DiscordService,
   ) {}
 
   async load(id: string): Promise<MatchWithParts> {
@@ -185,6 +187,12 @@ export class MatchesService {
   }
 
   async create(dto: CreateMatchDto, user: User) {
+    const r: any = await this.createInner(dto, user);
+    this.discord.recruitChanged(r.id);
+    return r;
+  }
+
+  private async createInner(dto: CreateMatchDto, user: User) {
     const asap = !!dto.startWhenFull;
     const when = asap ? new Date() : new Date(dto.scheduledAt ?? '');
     if (isNaN(when.getTime())) throw new BadRequestException('시작 일시를 정하거나 모바시를 골라 주세요');
@@ -212,6 +220,12 @@ export class MatchesService {
 
   /** 방 설정 바꾸기. 인원·방식은 참가 신청 중에만 바꿀 수 있고, 바꾸면 짜 둔 팀은 지운다 */
   async update(id: string, dto: UpdateMatchDto, user: User) {
+    const r: any = await this.updateInner(id, dto, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async updateInner(id: string, dto: UpdateMatchDto, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     if (m.parentId) throw new BadRequestException('경기 설정은 방에서 바꿔 주세요');
@@ -416,6 +430,12 @@ export class MatchesService {
 
   // ---------- 참가 신청 (선착순 10명, 넘으면 대기) ----------
   async join(id: string, user: User) {
+    const r: any = await this.joinInner(id, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async joinInner(id: string, user: User) {
     return this.prisma.$transaction(async (tx) => {
       // 같은 내전에 동시에 신청이 몰려도 순서가 꼬이지 않게 행을 잠근다
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${BigInt(id)} FOR UPDATE`;
@@ -434,6 +454,12 @@ export class MatchesService {
   }
 
   async leave(id: string, user: User) {
+    const r: any = await this.leaveInner(id, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async leaveInner(id: string, user: User) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${BigInt(id)} FOR UPDATE`;
       const m = await tx.match.findUnique({ where: { id: BigInt(id) } });
@@ -460,6 +486,12 @@ export class MatchesService {
 
   /** 관리자·만든 회원이 대기자나 참가자를 빼는 경우 */
   async kick(id: string, targetUserId: string, user: User) {
+    const r: any = await this.kickInner(id, targetUserId, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async kickInner(id: string, targetUserId: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     const target = m.participants.find((p) => p.userId.toString() === targetUserId);
@@ -567,6 +599,12 @@ export class MatchesService {
 
   /** 뽑기 시작: 참가 신청을 닫는다 */
   async startDraft(id: string, user: User) {
+    const r: any = await this.startDraftInner(id, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async startDraftInner(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     this.assertNotParty(m);
@@ -666,6 +704,12 @@ export class MatchesService {
   }
 
   async resetDraft(id: string, user: User) {
+    const r: any = await this.resetDraftInner(id, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async resetDraftInner(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     if (m.status !== 'DRAFTING') throw new BadRequestException('팀 뽑기 중이 아니에요');
@@ -680,6 +724,13 @@ export class MatchesService {
   // ---------- 팀 확정 ----------
   /** 팀 확정: 그 시점의 내전레이팅과 주·부 포지션을 저장하고 대회 코드를 발급한다. 20·30명 방은 경기마다 하위 내전을 만든다 */
   async lock(id: string, slots: SlotDto[] | undefined, user: User) {
+    const r = await this.lockInner(id, slots, user);
+    this.discord.recruitChanged(id);
+    this.discord.teamsLocked(id);
+    return r;
+  }
+
+  private async lockInner(id: string, slots: SlotDto[] | undefined, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     this.assertNotParty(m);
@@ -890,6 +941,12 @@ export class MatchesService {
   }
 
   async unlock(id: string, user: User) {
+    const r: any = await this.unlockInner(id, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async unlockInner(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     if (m.parentId) throw new BadRequestException('팀 확정은 방에서 풀어 주세요');
@@ -915,6 +972,12 @@ export class MatchesService {
   }
 
   async cancel(id: string, user: User) {
+    const r: any = await this.cancelInner(id, user);
+    this.discord.recruitChanged(id);
+    return r;
+  }
+
+  private async cancelInner(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     if (m.parentId) throw new BadRequestException('경기 취소는 방에서 해 주세요');
@@ -932,6 +995,13 @@ export class MatchesService {
    * 관리자는 결과가 있는 내전도 지울 수 있고 그 경기로 바뀐 레이팅·승패를 되돌린다.
    */
   async remove(id: string, user: User) {
+    const before = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { discordMessageId: true } });
+    const r = await this.removeInner(id, user);
+    if (before?.discordMessageId) this.discord.recruitDeleted(before.discordMessageId);
+    return r;
+  }
+
+  private async removeInner(id: string, user: User) {
     const m = await this.load(id);
     this.assertManage(m, user);
     if (m.parentId) throw new BadRequestException('경기 삭제는 방에서 해 주세요');

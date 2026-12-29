@@ -1,7 +1,19 @@
 import { Fragment, useState } from 'react';
+import { Link } from 'react-router-dom';
 import BuildDetail from './BuildDetail';
 import { Delta, TierBadge } from './ui';
 import { duration } from '../format';
+
+/** 회원 이름은 전적으로 가는 링크 (줄의 나머지를 누르면 펼쳐짐) */
+function PlayerName({ p }: { p: any }) {
+  const text = p.nickname || p.riotId;
+  if (!p.memberId) return <b className="ellipsis">{text}</b>;
+  return (
+    <Link to={`/members/${p.memberId}`} className="sb-link ellipsis" onClick={(e) => e.stopPropagation()}>
+      {text}
+    </Link>
+  );
+}
 
 type Img = { name: string; image: string } | null | undefined;
 
@@ -70,7 +82,7 @@ function DesktopTable({ r, m }: { r: any; m: any }) {
                     </span>
                   </span>
                   <span className="sb-name">
-                    <b className="ellipsis">{p.nickname || p.riotId}</b>
+                    <PlayerName p={p} />
                     {mem && <span className="sb-sub"><TierBadge tier={mem.soloTier} rank={mem.soloRank} lp={mem.soloLp} /></span>}
                   </span>
                   <span className="sb-c-rate">
@@ -260,7 +272,7 @@ function MobileOverview({ r, m }: { r: any; m: any }) {
                       <span className="mb-main">
                         <span className="mb-name">
                           <TierChip mem={mem} />
-                          <b className="ellipsis">{p.nickname || p.riotId}</b>
+                          <PlayerName p={p} />
                         </span>
                         <span className="mb-kda">
                           {p.kills}/{p.deaths}/{p.assists}

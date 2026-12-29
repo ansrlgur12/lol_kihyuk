@@ -1008,3 +1008,5 @@ img.img-broken { background-color: rgba(0, 0, 0, 0.08); }
 .pn-after.up { color: var(--blue); }
 .pn-after.down { color: var(--red); }
 .pn-source { text-align: center; display: block; padding: 4px 0 8px; }
+.sb-link { color: var(--text); font-weight: 700; min-width: 0; }
+.sb-link:hover { text-decoration: underline; }

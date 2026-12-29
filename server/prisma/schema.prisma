@@ -184,6 +184,8 @@ model Match {
   kind              String      @default("SCRIM") @db.VarChar(12)
   /// 모바시: 모이면 바로 시작 (시간을 정하지 않음, scheduled_at은 만든 때)
   startWhenFull     Boolean     @default(false) @map("start_when_full")
+  discordMessageId  String?     @map("discord_message_id") @db.VarChar(32)
+  discordFullAt     DateTime?   @map("discord_full_at")
   /// SUMMONERS_RIFT(협곡) | HOWLING_ABYSS(칼바람)
   mapType           String      @default("SUMMONERS_RIFT") @map("map_type") @db.VarChar(20)
   /// 토너먼트 경기의 라운드 (1 = 첫 라운드)
