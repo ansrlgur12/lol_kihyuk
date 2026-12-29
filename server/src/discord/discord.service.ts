@@ -107,7 +107,7 @@ export class DiscordService {
         participants: { where: { entryStatus: { in: ['JOINED', 'WAITING'] } }, orderBy: { joinedAt: 'asc' }, include: { user: { select: { id: true, nickname: true, riotGameName: true, riotTagLine: true } } } },
       },
     });
-    if (!m || m.parentId || m.kind === 'TOURNAMENT') return;
+    if (!m || m.parentId || m.kind === 'TOURNAMENT' || !m.discordNotify) return;
     const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
     const waiting = m.participants.length - joined.length;
     const full = joined.length >= m.capacity;
@@ -187,7 +187,7 @@ export class DiscordService {
 
   private async postTeams(id: bigint) {
     const room = await this.prisma.match.findUnique({ where: { id }, include: { games: { orderBy: { gameNo: 'asc' }, select: { id: true } } } });
-    if (!room || room.kind === 'PARTY') return;
+    if (!room || room.kind === 'PARTY' || !room.discordNotify) return;
     const ids = room.games.length ? room.games.map((c) => c.id) : [room.id];
     const embeds: any[] = [];
     for (const gid of ids) {
@@ -227,12 +227,12 @@ export class DiscordService {
     const g = await this.prisma.match.findUnique({
       where: { id },
       include: {
-        parent: { select: { id: true } },
+        parent: { select: { id: true, discordNotify: true } },
         participants: { where: { result: { not: null } }, include: { user: { select: { nickname: true, mmr: true } } } },
         guestPlays: { where: { claimedById: null } },
       },
     });
-    if (!g || !g.winnerTeam) return;
+    if (!g || !g.winnerTeam || !(g.parent ? g.parent.discordNotify : g.discordNotify)) return;
     const line = (p: (typeof g.participants)[number]) => {
       const kda = p.kills != null ? ` ${p.kills}/${p.deaths}/${p.assists}` : '';
       const d = p.mmrDelta ? ` (${p.mmrDelta > 0 ? '+' : ''}${p.mmrDelta})` : '';

@@ -230,6 +230,7 @@ export class MatchesService {
         title: dto.title.trim(),
         scheduledAt: when,
         startWhenFull: asap,
+        discordNotify: kind === 'TOURNAMENT' ? true : dto.discordNotify !== false,
         memo: dto.memo?.trim() || null,
         pickType: kind === 'PARTY' ? (mapType === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : 'DRAFT_MODE') : dto.pickType || (mapType === 'HOWLING_ABYSS' ? 'ALL_RANDOM' : 'TOURNAMENT_DRAFT'),
         capacity,

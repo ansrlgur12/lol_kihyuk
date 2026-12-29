@@ -57,14 +57,14 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
   const [type, setType] = useState<'SCRIM' | 'FLEX' | 'ARAM'>('SCRIM');
   const party = !tourney && type !== 'SCRIM';
   const noun = tourney ? '토너먼트' : party ? '모집' : '내전';
-  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), startWhenFull: false, memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: tourney ? 20 : 10, teamMode: 'AUTO', mapType: 'SUMMONERS_RIFT' });
+  const [f, setF] = useState({ title: '', scheduledAt: defaultTime(), startWhenFull: false, discordNotify: true, memo: '', pickType: 'TOURNAMENT_DRAFT', capacity: tourney ? 20 : 10, teamMode: 'AUTO', mapType: 'SUMMONERS_RIFT' });
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
       const body: any = party
-        ? { title: f.title, memo: f.memo, kind: 'PARTY', mapType: type === 'ARAM' ? 'HOWLING_ABYSS' : 'SUMMONERS_RIFT', startWhenFull: f.startWhenFull }
+        ? { title: f.title, memo: f.memo, kind: 'PARTY', mapType: type === 'ARAM' ? 'HOWLING_ABYSS' : 'SUMMONERS_RIFT', startWhenFull: f.startWhenFull, discordNotify: f.discordNotify }
         : { ...f, kind };
       if (!f.startWhenFull) body.scheduledAt = new Date(f.scheduledAt).toISOString();
       else delete body.scheduledAt;
@@ -157,6 +157,12 @@ function CreateForm({ onDone, kind }: { onDone: () => void; kind: string }) {
           메모 (선택)
           <input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} placeholder="예: 9시 디코 집합" />
         </label>
+        {!tourney && (
+          <label className="check">
+            <input type="checkbox" checked={f.discordNotify} onChange={(e) => setF({ ...f, discordNotify: e.target.checked })} />
+            디스코드 알림
+          </label>
+        )}
         <button className="btn primary block" disabled={busy}>
           {noun} 만들기
         </button>

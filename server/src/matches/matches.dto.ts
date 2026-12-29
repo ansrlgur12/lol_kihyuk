@@ -17,6 +17,11 @@ export class CreateMatchDto {
   @IsBoolean()
   startWhenFull?: boolean;
 
+  /** 디스코드 알림 (기본 켬) */
+  @IsOptional()
+  @IsBoolean()
+  discordNotify?: boolean;
+
   @IsOptional()
   @IsString()
   @Length(0, 1000)
