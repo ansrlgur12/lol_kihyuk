@@ -8,20 +8,28 @@ export default function MembersPage() {
   const { data, error, loading } = useFetch<any[]>('/members');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'joined' | 'winRate' | 'rating'>('joined');
+  const [asc, setAsc] = useState(true);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const norm = (v: string) => (v || '').replace(/\s+/g, '').toLowerCase();
   const nq = norm(q);
   const rate = (u: any) => (u.games ? u.wins / u.games : -1);
+  const key = (u: any) => (sort === 'winRate' ? rate(u) : sort === 'rating' ? u.mmr : new Date(u.createdAt).getTime());
   const list = (data || [])
     .filter((u) => !nq || norm(u.riotId).includes(nq) || norm(u.nickname).includes(nq))
     .sort((x, y) =>
-      sort === 'winRate'
-        ? rate(y) - rate(x) || y.games - x.games || y.mmr - x.mmr
-        : sort === 'rating'
-          ? y.mmr - x.mmr
-          : new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime(),
+      // 승률 정렬에서 판수 없는 사람은 어느 쪽이든 맨 아래
+      sort === 'winRate' && !x.games !== !y.games
+        ? (x.games ? -1 : 1)
+        : (asc ? 1 : -1) * (key(x) - key(y) || (sort === 'winRate' ? x.games - y.games : 0)),
     );
+  const pick = (k: typeof sort) => {
+    if (k === sort) setAsc(!asc);
+    else {
+      setSort(k);
+      setAsc(k === 'joined');
+    }
+  };
   return (
     <div className="stack">
       <Hero champ="Lux" title="멤버" sub={`클랜원 ${data?.length ?? 0}명`} />
@@ -34,8 +42,9 @@ export default function MembersPage() {
             ['rating', '레이팅'],
           ] as const
         ).map(([k, label]) => (
-          <button key={k} className={sort === k ? 'active' : ''} onClick={() => setSort(k)}>
+          <button key={k} className={sort === k ? 'active' : ''} onClick={() => pick(k)}>
             {label}
+            {sort === k ? (asc ? ' ▲' : ' ▼') : ''}
           </button>
         ))}
       </div>
