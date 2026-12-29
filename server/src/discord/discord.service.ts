@@ -117,15 +117,20 @@ export class DiscordService {
       ],
       footer: { text: `방장 ${m.createdBy.nickname}` },
     };
+    // 모집 중일 때만 사이트 방으로 가는 참여하기 버튼
+    const components =
+      m.status === 'OPEN'
+        ? [{ type: 1, components: [{ type: 2, style: 5, label: '참여하기', url: `${this.site}/matches/${m.id}` }] }]
+        : [];
     const ch = config.discord.channelId;
     let msgId = m.discordMessageId;
     if (msgId) {
-      const edited = await this.api('PATCH', `/channels/${ch}/messages/${msgId}`, { embeds: [embed] });
+      const edited = await this.api('PATCH', `/channels/${ch}/messages/${msgId}`, { embeds: [embed], components });
       if (!edited) msgId = null; // 디스코드에서 지운 경우 새로 올린다
     }
     if (!msgId) {
       if (m.status === 'CANCELED' || m.status === 'COMPLETED') return;
-      const sent = await this.api<{ id: string }>('POST', `/channels/${ch}/messages`, { embeds: [embed] });
+      const sent = await this.api<{ id: string }>('POST', `/channels/${ch}/messages`, { embeds: [embed], components });
       if (sent?.id) await this.prisma.match.update({ where: { id }, data: { discordMessageId: sent.id } });
     }
     // 인원이 처음 다 찼을 때 참가자를 부른다
