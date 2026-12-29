@@ -145,7 +145,16 @@ export class MatchesController {
 @AdminOnly()
 @Controller('admin/matches')
 export class AdminResultsController {
-  constructor(private readonly results: ResultsService, private readonly prisma: PrismaService) {}
+  constructor(private readonly results: ResultsService, private readonly prisma: PrismaService, private readonly matches: MatchesService) {}
+
+  /** 모집 중인 방에 멤버를 직접 넣는다 (신청 안 한 멤버도) */
+  @Post(':id/members')
+  @HttpCode(200)
+  async addMember(@Param('id') id: string, @Body() body: Record<string, string>, @CurrentUser() admin: User) {
+    const r = await this.matches.addMember(id, String(body?.userId || ''));
+    await adminLog(this.prisma, admin, '멤버 추가', `${await this.matchName(id)} · ${r.nickname}${r.entryStatus === 'WAITING' ? ' (대기)' : ''}`);
+    return r;
+  }
 
   /** 활동 로그에 남길 경기 이름 (방 제목 + 몇 번째 경기) */
   private async matchName(id: string | bigint) {
@@ -173,21 +182,29 @@ export class AdminResultsController {
   @Post(':id/result/preview')
   @HttpCode(200)
   preview(@Param('id') id: string, @Body() dto: ApplyResultDto) {
-    return this.results.preview(id, dto?.positions);
+    return this.results.preview(id, dto?.positions, dto?.game || 1);
   }
 
   /** 리플레이 파일(.rofl)로 결과 불러오기 (운영 키 없이). 미리 보기만 돌려준다. */
   @Post(':id/result/replay')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 150 * 1024 * 1024, files: 1 } }))
-  replay(@Param('id') id: string, @UploadedFile() file: { buffer: Buffer } | undefined) {
-    return this.results.uploadReplay(id, file?.buffer);
+  replay(@Param('id') id: string, @UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: Record<string, string>) {
+    const game = Number(body?.game) || 1;
+    return this.results.uploadReplay(id, file?.buffer, undefined, game >= 1 && game <= 3 ? Math.floor(game) : 1);
+  }
+
+  /** 3판 2선: 올려 둔 2·3경기 리플레이 빼기 (반영 전) */
+  @Post(':id/result/replay/remove')
+  @HttpCode(200)
+  removeGame(@Param('id') id: string, @Body() dto: ApplyResultDto) {
+    return this.results.removeSeriesGame(id, dto?.game || 0);
   }
 
   @Post(':id/result/apply')
   @HttpCode(200)
   async apply(@Param('id') id: string, @Body() dto: ApplyResultDto, @CurrentUser() admin: User) {
-    const r = await this.results.apply(id, dto?.positions, admin);
+    const r = await this.results.apply(id, dto?.positions, admin, dto?.games);
     const w = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { winnerTeam: true } }).catch(() => null);
     await adminLog(this.prisma, admin, '결과 반영', `${await this.matchName(id)}${w?.winnerTeam ? ` · ${w.winnerTeam === 'BLUE' ? '블루' : '레드'} 승리` : ''}`);
     return r;

@@ -153,14 +153,56 @@ export default function MatchDetailPage() {
       {editing && perm.canManage && <SettingsCard m={m} busy={busy} act={act} onDone={() => setEditing(false)} />}
 
       {m.status === 'OPEN' && <RosterCard m={m} busy={busy} act={act} />}
+      {m.status === 'OPEN' && !m.parent && me?.role === 'ADMIN' && <AddMemberCard m={m} busy={busy} act={act} />}
       {!party && m.status === 'OPEN' && perm.canManage && m.teamMode === 'AUTO' && <AutoTeams m={m} busy={busy} act={act} />}
       {!party && m.status === 'OPEN' && perm.canManage && m.teamMode === 'RELAY' && <CaptainSetup m={m} busy={busy} act={act} />}
       {m.status === 'DRAFTING' && <DraftBoard m={m} busy={busy} act={act} myId={me?.id} />}
       {tourney && !m.parent && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <Bracket m={m} />}
       {multi && !tourney && (m.status === 'LOCKED' || m.status === 'COMPLETED') && <GamesList m={m} />}
-      {!party && !multi && m.status === 'LOCKED' && <LockedSection m={m} busy={busy} act={act} isAdmin={me?.role === 'ADMIN'} />}
+      {!party && !multi && m.status === 'LOCKED' && !m.seriesChild && <LockedSection m={m} busy={busy} act={act} isAdmin={me?.role === 'ADMIN'} />}
       {!party && !multi && m.status === 'COMPLETED' && <CompletedSection m={m} isAdmin={me?.role === 'ADMIN'} act={act} busy={busy} />}
     </div>
+  );
+}
+
+/** 관리자: 멤버를 검색해 방에 바로 넣기 */
+function AddMemberCard({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
+  const [q, setQ] = useState('');
+  const [members, setMembers] = useState<any[] | null>(null);
+  const norm = (v: string) => (v || '').replace(/\s+/g, '').toLowerCase();
+  const nq = norm(q);
+  const inRoom = new Set([...m.joined, ...m.waiting].map((p: any) => String(p.userId)));
+  const found = nq && members ? members.filter((u) => !inRoom.has(String(u.id)) && norm(u.riotId || u.nickname).includes(nq)).slice(0, 8) : [];
+  return (
+    <Card title="멤버 추가">
+      <input
+        className="search"
+        placeholder="라이엇 ID로 찾기"
+        value={q}
+        onFocus={() => !members && get('/members').then(setMembers, () => setMembers([]))}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      {found.length > 0 && (
+        <div className="list" style={{ marginTop: 8 }}>
+          {found.map((u) => (
+            <div key={u.id} className="item add-row">
+              {u.profileIcon ? <img className="avatar" src={u.profileIcon} alt="" style={{ width: 32, height: 32, borderRadius: 10 }} /> : <div className="avatar" style={{ width: 32, height: 32, borderRadius: 10, fontSize: 13 }}>{u.nickname.slice(0, 1)}</div>}
+              <div className="item-main">
+                <span className="item-title ellipsis">{u.nickname}</span>
+              </div>
+              <button
+                className="btn small primary"
+                disabled={busy}
+                onClick={() => act(() => post(`/admin/matches/${m.id}/members`, { userId: String(u.id) }), m.joined.length >= m.capacity ? `${u.nickname}님을 대기자로 넣었어요` : `${u.nickname}님을 넣었어요`)}
+              >
+                추가
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {nq && members && !found.length && <p className="muted small" style={{ margin: '8px 0 0' }}>찾는 멤버가 없어요.</p>}
+    </Card>
   );
 }
 
@@ -267,7 +309,7 @@ function TeamsView({ m, showResult }: { m: any; showResult?: boolean }) {
               <span className="small">{RATING_SHORT} 합 <b>{team === 'BLUE' ? m.blueMmrSum : m.redMmrSum}</b></span>
             </div>
             {list.map((p: any) => (
-              <div key={p.userId}>
+              <div key={p.userId} className="team-row">
                 <div className="slot" onClick={() => !p.guest && showResult && m.riotMatchId && setOpen(open === p.userId ? null : p.userId)} style={{ cursor: showResult && m.riotMatchId ? 'pointer' : 'default' }}>
                   <span className="lane"><Pos p={p.position} /></span>
                   {showResult && <Champ c={p.champion} size={30} />}
@@ -305,27 +347,60 @@ function TeamsView({ m, showResult }: { m: any; showResult?: boolean }) {
 
 function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: Act; isAdmin: boolean }) {
   const toast = useToast();
-  const [preview, setPreview] = useState<any>(null);
-  const [fix, setFix] = useState<Record<string, string>>({});
   const t = m.tournament;
+  // 3판 2선: 10명 내전은 1·2·3경기 리플레이를 따로 넣고 한 번에 반영한다 (1경기 = 이 방)
+  const series = !m.parent && m.kind === 'SCRIM' && m.capacity <= 10;
+  const [tab, setTab] = useState(1);
+  const [previews, setPreviews] = useState<Record<number, any>>({});
+  const [fixes, setFixes] = useState<Record<number, Record<string, string>>>({});
+  const staged = (n: number) => (n === 1 ? !!m.replayUploadedAt : !!m.games?.some((g: any) => g.gameNo === n && g.status === 'LOCKED' && g.replay));
+  const stagedGames = [1, 2, 3].filter((n) => n === 1 || staged(n));
+  const fix = fixes[tab] || {};
+  const preview = previews[tab];
 
-  async function refresh(positions = fix) {
-    const r = await act(() => post(`/admin/matches/${m.id}/result/preview`, { positions }).then((x) => ({ preview: x })));
+  // 올려 둔 경기 미리 보기를 조용히 불러온다
+  useEffect(() => {
+    if (!isAdmin) return;
+    for (const n of [1, 2, 3]) {
+      if (!staged(n)) continue;
+      post(`/admin/matches/${m.id}/result/preview`, { game: n }).then((x) => setPreviews((p) => ({ ...p, [n]: x })), () => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.id, m.replayUploadedAt, m.games?.map((g: any) => `${g.id}:${g.replay}`).join(',')]);
+
+  async function refresh(n = tab, positions = fixes[n] || {}) {
+    const r = await act(() => post(`/admin/matches/${m.id}/result/preview`, { positions, game: n }).then((x) => ({ preview: x })));
     if (!r?.preview) return;
-    setPreview(r.preview);
+    setPreviews((p) => ({ ...p, [n]: r.preview }));
     if (!r.preview.rows) toast.info(r.preview.reason);
     else if (r.preview.problems?.length) toast.error(r.preview.problems.join(' / '));
     else toast.success('결과를 불러왔어요. 확인하고 반영해 주세요');
   }
 
-  async function uploadReplay(f: File) {
-    const r = await act(() => upload(`/admin/matches/${m.id}/result/replay`, f).then((x) => ({ preview: x })));
+  async function uploadReplay(f: File, n = tab) {
+    const r = await act(() => upload(`/admin/matches/${m.id}/result/replay`, f, { game: String(n) }).then((x) => ({ preview: x })));
     if (!r?.preview) return;
-    setFix({});
-    setPreview(r.preview);
+    setFixes((p) => ({ ...p, [n]: {} }));
+    setPreviews((p) => ({ ...p, [n]: r.preview }));
     if (r.preview.problems?.length) toast.error(r.preview.problems.join(' / '));
     else toast.success('리플레이를 읽었어요. 확인하고 반영해 주세요');
   }
+
+  async function removeGame(n: number) {
+    if (!(await askConfirm(`${n}경기 리플레이를 뺄까요?`))) return;
+    const r = await act(() => post(`/admin/matches/${m.id}/result/replay/remove`, { game: n }), `${n}경기 리플레이를 뺐어요`);
+    if (r) setPreviews((p) => ({ ...p, [n]: undefined }));
+  }
+
+  const allReady = stagedGames.every((n) => previews[n]?.ready);
+  const applyAll = async () => {
+    const count = stagedGames.length;
+    const msg = count > 1 ? `${count}경기 결과를 반영할까요? 경기마다 ${RATING}과 전적이 바뀌어요.` : `이 결과를 반영할까요? ${previews[1]?.rows?.length ?? 0}명의 ${RATING}과 전적이 바뀌어요.`;
+    if (!(await askConfirm(msg))) return;
+    const games: Record<string, Record<string, string>> = {};
+    for (const n of stagedGames) if (n > 1) games[String(n)] = fixes[n] || {};
+    await act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fixes[1] || {}, games }), '결과를 반영했어요');
+  };
 
   return (
     <>
@@ -368,70 +443,73 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
 
       {isAdmin && (
         <Card title="결과 불러오기">
-          {(
+          {series && (
+            <div className="seg" style={{ marginBottom: 10 }}>
+              {[1, 2, 3].map((n) => (
+                <button key={n} className={tab === n ? 'active' : ''} onClick={() => setTab(n)}>
+                  {n}경기
+                </button>
+              ))}
+            </div>
+          )}
+          <label className={`btn primary block${busy ? ' disabled' : ''}`}>
+            <Icon name="upload" size={16} /> {series ? `${tab}경기 ` : ''}리플레이 파일 올리기
+            <input
+              type="file"
+              accept=".rofl"
+              hidden
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) uploadReplay(f);
+              }}
+            />
+          </label>
+          {tab === 1 && t.canFetchResults && (
+            <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => refresh(1)}>
+              <Icon name="refresh" size={16} /> 대회 코드 결과 새로고침
+            </button>
+          )}
+          {tab > 1 && staged(tab) && (
+            <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => removeGame(tab)}>
+              {tab}경기 리플레이 빼기
+            </button>
+          )}
+          {preview?.rows && (
             <>
-              <label className={`btn primary block${busy ? ' disabled' : ''}`}>
-                <Icon name="upload" size={16} /> 리플레이 파일 올리기
-                <input
-                  type="file"
-                  accept=".rofl"
-                  hidden
-                  disabled={busy}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) uploadReplay(f);
-                  }}
-                />
-              </label>
-              {t.canFetchResults && (
-                <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => refresh()}>
-                  <Icon name="refresh" size={16} /> 대회 코드 결과 새로고침
-                </button>
-              )}
-              {m.replayUploadedAt && !preview && (
-                <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => refresh()}>
-                  올린 리플레이 결과 보기
-                </button>
-              )}
-              {preview?.rows && (
-                <>
-                  <div className="balance-line">
-                    {preview.winnerTeam ? <b className={preview.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{preview.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</b> : '승리 팀을 알 수 없어요'}
+              <div className="balance-line">
+                {preview.winnerTeam ? <b className={preview.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{preview.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</b> : '승리 팀을 알 수 없어요'}
+              </div>
+              {preview.problems?.length > 0 && <div className="error">{preview.problems.join(' / ')}</div>}
+              {preview.notices?.length > 0 && <div className="notice">{preview.notices.join(' / ')}</div>}
+              <div>
+                {preview.rows.map((r: any) => (
+                  <div key={r.userId} className={`pv-row${r.positionMismatch ? ' warn' : ''}`}>
+                    <Champ c={r.champion} size={34} />
+                    <div className="grow col">
+                      <b className={`small ellipsis ${r.team === 'BLUE' ? 'blue' : 'red'}`}>{r.nickname}</b>
+                      <span className="tiny muted">
+                        {kdaText(r.kills, r.deaths, r.assists)} · 실제 {POSITION_LABEL[r.riotPosition] || '-'}
+                      </span>
+                    </div>
+                    <select value={fix[r.userId] || r.position || ''} onChange={(e) => setFixes((p) => ({ ...p, [tab]: { ...fix, [r.userId]: e.target.value } }))}>
+                      {LANES.map((l) => <option key={l} value={l}>{POSITION_LABEL[l]}</option>)}
+                    </select>
+                    <Delta v={r.delta} />
                   </div>
-                  {preview.problems?.length > 0 && <div className="error">{preview.problems.join(' / ')}</div>}
-                  {preview.notices?.length > 0 && <div className="notice">{preview.notices.join(' / ')}</div>}
-                  <div>
-                    {preview.rows.map((r: any) => (
-                      <div key={r.userId} className={`pv-row${r.positionMismatch ? ' warn' : ''}`}>
-                        <Champ c={r.champion} size={34} />
-                        <div className="grow col">
-                          <b className={`small ellipsis ${r.team === 'BLUE' ? 'blue' : 'red'}`}>{r.nickname}</b>
-                          <span className="tiny muted">
-                            {kdaText(r.kills, r.deaths, r.assists)} · 실제 {POSITION_LABEL[r.riotPosition] || '-'}
-                          </span>
-                        </div>
-                        <select value={fix[r.userId] || r.position || ''} onChange={(e) => setFix({ ...fix, [r.userId]: e.target.value })}>
-                          {LANES.map((l) => <option key={l} value={l}>{POSITION_LABEL[l]}</option>)}
-                        </select>
-                        <Delta v={r.delta} />
-                      </div>
-                    ))}
-                  </div>
-                  <p className="muted tiny">노란 줄은 배정한 포지션과 실제 경기 포지션이 달라요. 수정했으면 다시 계산을 눌러 주세요.</p>
-                  <div className="btn-row">
-                    <button className="btn" disabled={busy} onClick={() => refresh(fix)}>다시 계산</button>
-                    <button
-                      className="btn primary"
-                      disabled={busy || !preview.ready}
-                      onClick={async () => await askConfirm(`이 결과를 반영할까요? ${preview.rows.length}명의 ${RATING}과 전적이 바뀌어요.`) && act(() => post(`/admin/matches/${m.id}/result/apply`, { positions: fix }), '결과를 반영했어요')}
-                    >
-                      결과 반영
-                    </button>
-                  </div>
-                </>
-              )}
+                ))}
+              </div>
+              <p className="muted tiny">노란 줄은 배정한 포지션과 실제 경기 포지션이 달라요. 수정했으면 다시 계산을 눌러 주세요.</p>
+              <div className="btn-row">
+                <button className="btn" disabled={busy} onClick={() => refresh(tab, fix)}>다시 계산</button>
+              </div>
             </>
+          )}
+          {previews[1]?.rows && (
+            <button className="btn primary block" style={{ marginTop: 10 }} disabled={busy || !allReady} onClick={applyAll}>
+              {series && stagedGames.length > 1 ? `${stagedGames.length}경기 결과 반영` : '결과 반영'}
+            </button>
           )}
         </Card>
       )}
@@ -453,6 +531,15 @@ function CompletedSection({ m, isAdmin, act, busy }: { m: any; isAdmin: boolean;
 
   return (
     <>
+      {m.series?.length > 1 && (
+        <div className="seg">
+          {m.series.map((g: any) => (
+            <Link key={g.id} to={`/matches/${g.id}`} className={g.id === m.id ? 'active' : ''}>
+              {g.gameNo}경기
+            </Link>
+          ))}
+        </div>
+      )}
       <Card title={<>결과 <span className={m.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{m.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</span></>}>
         {riot?.available ? <Scoreboard r={riot} m={m} /> : (m.riotMatchId || m.replayUploadedAt) && !riot && !riotErr ? <Loading /> : <TeamsView m={m} showResult />}
         {isAdmin && (

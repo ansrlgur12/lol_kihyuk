@@ -192,8 +192,8 @@ a.item:active { background: var(--surface2); }
 /* 탭·필터 */
 .seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
 .seg::-webkit-scrollbar { display: none; }
-.seg button { flex: none; background: var(--surface); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
-.seg button.active { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
+.seg button, .seg a { flex: none; text-decoration: none; background: var(--surface); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.seg button.active, .seg a.active { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
 .count { background: var(--red); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
 
 /* 폼 */
@@ -242,9 +242,10 @@ a.item:active { background: var(--surface2); }
 .match-title { font-weight: 800; font-size: 16px; margin: 6px 0 2px; }
 
 /* 팀 */
-.teams { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.teams { display: grid; grid-template-columns: 1fr; gap: 14px; }
 @media (min-width: 760px) { .teams { grid-template-columns: 1fr 1fr; } }
-.team { border-radius: 12px; padding: 10px; }
+.team { border-radius: 12px; padding: 12px; }
+.team-row + .team-row { margin-top: 8px; }
 .team-blue { background: var(--blue-soft); }
 .team-red { background: var(--red-soft); }
 .team-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
@@ -978,15 +979,18 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .rs-top b { font-size: 15px; min-width: 0; }
 .rs-top .muted { flex: none; }
 .rs-sub { margin: 2px 0 8px; }
-.rs-teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.rs-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rs-side.red { align-items: flex-end; }
-.rs-res { font-size: 12px; font-weight: 800; }
-.rs-side.blue .rs-res { color: var(--blue); }
-.rs-side.red .rs-res { color: var(--red); }
-.rs-res.lose { opacity: 0.75; }
-.rs-champs { display: flex; gap: 3px; }
-.rs-vs { font-size: 11px; font-weight: 800; color: var(--muted); }
+.rs-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rs-side { min-width: 0; border-radius: 10px; padding: 6px 8px 7px; }
+.rs-side.win { background: var(--blue-soft); }
+.rs-side.lose { background: var(--red-soft); }
+.rs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 4px; font-size: 12px; }
+.rs-side.win .rs-head b { color: var(--blue); }
+.rs-side.lose .rs-head b { color: var(--red); }
+.rs-head span { color: var(--muted); font-size: 11.5px; }
+.rs-row { display: flex; align-items: center; gap: 6px; height: 26px; min-width: 0; }
+.rs-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; }
+.rs-name em { font-style: normal; font-weight: 500; font-size: 11px; color: var(--muted); }
+.rs-kda { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); opacity: .75; }
 .noimg { display: block; flex: none; padding: 0; background: rgba(0, 0, 0, 0.08); border-radius: 4px; }
 .mb-items img, .mb-items .noimg, .sb-item, .sb-ic { flex: none; background-color: rgba(0, 0, 0, 0.08); }
 img.img-broken { background-color: rgba(0, 0, 0, 0.08); }

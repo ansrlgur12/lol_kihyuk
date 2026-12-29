@@ -116,6 +116,18 @@ export class ApplyResultDto {
   @IsOptional()
   @IsObject()
   positions?: Record<string, string>;
+
+  /** 3판 2선: 몇 번째 경기의 미리 보기인지 (1 = 방 자체, 2·3 = 같은 팀으로 더 한 경기) */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  game?: number;
+
+  /** 반영할 때 2·3경기 포지션 수정 { "2": { userId: "TOP" } } */
+  @IsOptional()
+  @IsObject()
+  games?: Record<string, Record<string, string>>;
 }
 
 export class EditResultDto {

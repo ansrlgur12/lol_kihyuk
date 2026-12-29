@@ -53,6 +53,25 @@ export class MatchesService {
     return m;
   }
 
+  /** 3판 2선(10명 내전 + 2·3경기): 1경기는 방 자체. 경기가 하나뿐이면 null */
+  private async seriesOf(m: MatchWithParts) {
+    const single = (x: { kind: string; capacity: number; parentId: bigint | null }) => !x.parentId && x.kind === 'SCRIM' && x.capacity <= 10;
+    let room: { id: bigint; status: string; winnerTeam: string | null } | null = null;
+    let games: { id: bigint; gameNo: number | null; status: string; winnerTeam: string | null }[] = [];
+    if (single(m)) {
+      room = m;
+      games = m.games;
+    } else if (m.parent && single(m.parent)) {
+      room = m.parent;
+      games = await this.prisma.match.findMany({ where: { parentId: m.parent.id }, orderBy: { gameNo: 'asc' }, select: { id: true, gameNo: true, status: true, winnerTeam: true } });
+    }
+    if (!room || !games.some((g) => g.status === 'COMPLETED')) return null;
+    return [
+      { id: room.id.toString(), gameNo: 1, winnerTeam: room.winnerTeam },
+      ...games.filter((g) => g.status === 'COMPLETED').map((g) => ({ id: g.id.toString(), gameNo: g.gameNo, winnerTeam: g.winnerTeam })),
+    ];
+  }
+
   /** 경기 여러 판으로 나뉘는 방(20·30명)인지 */
   private isMultiRoom(m: Match) {
     return !m.parentId && (m.kind === 'TOURNAMENT' || m.capacity > 10);
@@ -153,9 +172,9 @@ export class MatchesService {
           replayHash: true,
           riotMatchId: true,
           parent: { select: { id: true, title: true } },
-          participants: { where: { result: { not: null } }, select: { team: true, position: true, championKey: true, userId: true, user: { select: { nickname: true } } } },
+          participants: { where: { result: { not: null } }, select: { team: true, position: true, riotPosition: true, championKey: true, userId: true, kills: true, deaths: true, assists: true, user: { select: { nickname: true } } } },
           // 나중에 가입해 회원 전적에 붙은 게스트 기록은 회원 쪽에 이미 있으니 빼고 센다
-          guestPlays: { where: { claimedById: null }, select: { team: true, riotPosition: true, championKey: true, gameName: true, tagLine: true } },
+          guestPlays: { where: { claimedById: null }, select: { team: true, riotPosition: true, championKey: true, gameName: true, tagLine: true, kills: true, deaths: true, assists: true } },
         },
       }),
     ]);
@@ -163,15 +182,15 @@ export class MatchesService {
     const items = await Promise.all(
       rows.map(async (m) => {
         const players = [
-          ...m.participants.map((p) => ({ team: p.team, position: p.position as string | null, championKey: p.championKey, name: p.user.nickname, memberId: p.userId.toString() })),
-          ...m.guestPlays.map((g) => ({ team: g.team, position: g.riotPosition, championKey: g.championKey, name: g.gameName ? `${g.gameName}#${g.tagLine ?? ''}` : '게스트', memberId: null })),
+          ...m.participants.map((p) => ({ team: p.team, position: (p.riotPosition || p.position) as string | null, championKey: p.championKey, name: p.user.nickname, memberId: p.userId.toString(), guest: false, k: p.kills, d: p.deaths, a: p.assists })),
+          ...m.guestPlays.map((g) => ({ team: g.team, position: g.riotPosition, championKey: g.championKey, name: g.gameName ? `${g.gameName}#${g.tagLine ?? ''}` : '게스트', memberId: null, guest: true, k: g.kills, d: g.deaths, a: g.assists })),
         ];
         const side = async (t: string) =>
           Promise.all(
             players
               .filter((p) => p.team === t)
               .sort((a, b) => order.indexOf(a.position || '') - order.indexOf(b.position || ''))
-              .map(async (p) => ({ name: p.name, memberId: p.memberId, champion: p.championKey ? await this.dd.champion(p.championKey) : null })),
+              .map(async (p) => ({ name: p.name, memberId: p.memberId, guest: p.guest, kills: p.k, deaths: p.d, assists: p.a, champion: p.championKey ? await this.dd.champion(p.championKey) : null })),
           );
         return {
           id: m.id.toString(),
@@ -393,7 +412,10 @@ export class MatchesService {
         roundLabel: m.kind === 'TOURNAMENT' ? roundLabel(teamCount(m.capacity), g.round ?? 1) : null,
         teams: [g.blueTeamNo ?? (g.gameNo ?? 1) * 2 - 1, g.redTeamNo ?? (g.gameNo ?? 1) * 2],
         winnerTeamNo: g.winnerTeam ? (g.winnerTeam === 'BLUE' ? g.blueTeamNo : g.redTeamNo) : null,
+        replay: !!g.replayUploadedAt,
       })),
+      series: await this.seriesOf(m),
+      seriesChild: !!m.parent && m.parent.kind === 'SCRIM' && m.parent.capacity <= 10,
       draft: ds
         ? {
             captains: ds.captains.map((p) => p.userId.toString()),
@@ -440,7 +462,17 @@ export class MatchesService {
     return r;
   }
 
-  private async joinInner(id: string, user: User) {
+  /** 관리자가 멤버를 검색해 직접 넣기 (본인 신청과 같은 순서 규칙: 자리가 차면 대기) */
+  async addMember(id: string, userId: string) {
+    if (!/^\d+$/.test(userId)) throw new BadRequestException('멤버를 골라 주세요');
+    const u = await this.prisma.user.findUnique({ where: { id: BigInt(userId) } });
+    if (!u || u.status !== 'ACTIVE' || u.isBot) throw new BadRequestException('추가할 수 없는 멤버예요');
+    const r: any = await this.joinInner(id, u, '이미 신청한 멤버예요');
+    this.discord.recruitChanged(id);
+    return { ...r, nickname: u.nickname };
+  }
+
+  private async joinInner(id: string, user: User, dupMsg = '이미 신청했어요') {
     return this.prisma.$transaction(async (tx) => {
       // 같은 내전에 동시에 신청이 몰려도 순서가 꼬이지 않게 행을 잠근다
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${BigInt(id)} FOR UPDATE`;
@@ -448,7 +480,7 @@ export class MatchesService {
       if (!m) throw new NotFoundException('내전을 찾을 수 없어요');
       if (m.status !== 'OPEN' || m.parentId) throw new BadRequestException('참가 신청을 받는 내전이 아니에요');
       const existing = await tx.matchParticipant.findUnique({ where: { matchId_userId: { matchId: m.id, userId: user.id } } });
-      if (existing && existing.entryStatus !== 'CANCELED') throw new BadRequestException('이미 신청했어요');
+      if (existing && existing.entryStatus !== 'CANCELED') throw new BadRequestException(dupMsg);
       const joined = await tx.matchParticipant.count({ where: { matchId: m.id, entryStatus: 'JOINED' } });
       const entryStatus = joined < m.capacity ? 'JOINED' : 'WAITING';
       const data = { entryStatus, joinedAt: new Date(), team: null, position: null, teamNo: null, pickNo: null, pickedById: null, isCaptain: false } as const;
@@ -975,7 +1007,11 @@ export class MatchesService {
       return this.detail(id, user);
     }
     if (m.resultReadyAt) throw new BadRequestException('이미 경기 결과가 도착한 내전이에요. 관리자가 결과를 반영해 주세요');
+    // 3판 2선으로 올려 둔 2·3경기 (반영 전) 도 같이 지운다
+    const staged = m.games.filter((g) => g.status === 'LOCKED').map((g) => g.id);
     await this.prisma.$transaction([
+      this.prisma.matchParticipant.deleteMany({ where: { matchId: { in: staged } } }),
+      this.prisma.match.deleteMany({ where: { id: { in: staged } } }),
       this.prisma.match.update({ where: { id: m.id }, data: { status: back, lockedAt: null, tournamentCode: null, tournamentId: null } }),
       this.prisma.matchParticipant.updateMany({ where: { matchId: m.id }, data: { mmrBefore: null, mainPositionAtLock: null, subPositionAtLock: null } }),
     ]);

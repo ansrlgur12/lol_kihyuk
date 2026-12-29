@@ -12,14 +12,20 @@ const MAPS: [string, string][] = [
 ];
 
 function Side({ list, win, side }: { list: any[]; win: boolean; side: 'blue' | 'red' }) {
+  const total = list.reduce((acc, p) => acc + (p.kills || 0), 0);
   return (
-    <div className={`rs-side ${side}`}>
-      <span className={`rs-res ${win ? 'win' : 'lose'}`}>{win ? '승리' : '패배'}</span>
-      <span className="rs-champs">
-        {list.map((p, i) => (
-          <Champ key={i} c={p.champion} size={26} title={p.name} />
-        ))}
-      </span>
+    <div className={`rs-side ${win ? 'win' : 'lose'}`}>
+      <div className="rs-head">
+        <b>{win ? '승리' : '패배'}</b>
+        <span>{side === 'blue' ? '블루' : '레드'} · {total}킬</span>
+      </div>
+      {list.map((p, i) => (
+        <div key={i} className="rs-row">
+          <Champ c={p.champion} size={22} title={p.champion?.name} />
+          <span className="rs-name ellipsis">{(p.name || '').split('#')[0]}{p.guest ? <em> 게스트</em> : null}</span>
+          <span className="rs-kda">{p.kills != null ? `${p.kills}/${p.deaths}/${p.assists}` : '-'}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -55,7 +61,6 @@ export default function ResultsPage() {
               <div className="rs-sub muted tiny">{m.mapType === 'HOWLING_ABYSS' ? '칼바람' : '협곡'}{m.kind === 'TOURNAMENT' ? ' · 토너먼트' : ''}</div>
               <div className="rs-teams">
                 <Side list={m.blue} win={m.winnerTeam === 'BLUE'} side="blue" />
-                <span className="rs-vs">VS</span>
                 <Side list={m.red} win={m.winnerTeam === 'RED'} side="red" />
               </div>
             </Link>
