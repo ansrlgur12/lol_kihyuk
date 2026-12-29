@@ -4,6 +4,7 @@ import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
 import { AdminOnly, CurrentUser, Public } from '../common/auth';
 import sanitizeHtml from 'sanitize-html';
 import { PrismaService } from '../prisma/prisma.service';
+import { adminLog } from '../common/admin-log';
 
 /** 편집기에서 쓰는 서식만 남기고 나머지(스크립트, 이벤트 속성 등)는 지운다 */
 export function cleanNoticeHtml(html: string) {
@@ -97,28 +98,32 @@ export class NoticesController {
   @Post()
   async create(@Body() dto: NoticeDto, @CurrentUser() user: User) {
     const n = await this.prisma.notice.create({ data: { title: dto.title.trim(), body: cleanNoticeHtml(dto.body), pinned: !!dto.pinned, authorId: user.id } });
+    await adminLog(this.prisma, user, '공지 작성', `${n.title}${n.pinned ? ' · 상단 고정' : ''}`);
     return { id: n.id.toString() };
   }
 
   @AdminOnly()
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() dto: NoticeUpdateDto) {
+  async update(@Param('id') id: string, @Body() dto: NoticeUpdateDto, @CurrentUser() user: User) {
     const data: any = {};
     if (dto.title !== undefined) data.title = dto.title.trim();
     if (dto.body !== undefined) data.body = cleanNoticeHtml(dto.body);
     if (dto.pinned !== undefined) data.pinned = dto.pinned;
     const n = await this.prisma.notice.update({ where: { id: big(id) }, data }).catch(() => null);
     if (!n) throw new NotFoundException('공지를 찾을 수 없어요');
+    const what = [dto.title !== undefined && '제목', dto.body !== undefined && '내용', dto.pinned !== undefined && (dto.pinned ? '상단 고정' : '고정 해제')].filter(Boolean).join('·');
+    await adminLog(this.prisma, user, '공지 수정', `${n.title}${what ? ` · ${what}` : ''}`);
     return { ok: true };
   }
 
   @AdminOnly()
   @Delete(':id')
   @HttpCode(200)
-  async remove(@Param('id') id: string) {
-    await this.prisma.notice.delete({ where: { id: big(id) } }).catch(() => {
+  async remove(@Param('id') id: string, @CurrentUser() user: User) {
+    const n = await this.prisma.notice.delete({ where: { id: big(id) } }).catch(() => {
       throw new NotFoundException('공지를 찾을 수 없어요');
     });
+    await adminLog(this.prisma, user, '공지 삭제', n.title);
     return { ok: true };
   }
 }

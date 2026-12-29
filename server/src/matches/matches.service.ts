@@ -8,6 +8,7 @@ import { initialMmrOfUser } from '../domain/mmr';
 import { LANES } from '../domain/positions';
 import { capacitiesOf, draftOrder, draftTurn, proposeMultiTeams, roundLabel, roundsOf, TEAM_SIZE, teamCount, type TeamPlayer } from '../domain/teams';
 import { PrismaService } from '../prisma/prisma.service';
+import { adminLog } from '../common/admin-log';
 import { DdragonService, profileIconUrl } from '../riot/ddragon.service';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
@@ -491,6 +492,12 @@ export class MatchesService {
   /** 관리자·만든 회원이 대기자나 참가자를 빼는 경우 */
   async kick(id: string, targetUserId: string, user: User) {
     const r: any = await this.kickInner(id, targetUserId, user);
+    // 관리자가 남의 방에서 내보내면 활동 로그에 남긴다
+    const m = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { title: true, createdById: true } });
+    if (m && user.role === 'ADMIN' && m.createdById !== user.id) {
+      const t = await this.prisma.user.findUnique({ where: { id: BigInt(targetUserId) }, select: { nickname: true } });
+      await adminLog(this.prisma, user, '참가자 내보내기', `${m.title} · ${t?.nickname ?? targetUserId}`);
+    }
     this.discord.recruitChanged(id);
     return r;
   }
@@ -999,8 +1006,10 @@ export class MatchesService {
    * 관리자는 결과가 있는 내전도 지울 수 있고 그 경기로 바뀐 레이팅·승패를 되돌린다.
    */
   async remove(id: string, user: User) {
-    const before = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { discordMessageId: true } });
+    const before = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { discordMessageId: true, title: true, createdById: true } });
     const r = await this.removeInner(id, user);
+    // 관리자가 남의 내전을 지우면 활동 로그에 남긴다
+    if (before && user.role === 'ADMIN' && before.createdById !== user.id) await adminLog(this.prisma, user, '내전 삭제', before.title);
     if (before?.discordMessageId) this.discord.recruitDeleted(before.discordMessageId);
     return r;
   }

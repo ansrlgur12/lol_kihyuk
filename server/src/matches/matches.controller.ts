@@ -5,6 +5,8 @@ import { AdminOnly, CurrentUser, Public } from '../common/auth';
 import { ApplyResultDto, CaptainsDto, CreateMatchDto, EditResultDto, TeamsDto, UpdateMatchDto } from './matches.dto';
 import { MatchesService } from './matches.service';
 import { ResultsService } from './results.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { adminLog } from '../common/admin-log';
 
 @Controller('matches')
 export class MatchesController {
@@ -143,14 +145,28 @@ export class MatchesController {
 @AdminOnly()
 @Controller('admin/matches')
 export class AdminResultsController {
-  constructor(private readonly results: ResultsService) {}
+  constructor(private readonly results: ResultsService, private readonly prisma: PrismaService) {}
+
+  /** 활동 로그에 남길 경기 이름 (방 제목 + 몇 번째 경기) */
+  private async matchName(id: string | bigint) {
+    const m = await this.prisma.match
+      .findUnique({ where: { id: BigInt(id) }, select: { title: true, round: true, gameNo: true, parent: { select: { title: true } } } })
+      .catch(() => null);
+    if (!m) return `경기 ${id}`;
+    if (!m.parent) return m.title;
+    return `${m.parent.title} · ${m.round ? `${m.round}라운드 ` : ''}${m.gameNo ? `${m.gameNo}경기` : m.title}`;
+  }
 
   /** 사이트 전 지난 경기: 리플레이만으로 완료된 내전을 만든다. apply=true가 아니면 미리 보기만 */
   @Post('history/replay')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 150 * 1024 * 1024, files: 1 } }))
-  history(@UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: Record<string, string>, @CurrentUser() admin: User) {
-    return this.results.importHistory(file?.buffer, body || {}, admin);
+  async history(@UploadedFile() file: { buffer: Buffer } | undefined, @Body() body: Record<string, string>, @CurrentUser() admin: User) {
+    const r: any = await this.results.importHistory(file?.buffer, body || {}, admin);
+    if (body?.apply === 'true' && r?.id) {
+      await adminLog(this.prisma, admin, '지난 경기 등록', `${await this.matchName(r.id)} · 레이팅 반영 ${body.rating === 'false' || body.mapType === 'HOWLING_ABYSS' ? '안 함' : '함'}`);
+    }
+    return r;
   }
 
   /** 결과 불러오기 (새로고침 버튼): 라이엇에서 가져와 미리 보여 준다. 아직 반영하지 않는다. */
@@ -170,13 +186,18 @@ export class AdminResultsController {
 
   @Post(':id/result/apply')
   @HttpCode(200)
-  apply(@Param('id') id: string, @Body() dto: ApplyResultDto, @CurrentUser() admin: User) {
-    return this.results.apply(id, dto?.positions, admin);
+  async apply(@Param('id') id: string, @Body() dto: ApplyResultDto, @CurrentUser() admin: User) {
+    const r = await this.results.apply(id, dto?.positions, admin);
+    const w = await this.prisma.match.findUnique({ where: { id: BigInt(id) }, select: { winnerTeam: true } }).catch(() => null);
+    await adminLog(this.prisma, admin, '결과 반영', `${await this.matchName(id)}${w?.winnerTeam ? ` · ${w.winnerTeam === 'BLUE' ? '블루' : '레드'} 승리` : ''}`);
+    return r;
   }
 
   @Put(':id/result')
-  edit(@Param('id') id: string, @Body() dto: EditResultDto, @CurrentUser() admin: User) {
-    return this.results.edit(id, dto.winnerTeam, dto.positions, dto.reason, admin);
+  async edit(@Param('id') id: string, @Body() dto: EditResultDto, @CurrentUser() admin: User) {
+    const r = await this.results.edit(id, dto.winnerTeam, dto.positions, dto.reason, admin);
+    await adminLog(this.prisma, admin, '결과 수정', `${await this.matchName(id)} · ${dto.winnerTeam === 'BLUE' ? '블루' : '레드'} 승리로 · 사유: ${dto.reason}`);
+    return r;
   }
 }
 

@@ -11,6 +11,7 @@ import { blendedInitialMmr, initialMmrFromTier, initialMmrOfUser } from '../doma
 import { PeakTierDto, peakTierData } from '../auth/auth.dto';
 import { claimGuestPlays } from '../matches/guest-plays';
 import { StatsService } from '../users/stats.service';
+import { adminLog } from '../common/admin-log';
 import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
@@ -86,8 +87,9 @@ export class AdminController {
 
   @Post('users/:id/recheck-tier')
   @HttpCode(200)
-  async recheck(@Param('id') id: string) {
+  async recheck(@CurrentUser() admin: User, @Param('id') id: string) {
     const u = await this.user(id);
+    await adminLog(this.prisma, admin, '티어 다시 조회', riotIdOf(u));
     const look = await this.riot.lookupTier(u.riotGameName, u.riotTagLine, true);
     if (look.exists === false) {
       await this.prisma.user.update({ where: { id: u.id }, data: { tierStatus: 'FAILED', tierCheckedAt: new Date() } });
@@ -135,15 +137,18 @@ export class AdminController {
       if (await claimGuestPlays(tx, res)) return tx.user.findUniqueOrThrow({ where: { id: u.id } });
       return res;
     });
+    await adminLog(this.prisma, admin, '가입 승인', `${riotIdOf(u)} · 처음 레이팅 ${dto.initialMmr}`);
     return publicUser(updated);
   }
 
   @Post('users/:id/reject')
   @HttpCode(200)
-  async reject(@Param('id') id: string, @Body() dto: ReasonDto) {
+  async reject(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: ReasonDto) {
     const u = await this.user(id);
     if (u.status !== 'PENDING') throw new BadRequestException('승인 대기 중인 회원만 거절할 수 있어요');
-    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'REJECTED', rejectReason: dto.reason } }));
+    const updated = await this.prisma.user.update({ where: { id: u.id }, data: { status: 'REJECTED', rejectReason: dto.reason } });
+    await adminLog(this.prisma, admin, '가입 거절', `${riotIdOf(u)} · 사유: ${dto.reason}`);
+    return publicUser(updated);
   }
 
   // ---------- 회원 관리 ----------
@@ -153,18 +158,22 @@ export class AdminController {
     const u = await this.user(id);
     if (u.id === admin.id) throw new BadRequestException('자기 자신은 정지할 수 없어요');
     // 다음 요청부터 바로 막힌다 (가드가 매 요청 상태를 확인)
-    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'SUSPENDED', rejectReason: dto.reason } }));
+    const updated = await this.prisma.user.update({ where: { id: u.id }, data: { status: 'SUSPENDED', rejectReason: dto.reason } });
+    await adminLog(this.prisma, admin, '회원 정지', `${riotIdOf(u)} · 사유: ${dto.reason}`);
+    return publicUser(updated);
   }
 
   @Post('users/:id/restore')
   @HttpCode(200)
-  async restore(@Param('id') id: string) {
+  async restore(@CurrentUser() admin: User, @Param('id') id: string) {
     const u = await this.user(id);
     if (u.status !== 'SUSPENDED' && u.status !== 'LEFT') throw new BadRequestException('정지·탈퇴 회원만 복구할 수 있어요');
     if (u.loginId.startsWith('left_')) throw new BadRequestException('스스로 탈퇴해 정보가 지워진 계정은 복구할 수 없어요. 다시 가입해야 해요');
     const hadInitial = await this.prisma.mmrHistory.count({ where: { userId: u.id, type: 'INITIAL' } });
     if (!hadInitial) throw new BadRequestException('승인된 적 없는 회원이에요. 가입 승인에서 처리해 주세요');
-    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'ACTIVE', rejectReason: null } }));
+    const updated = await this.prisma.user.update({ where: { id: u.id }, data: { status: 'ACTIVE', rejectReason: null } });
+    await adminLog(this.prisma, admin, '회원 복구', `${riotIdOf(u)} · ${u.status === 'LEFT' ? '탈퇴' : '정지'} → 활동`);
+    return publicUser(updated);
   }
 
   @Post('users/:id/leave')
@@ -172,7 +181,9 @@ export class AdminController {
   async markLeft(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: OptionalReasonDto) {
     const u = await this.user(id);
     if (u.id === admin.id) throw new BadRequestException('자기 자신은 처리할 수 없어요');
-    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { status: 'LEFT', rejectReason: dto.reason || null } }));
+    const updated = await this.prisma.user.update({ where: { id: u.id }, data: { status: 'LEFT', rejectReason: dto.reason || null } });
+    await adminLog(this.prisma, admin, '탈퇴 처리', `${riotIdOf(u)}${dto.reason ? ` · 사유: ${dto.reason}` : ''}`);
+    return publicUser(updated);
   }
 
   @Post('users/:id/role')
@@ -184,7 +195,10 @@ export class AdminController {
       if (admins <= 1) throw new BadRequestException('마지막 관리자는 권한을 내려놓을 수 없어요');
     }
     if (u.status !== 'ACTIVE' && dto.role === 'ADMIN') throw new BadRequestException('활동 중인 회원만 관리자로 지정할 수 있어요');
-    return publicUser(await this.prisma.user.update({ where: { id: u.id }, data: { role: dto.role } }));
+    const updated = await this.prisma.user.update({ where: { id: u.id }, data: { role: dto.role } });
+    const roleName = (r: string) => (r === 'ADMIN' ? '관리자' : '일반 회원');
+    await adminLog(this.prisma, admin, '권한 변경', `${riotIdOf(u)} · ${roleName(u.role)} → ${roleName(dto.role)}`);
+    return publicUser(updated);
   }
 
   /**
@@ -197,6 +211,7 @@ export class AdminController {
     const u = await this.user(id);
     const peak = peakTierData(dto.peakTier, dto.peakRank, dto.peakLp);
     const updated = await this.prisma.$transaction((tx) => this.applyPeak(tx, u.id, peak, admin, '관리자가 최고 티어를 고쳐 처음 점수 다시 계산'));
+    await adminLog(this.prisma, admin, '최고 티어 수정', `${riotIdOf(u)} · ${tierLabel(u.peakTier, u.peakRank, u.peakLp)} → ${tierLabel(peak.peakTier, peak.peakRank, peak.peakLp)} · 레이팅 ${signed(updated.mmr - u.mmr)}`);
     return { ...publicUser(updated), mmrDelta: updated.mmr - u.mmr };
   }
 
@@ -249,6 +264,7 @@ export class AdminController {
       await tx.peakTierRequest.update({ where: { id: req.id }, data: { status: 'APPROVED', reviewedById: admin.id, reviewedAt: new Date() } });
       return this.applyPeak(tx, req.userId, peak, admin, '최고 티어 변경 신청 승인으로 처음 점수 다시 계산');
     });
+    await adminLog(this.prisma, admin, '최고 티어 신청 승인', `${riotIdOf(before)} · ${tierLabel(req.oldTier, req.oldRank, req.oldLp)} → ${tierLabel(req.peakTier, req.peakRank, req.peakLp)} · 레이팅 ${signed(updated.mmr - before.mmr)}`);
     return { ok: true, mmrDelta: updated.mmr - before.mmr };
   }
 
@@ -261,6 +277,8 @@ export class AdminController {
       where: { id: req.id },
       data: { status: 'REJECTED', reviewedById: admin.id, reviewedAt: new Date(), rejectReason: dto.reason },
     });
+    const who = await this.prisma.user.findUnique({ where: { id: req.userId } });
+    await adminLog(this.prisma, admin, '최고 티어 신청 거절', `${who ? riotIdOf(who) : req.userId.toString()} · ${tierLabel(req.peakTier, req.peakRank, req.peakLp)} 신청 · 사유: ${dto.reason}`);
     return { ok: true };
   }
 
@@ -277,6 +295,7 @@ export class AdminController {
       });
       return tx.user.update({ where: { id: u.id }, data: { mmr: after } });
     });
+    await adminLog(this.prisma, admin, '레이팅 조정', `${riotIdOf(u)} · ${u.mmr} → ${updated.mmr} (${signed(dto.delta)}) · 사유: ${dto.reason}`);
     return publicUser(updated);
   }
 
@@ -319,6 +338,7 @@ export class AdminController {
       }),
       this.prisma.nicknameRequest.update({ where: { id: req.id }, data: { status: 'APPROVED', reviewedById: admin.id, reviewedAt: new Date() } }),
     ]);
+    await adminLog(this.prisma, admin, '라이엇 ID 변경 승인', `${req.oldNickname ?? ''} → ${req.newNickname}`);
     return { ok: true };
   }
 
@@ -331,6 +351,56 @@ export class AdminController {
       where: { id: req.id },
       data: { status: 'REJECTED', reviewedById: admin.id, reviewedAt: new Date(), rejectReason: dto.reason },
     });
+    await adminLog(this.prisma, admin, '라이엇 ID 변경 거절', `${req.oldNickname ?? ''} → ${req.newNickname} 신청 · 사유: ${dto.reason}`);
     return { ok: true };
   }
+
+  // ---------- 활동 로그 ----------
+  @Get('logs')
+  async logs(@Query('page') pageQ?: string, @Query('action') action?: string) {
+    const size = 50;
+    const page = Math.max(1, parseInt(pageQ || '1', 10) || 1);
+    const where = action ? { action } : {};
+    const [total, rows, actions] = await Promise.all([
+      this.prisma.adminLog.count({ where }),
+      this.prisma.adminLog.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * size,
+        take: size,
+        include: { actor: { select: { id: true, riotGameName: true, riotTagLine: true } } },
+      }),
+      this.prisma.adminLog.groupBy({ by: ['action'], _count: { _all: true }, orderBy: { action: 'asc' } }),
+    ]);
+    return {
+      page,
+      pages: Math.max(1, Math.ceil(total / size)),
+      total,
+      actions: actions.map((a) => a.action),
+      items: rows.map((r) => ({
+        id: r.id.toString(),
+        actorId: r.actorId.toString(),
+        actor: riotIdOf(r.actor),
+        action: r.action,
+        detail: r.detail,
+        at: r.createdAt,
+      })),
+    };
+  }
+}
+
+function signed(n: number) {
+  return n > 0 ? `+${n}` : `${n}`;
+}
+
+const TIER_KO: Record<string, string> = {
+  IRON: '아이언', BRONZE: '브론즈', SILVER: '실버', GOLD: '골드', PLATINUM: '플래티넘', EMERALD: '에메랄드',
+  DIAMOND: '다이아몬드', MASTER: '마스터', GRANDMASTER: '그랜드마스터', CHALLENGER: '챌린저',
+};
+
+function tierLabel(tier: string | null, rank: string | null, lp: number | null) {
+  if (!tier) return '없음';
+  const name = TIER_KO[tier] ?? tier;
+  const master = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier);
+  return master ? `${name} ${lp ?? 0}LP` : `${name}${rank ? ' ' + rank : ''}`;
 }

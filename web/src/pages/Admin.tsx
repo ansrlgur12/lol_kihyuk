@@ -9,12 +9,12 @@ import { dateOnly, dateTime, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT,
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 import { askConfirm, askText } from '../dialog';
 
-type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'history' | 'system';
+type Tab = 'pending' | 'members' | 'riotid' | 'peak' | 'history' | 'system' | 'logs';
 
 export default function AdminPage() {
   // 알림을 누르면 /admin?tab=pending·riotid·peak 로 와서 그 탭을 연다
   const [sp] = useSearchParams();
-  const fromUrl = (t: string | null): Tab => (['pending', 'members', 'riotid', 'peak', 'history', 'system'].includes(t || '') ? (t as Tab) : 'pending');
+  const fromUrl = (t: string | null): Tab => (['pending', 'members', 'riotid', 'peak', 'history', 'system', 'logs'].includes(t || '') ? (t as Tab) : 'pending');
   const [tab, setTab] = useState<Tab>(() => fromUrl(sp.get('tab')));
   useEffect(() => {
     if (sp.get('tab')) setTab(fromUrl(sp.get('tab')));
@@ -43,6 +43,9 @@ export default function AdminPage() {
         <button className={tab === 'system' ? 'active' : ''} onClick={() => setTab('system')}>
           연동 상태
         </button>
+        <button className={tab === 'logs' ? 'active' : ''} onClick={() => setTab('logs')}>
+          활동 로그
+        </button>
       </div>
       {tab === 'pending' && <Pending onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
       {tab === 'members' && <Members />}
@@ -50,6 +53,7 @@ export default function AdminPage() {
       {tab === 'peak' && <PeakRequests onChange={() => { summary.reload(); window.dispatchEvent(new Event('admin-requests-changed')); }} />}
       {tab === 'history' && <HistoryImport />}
       {tab === 'system' && <System s={s} reload={summary.reload} />}
+      {tab === 'logs' && <ActivityLogs />}
     </div>
   );
 }
@@ -624,6 +628,50 @@ function System({ s, reload }: { s: any; reload: () => void }) {
         <div className="muted small">서버가 켜진 뒤 아직 라이엇 API를 부르지 않았어요.</div>
       )}
       <p className="muted tiny">개발 키는 24시간마다 꺼져요. 키를 바꾸면 서버 .env를 고치고 재시작해 주세요.</p>
+    </Card>
+  );
+}
+
+/** 관리자 활동 로그: 누가·무엇을·어떻게 했는지 최신순 */
+function ActivityLogs() {
+  const [page, setPage] = useState(1);
+  const [action, setAction] = useState('');
+  const { data, error, loading } = useFetch<any>(`/admin/logs?page=${page}${action ? `&action=${encodeURIComponent(action)}` : ''}`);
+  if (loading && !data) return <Loading />;
+  if (error) return <ErrorBox error={error} />;
+  return (
+    <Card
+      title={`활동 로그 ${data?.total ?? 0}건`}
+      right={
+        <select className="log-filter" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }}>
+          <option value="">전체</option>
+          {(data?.actions || []).map((a: string) => (
+            <option key={a} value={a}>{a}</option>
+          ))}
+        </select>
+      }
+    >
+      {data?.items?.length ? (
+        <div className="log-list">
+          {data.items.map((r: any) => (
+            <div key={r.id} className="log-row">
+              <span className="log-at muted">{dateTime(r.at)}</span>
+              <Link to={`/members/${r.actorId}`} className="log-actor pii ellipsis">{r.actor}</Link>
+              <span className="log-action">{r.action}</span>
+              <span className="log-detail">{r.detail}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Empty>아직 기록이 없어요.</Empty>
+      )}
+      {data?.pages > 1 && (
+        <div className="pager">
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
+          <button className="active">{page} / {data.pages}</button>
+          <button disabled={page >= data.pages} onClick={() => setPage(page + 1)}>›</button>
+        </div>
+      )}
     </Card>
   );
 }

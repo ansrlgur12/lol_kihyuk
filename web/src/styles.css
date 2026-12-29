@@ -1061,3 +1061,19 @@ img.img-broken { background-color: rgba(0, 0, 0, 0.08); }
   .cs-winRate b { flex: none; width: 46px; }
   .cs-head .cs-winRate { text-align: left; }
 }
+
+/* 관리자 활동 로그 */
+.log-filter { width: auto; padding: 6px 8px; font-size: 13.5px; }
+.log-row { display: grid; grid-template-columns: 150px 170px 140px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.log-row:last-child { border-bottom: 0; }
+.log-at { white-space: nowrap; font-size: 12.5px; }
+.log-actor { font-weight: 700; color: var(--text); min-width: 0; }
+.log-action { font-weight: 700; color: var(--navy-2); white-space: nowrap; }
+.log-detail { color: var(--text); word-break: break-all; }
+@media (max-width: 759px) {
+  .log-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; }
+  .log-actor { grid-column: 1; grid-row: 1; }
+  .log-at { grid-column: 2; grid-row: 1; text-align: right; }
+  .log-action { grid-column: 1 / -1; grid-row: 2; }
+  .log-detail { grid-column: 1 / -1; grid-row: 3; }
+}

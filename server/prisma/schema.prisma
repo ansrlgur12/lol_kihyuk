@@ -153,6 +153,7 @@ model User {
   pushSubs          PushSubscription[]
   postLikes         PostLike[]
   commentLikes      CommentLike[]
+  adminLogs         AdminLog[]         @relation("AdminLogActor")
 
   @@unique([riotGameName, riotTagLine])
   @@index([status, mmr])
@@ -471,4 +472,19 @@ model CommentLike {
   @@id([commentId, userId])
   @@index([userId])
   @@map("comment_likes")
+}
+
+/// 관리자 활동 로그 (누가 무엇을 어떻게 했는지). 관리자 화면에서만 본다
+model AdminLog {
+  id        BigInt   @id @default(autoincrement())
+  actorId   BigInt   @map("actor_id")
+  action    String   @db.VarChar(40)
+  detail    String   @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  actor User @relation("AdminLogActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@map("admin_logs")
 }

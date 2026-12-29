@@ -5,6 +5,7 @@ import { CurrentUser } from '../common/auth';
 import { profileIconUrl } from '../riot/ddragon.service';
 import { cleanNoticeHtml } from '../notices/notices.controller';
 import { PrismaService } from '../prisma/prisma.service';
+import { adminLog } from '../common/admin-log';
 
 export class PostDto {
   @IsString()
@@ -168,6 +169,11 @@ export class CommunityController {
       this.prisma.postComment.deleteMany({ where: { postId: x.id } }),
       this.prisma.post.delete({ where: { id: x.id } }),
     ]);
+    // 관리자가 남의 글을 지우면 활동 로그에 남긴다
+    if (user.role === 'ADMIN' && x.authorId !== user.id) {
+      const a = x.authorId ? await this.prisma.user.findUnique({ where: { id: x.authorId }, select: { nickname: true } }) : null;
+      await adminLog(this.prisma, user, '커뮤니티 글 삭제', `${a?.nickname ?? '탈퇴한 회원'}의 글 "${x.title}"`);
+    }
     return { ok: true };
   }
 
@@ -242,6 +248,14 @@ export class CommentsController {
   @HttpCode(200)
   async remove(@Param('id') id: string, @CurrentUser() user: User) {
     const c = await this.mine(id, user);
+    // 관리자가 남의 댓글을 지우면 활동 로그에 남긴다
+    if (user.role === 'ADMIN' && c.authorId !== user.id) {
+      const [a, post] = await Promise.all([
+        c.authorId ? this.prisma.user.findUnique({ where: { id: c.authorId }, select: { nickname: true } }) : null,
+        this.prisma.post.findUnique({ where: { id: c.postId }, select: { title: true } }),
+      ]);
+      await adminLog(this.prisma, user, '커뮤니티 댓글 삭제', `${a?.nickname ?? '탈퇴한 회원'}의 댓글 "${c.body.slice(0, 60)}" (글 "${post?.title ?? ''}")`);
+    }
     if (c._count.replies > 0) {
       await this.prisma.postComment.update({ where: { id: c.id }, data: { deletedAt: new Date(), body: '' } });
       await this.prisma.commentLike.deleteMany({ where: { commentId: c.id } });
