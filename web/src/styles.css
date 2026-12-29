@@ -32,6 +32,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; font-size: 15px; line-height: 1.5; }
+/* PC: 페이지 길이에 따라 스크롤바가 생겼다 없어지며 헤더·본문이 옆으로 밀리지 않게 스크롤바 자리를 늘 둔다 */
+@media (min-width: 760px) { html { overflow-y: scroll; } }
 a { color: var(--primary); text-decoration: none; }
 h1, h2, h3, h4 { margin: 0 0 6px; line-height: 1.3; }
 h1 { font-size: 22px; }
