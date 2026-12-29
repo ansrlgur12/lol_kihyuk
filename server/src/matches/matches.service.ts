@@ -153,7 +153,8 @@ export class MatchesService {
           riotMatchId: true,
           parent: { select: { id: true, title: true } },
           participants: { where: { result: { not: null } }, select: { team: true, position: true, championKey: true, userId: true, user: { select: { nickname: true } } } },
-          guestPlays: { select: { team: true, riotPosition: true, championKey: true, gameName: true, tagLine: true } },
+          // 나중에 가입해 회원 전적에 붙은 게스트 기록은 회원 쪽에 이미 있으니 빼고 센다
+          guestPlays: { where: { claimedById: null }, select: { team: true, riotPosition: true, championKey: true, gameName: true, tagLine: true } },
         },
       }),
     ]);
