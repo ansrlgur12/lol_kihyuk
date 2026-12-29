@@ -79,10 +79,10 @@ export class StatsService {
     return { ...u, games: x.games, wins: x.wins, losses: x.games - x.wins };
   }
 
-  /** 회원별 현재 연승(+)·연패(-) */
+  /** 회원별 현재 연승(+)·연패(-), 협곡 내전만 (칼바람 제외) */
   async streaks(userIds: bigint[]): Promise<Map<string, number>> {
     const rows = await this.prisma.matchParticipant.findMany({
-      where: { userId: { in: userIds }, result: { not: null }, match: { status: 'COMPLETED' } },
+      where: { userId: { in: userIds }, result: { not: null }, match: { status: 'COMPLETED', mapType: 'SUMMONERS_RIFT' } },
       select: { userId: true, result: true, match: { select: { completedAt: true, id: true } } },
       orderBy: [{ match: { completedAt: 'desc' } }, { matchId: 'desc' }],
     });
