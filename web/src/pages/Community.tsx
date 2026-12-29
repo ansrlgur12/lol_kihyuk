@@ -138,8 +138,11 @@ export function CommunityPage() {
                     </span>
                     <span className="post-by">
                       <b className="pii ellipsis">{p.author?.nickname ?? '탈퇴한 회원'}</b>
-                      <span className="muted">{dateOnly(p.createdAt)} · 조회 {p.views}{p.likes > 0 ? ` · 좋아요 ${p.likes}` : ''}</span>
                     </span>
+                  </span>
+                  <span className="post-meta muted">
+                    <span>{dateOnly(p.createdAt)}</span>
+                    <span>조회 {p.views}{p.likes > 0 ? ` · 좋아요 ${p.likes}` : ''}</span>
                   </span>
                 </Link>
               ))}

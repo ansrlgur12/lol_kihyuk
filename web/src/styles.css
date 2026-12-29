@@ -854,6 +854,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-we
 .post-by { display: flex; align-items: baseline; gap: 8px; font-size: 13px; min-width: 0; }
 .post-by b { font-size: 14px; color: var(--text); }
 .post-by .muted { flex: none; font-size: 12px; }
+.post-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; font-size: 12px; white-space: nowrap; text-align: right; }
 .post-author { font-size: 14px; gap: 7px; }
 .post-writer { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .post-writer-name { font-size: 15px; font-weight: 700; color: var(--text); }
