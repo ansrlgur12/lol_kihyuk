@@ -50,7 +50,10 @@ const big = (id: string, what = '글') => {
   return BigInt(id);
 };
 
-const author = (u: any) => (u ? { id: u.id.toString(), nickname: u.nickname, profileIcon: profileIconUrl(u.profileIconId) } : null);
+// 운영 계정 JUYEOP#LOL(로그인 불가, DB로 글·댓글 작성)은 롤 아이콘 대신 'L' 이미지
+const BOT_NICKNAME = 'JUYEOP#LOL';
+const author = (u: any) =>
+  u ? { id: u.id.toString(), nickname: u.nickname, profileIcon: u.nickname === BOT_NICKNAME ? '/bot-l.svg' : profileIconUrl(u.profileIconId) } : null;
 const isEmpty = (html: string) => !html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
 const authorSelect = { select: { id: true, nickname: true, profileIconId: true } };
 
