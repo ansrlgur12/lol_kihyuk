@@ -14,6 +14,7 @@
     "seed:test-rooms": "node dist/scripts/seed-test-rooms.js",
     "check:live": "node dist/scripts/check-live.js",
     "discord:register": "node dist/scripts/discord-register.js",
+    "push:keys": "node dist/scripts/push-keys.js",
     "postinstall": "prisma generate"
   },
   "engines": {
@@ -32,13 +33,15 @@
     "express-session": "^1.19.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sanitize-html": "^2.19.0"
+    "sanitize-html": "^2.19.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/express-session": "^1.19.0",
     "@types/node": "^22.20.8",
     "@types/sanitize-html": "^2.16.2",
+    "@types/web-push": "^3.6.4",
     "prisma": "^6.19.3",
     "typescript": "~5.9.3"
   }

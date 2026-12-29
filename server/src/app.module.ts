@@ -4,6 +4,8 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { PatchNotesService } from './info/patch-notes.service';
 import { DiscordService } from './discord/discord.service';
 import { DiscordController } from './discord/discord.controller';
+import { PushService } from './push/push.service';
+import { PushController } from './push/push.controller';
 import { AuthGuard } from './common/auth';
 import { PrismaModule } from './prisma/prisma.service';
 import { RiotModule } from './riot/riot.module';
@@ -24,6 +26,7 @@ import { CommentsController, CommunityController } from './community/community.c
   imports: [ScheduleModule.forRoot(), PrismaModule, RiotModule],
   controllers: [
     DiscordController,
+    PushController,
     HealthController,
     AuthController,
     AdminController,
@@ -36,6 +39,6 @@ import { CommentsController, CommunityController } from './community/community.c
     CommunityController,
     CommentsController,
   ],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, StatsService, MatchesService, ResultsService, RiotRefreshService, PatchNotesService, DiscordService],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, StatsService, MatchesService, ResultsService, RiotRefreshService, PatchNotesService, DiscordService, PushService],
 })
 export class AppModule {}

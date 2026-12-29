@@ -31,6 +31,11 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   rankingMinGames: int('RANKING_MIN_GAMES', 5),
+  /** 웹 푸시 (npm run push:keys 가 .env에 만든다. 비우면 꺼짐) */
+  push: {
+    publicKey: str('VAPID_PUBLIC_KEY'),
+    privateKey: str('VAPID_PRIVATE_KEY'),
+  },
   /** 디스코드 봇 (비우면 꺼짐). 토큰·키는 .env로만 받는다 */
   discord: {
     botToken: str('DISCORD_BOT_TOKEN'),

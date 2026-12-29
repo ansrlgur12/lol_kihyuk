@@ -121,7 +121,7 @@ export function MmrChart({ points }: { points: { after: number; at: string; type
 }
 
 /** 아이콘 (외부 의존 없이 SVG) */
-export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload' | 'chat' | 'menu' | 'list'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' | 'megaphone' | 'swords' | 'users' | 'user' | 'shield' | 'logout' | 'copy' | 'refresh' | 'plus' | 'upload' | 'chat' | 'menu' | 'list' | 'bell'; size?: number }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (name) {
     case 'home':
@@ -153,6 +153,8 @@ export function Icon({ name, size = 22 }: { name: 'home' | 'trophy' | 'bracket' 
           <circle cx="4" cy="18" r="1" />
         </svg>
       );
+    case 'bell':
+      return <svg {...p}><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0" /></svg>;
     case 'menu':
       return (
         <svg {...p}>

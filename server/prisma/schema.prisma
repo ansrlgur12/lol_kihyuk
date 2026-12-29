@@ -150,6 +150,7 @@ model User {
   postComments      PostComment[]
   peakReviewed      PeakTierRequest[]  @relation("PeakRequestReviewer")
   notices           Notice[]
+  pushSubs          PushSubscription[]
 
   @@unique([riotGameName, riotTagLine])
   @@index([status, mmr])
@@ -423,4 +424,19 @@ model PostComment {
   @@index([postId, createdAt])
   @@index([parentId])
   @@map("post_comments")
+}
+
+/// 웹 푸시 알림 구독 (브라우저·기기마다 하나)
+model PushSubscription {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  endpoint  String   @unique @db.VarChar(500)
+  p256dh    String   @db.VarChar(200)
+  auth      String   @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }

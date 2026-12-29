@@ -1,4 +1,5 @@
 import { DiscordService } from '../discord/discord.service';
+import { PushService } from '../push/push.service';
 import { riotIdKey, type ReplayInfo } from '../domain/replay';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Match, MatchParticipant, Position, Prisma, User } from '@prisma/client';
@@ -34,6 +35,7 @@ export class MatchesService {
     private readonly riot: RiotService,
     private readonly dd: DdragonService,
     private readonly discord: DiscordService,
+    private readonly push: PushService,
   ) {}
 
   async load(id: string): Promise<MatchWithParts> {
@@ -189,6 +191,7 @@ export class MatchesService {
   async create(dto: CreateMatchDto, user: User) {
     const r: any = await this.createInner(dto, user);
     this.discord.recruitChanged(r.id);
+    this.push.newRoom(r.id);
     return r;
   }
 

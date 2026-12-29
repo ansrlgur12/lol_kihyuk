@@ -5,6 +5,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 import { useToast } from './toast';
 import { useAuth } from './auth';
 import { get } from './api';
+import { disablePush, enablePush, pushState, pushSupported } from './push';
 import { Brand, Icon, Loading } from './components/ui';
 import { SITE_NAME, RATING } from './format';
 import LoginPage from './pages/Login';
@@ -78,6 +79,42 @@ function useAdminAlert(enabled: boolean) {
   return count;
 }
 
+/** 새 모집 알림 켜기·끄기 (켜면 금색 종) */
+function PushBell() {
+  const toast = useToast();
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ok = pushSupported();
+  useEffect(() => {
+    if (ok) pushState().then(setOn).catch(() => setOn(false));
+  }, [ok]);
+  if (!ok) return null;
+  const toggle = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (on) {
+        await disablePush();
+        setOn(false);
+        toast.info('모집 알림을 껐어요');
+      } else {
+        await enablePush();
+        setOn(true);
+        toast.success('모집 알림을 켰어요');
+      }
+    } catch (e) {
+      toast.error((e as Error).message || '알림을 켜지 못했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button className={`icon-btn bell${on ? ' active' : ''}`} onClick={toggle} title={on ? '모집 알림 끄기' : '모집 알림 켜기'} aria-label={on ? '모집 알림 끄기' : '모집 알림 켜기'} aria-pressed={on}>
+      <Icon name="bell" />
+    </button>
+  );
+}
+
 function TopBar({ active }: { active: boolean; }) {
   const { me, logout } = useAuth();
   const alert = useAdminAlert(active && me?.role === 'ADMIN');
@@ -102,6 +139,7 @@ function TopBar({ active }: { active: boolean; }) {
           </nav>
         )}
         <div className="topbar-right">
+          {active && me?.status === 'ACTIVE' && <PushBell />}
           {active && me?.role === 'ADMIN' && (
             <NavLink to="/admin" className={({ isActive }) => `icon-btn${isActive ? ' active' : ''}`} title="관리자" aria-label="관리자">
               <Icon name="shield" />

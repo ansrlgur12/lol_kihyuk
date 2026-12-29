@@ -5,6 +5,7 @@ import { AuthProvider } from './auth';
 import { ToastProvider } from './toast';
 import { DialogHost } from './dialog';
 import App from './App';
+import { registerSw } from './push';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles.css';
 
@@ -22,6 +23,8 @@ document.addEventListener(
   },
   true,
 );
+
+registerSw();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
