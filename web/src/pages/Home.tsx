@@ -54,6 +54,7 @@ export default function HomePage() {
                 <div className="item-main">
                   <span className="item-title">{m.title}</span>
                   <span className="item-sub">{partyLabel(m.mapType, m.kind, m.capacity)} · {startText(m)}</span>
+                  {m.memo && <span className="item-memo">{m.memo}</span>}
                 </div>
                 <div className="item-end">{m.joined >= m.capacity ? <span className="badge">모집 완료</span> : <b>{m.joined}/{m.capacity}</b>}</div>
               </Link>
@@ -82,6 +83,7 @@ export default function HomePage() {
                   <div className="item-main">
                     <span className="item-title">{m.title}</span>
                     <span className="item-sub">{startText(m)}</span>
+                    {m.memo && <span className="item-memo">{m.memo}</span>}
                   </div>
                   <div className="item-end">
                     {m.status === 'OPEN' ? <b>{m.joined}/{m.capacity ?? 10}</b> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}

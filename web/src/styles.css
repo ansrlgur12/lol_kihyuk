@@ -185,6 +185,7 @@ a.item:active { background: var(--surface2); }
 .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .item-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-sub { color: var(--muted); font-size: 12.5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.item-memo { margin-top: 3px; font-size: 12.5px; color: var(--text); opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .item-end { text-align: right; display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 .empty { color: var(--muted); padding: 16px 4px; text-align: center; font-size: 14px; }
 
