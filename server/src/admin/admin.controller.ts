@@ -10,6 +10,7 @@ import { TournamentService } from '../riot/tournament.service';
 import { blendedInitialMmr, initialMmrFromTier, initialMmrOfUser } from '../domain/mmr';
 import { PeakTierDto, peakTierData } from '../auth/auth.dto';
 import { claimGuestPlays } from '../matches/guest-plays';
+import { StatsService } from '../users/stats.service';
 import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
@@ -22,6 +23,7 @@ export class AdminController {
     private readonly riot: RiotService,
     private readonly api: RiotApiClient,
     private readonly tournament: TournamentService,
+    private readonly stats: StatsService,
   ) {}
 
   private async user(id: string) {
@@ -58,7 +60,10 @@ export class AdminController {
   @Get('users')
   async users(@Query('status') status?: string) {
     const where = status && STATUSES.includes(status as UserStatus) ? { status: status as UserStatus } : {};
-    const list = await this.prisma.user.findMany({ where, orderBy: [{ status: 'asc' }, { createdAt: 'desc' }] });
+    const [list, rec] = await Promise.all([
+      this.prisma.user.findMany({ where, orderBy: [{ status: 'asc' }, { createdAt: 'desc' }] }),
+      this.stats.riftRecords(),
+    ]);
     const lastPlayed = await this.prisma.matchParticipant.groupBy({
       by: ['userId'],
       where: { match: { status: 'COMPLETED' }, entryStatus: 'JOINED' },
@@ -69,7 +74,8 @@ export class AdminController {
     const when = new Map(matches.map((m) => [m.id.toString(), m.scheduledAt]));
     const lastByUser = new Map(lastPlayed.map((l) => [l.userId.toString(), l._max.matchId ? when.get(l._max.matchId.toString()) : null]));
     return list.map((u) => ({
-      ...publicUser(u),
+      // 승패는 협곡 내전만 센다 (칼바람 제외)
+      ...this.stats.withRiftRecord(publicUser(u), rec),
       loginId: u.loginId,
       rejectReason: u.rejectReason,
       lastPlayedAt: lastByUser.get(u.id.toString()) ?? null,

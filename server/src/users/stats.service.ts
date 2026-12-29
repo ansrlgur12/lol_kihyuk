@@ -73,6 +73,12 @@ export class StatsService {
     return new Map(games.map((r) => [r.userId.toString(), { games: r._count._all, wins: w.get(r.userId.toString()) ?? 0 }]));
   }
 
+  /** 회원 정보의 판수·승패를 협곡 내전 기준으로 바꾼다 (칼바람 제외) */
+  withRiftRecord<T extends { id: string; games: number; wins: number; losses: number }>(u: T, rec: Map<string, { games: number; wins: number }>): T {
+    const x = rec.get(u.id) ?? { games: 0, wins: 0 };
+    return { ...u, games: x.games, wins: x.wins, losses: x.games - x.wins };
+  }
+
   /** 회원별 현재 연승(+)·연패(-) */
   async streaks(userIds: bigint[]): Promise<Map<string, number>> {
     const rows = await this.prisma.matchParticipant.findMany({

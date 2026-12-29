@@ -60,8 +60,12 @@ export class MembersController {
 
   @Get('members')
   async list() {
-    const users = await this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: { riotGameName: 'asc' } });
-    return users.map(publicUser);
+    // 승패는 협곡 내전만 센다 (칼바람 제외)
+    const [users, rec] = await Promise.all([
+      this.prisma.user.findMany({ where: { status: 'ACTIVE' }, orderBy: { riotGameName: 'asc' } }),
+      this.stats.riftRecords(),
+    ]);
+    return users.map((u) => this.stats.withRiftRecord(publicUser(u), rec));
   }
 
   @Get('members/me')
@@ -155,7 +159,7 @@ export class MembersController {
     const qualifies = (id: bigint) => (rec.get(id.toString())?.games ?? 0) >= config.rankingMinGames;
     const rank = u.status === 'ACTIVE' && qualifies(u.id) ? actives.filter((x) => qualifies(x.id) && x.mmr > u.mmr).length : null;
     return {
-      user: publicUser(u),
+      user: this.stats.withRiftRecord(publicUser(u), rec),
       ranking: rank === null ? null : rank + 1,
       stats,
       mmrHistory: history.map((h) => ({
