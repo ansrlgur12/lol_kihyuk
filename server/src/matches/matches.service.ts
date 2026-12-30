@@ -448,7 +448,8 @@ export class MatchesService {
         canDelete: !m.parentId && (viewer.role === 'ADMIN' || (manage && m.status !== 'COMPLETED' && !m.games.some((g) => g.status === 'COMPLETED'))),
         isAdmin: viewer.role === 'ADMIN',
         canJoin: m.status === 'OPEN' && !m.parentId && (!me || me.entryStatus === 'CANCELED'),
-        canLeave: m.status === 'OPEN' && !m.parentId && !!me && me.entryStatus !== 'CANCELED',
+        canLeave: m.status === 'OPEN' && !m.parentId && !!me && me.entryStatus !== 'CANCELED' && !this.cancelLocked(m, viewer),
+        cancelLocked: this.cancelLocked(m, viewer),
       },
       tournament: {
         mode: this.tournament.mode,
@@ -493,19 +494,25 @@ export class MatchesService {
     });
   }
 
-  async leave(id: string, user: User) {
-    const r: any = await this.leaveInner(id, user);
+  /** 시작 30분 전부터는 관리자 말고는 신청 취소 불가 (모바시 방은 시작 시간이 없어 제외) */
+  private cancelLocked(m: { startWhenFull: boolean; scheduledAt: Date }, actor: User) {
+    return actor.role !== 'ADMIN' && !m.startWhenFull && m.scheduledAt.getTime() - Date.now() <= 30 * 60_000;
+  }
+
+  async leave(id: string, user: User, actor: User = user) {
+    const r: any = await this.leaveInner(id, user, actor);
     this.discord.recruitChanged(id);
     return r;
   }
 
-  private async leaveInner(id: string, user: User) {
+  private async leaveInner(id: string, user: User, actor: User = user) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM matches WHERE id = ${BigInt(id)} FOR UPDATE`;
       const m = await tx.match.findUnique({ where: { id: BigInt(id) } });
       if (!m) throw new NotFoundException('내전을 찾을 수 없어요');
       if (m.status === 'DRAFTING') throw new BadRequestException('팀 뽑기 중에는 취소할 수 없어요. 방장에게 뽑기를 처음부터 다시 해 달라고 해 주세요');
       if (m.status !== 'OPEN') throw new BadRequestException('팀이 확정된 뒤에는 취소할 수 없어요. 만든 회원이나 관리자에게 팀 확정을 풀어 달라고 해 주세요');
+      if (this.cancelLocked(m, actor)) throw new BadRequestException('시작 30분 전부터는 신청을 취소할 수 없어요');
       const p = await tx.matchParticipant.findUnique({ where: { matchId_userId: { matchId: m.id, userId: user.id } } });
       if (!p || p.entryStatus === 'CANCELED') throw new BadRequestException('신청하지 않은 내전이에요');
       await tx.matchParticipant.update({ where: { id: p.id }, data: { entryStatus: 'CANCELED', team: null, position: null, teamNo: null, pickNo: null, isCaptain: false } });
@@ -542,7 +549,7 @@ export class MatchesService {
     this.assertManage(m, user);
     const target = m.participants.find((p) => p.userId.toString() === targetUserId);
     if (!target) throw new NotFoundException('참가자가 아니에요');
-    return this.leave(id, target.user);
+    return this.leave(id, target.user, user);
   }
 
   // ---------- 팀 구성 ----------

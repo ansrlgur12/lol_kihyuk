@@ -43,6 +43,8 @@ const CaptainMark = ({ no }: { no?: number | null }) => <span className={`cap-ma
 /** 참가자·대기자 목록 */
 export function RosterCard({ m, busy, act }: { m: any; busy: boolean; act: Act }) {
   const perm = m.permissions;
+  const canCancel = perm.canManage && m.status === 'OPEN' && !perm.cancelLocked;
+  const cancel = async (p: any) => (await askConfirm(`${p.nickname} 회원의 신청을 취소할까요?`)) && act(() => post(`/matches/${m.id}/kick/${p.userId}`), '신청을 취소했어요');
   return (
     <Card title={`참가자 ${m.joined.length}/${m.capacity}`}>
       {m.joined.length ? (
@@ -53,9 +55,9 @@ export function RosterCard({ m, busy, act }: { m: any; busy: boolean; act: Act }
               p={p}
               badge={p.isCaptain ? <CaptainMark no={p.teamNo} /> : null}
               end={
-                perm.canManage && m.status === 'OPEN' ? (
-                  <button className="expand-btn" disabled={busy} onClick={async () => await askConfirm(`${p.nickname} 회원을 뺄까요?`) && act(() => post(`/matches/${m.id}/kick/${p.userId}`), '참가자에서 뺐어요')}>
-                    빼기
+                canCancel ? (
+                  <button className="expand-btn" disabled={busy} onClick={() => cancel(p)}>
+                    취소
                   </button>
                 ) : null
               }
@@ -69,7 +71,22 @@ export function RosterCard({ m, busy, act }: { m: any; busy: boolean; act: Act }
         <>
           <h4>대기자</h4>
           <div className="list m-cards">
-            {m.waiting.map((p: any, i: number) => <PlayerItem key={p.userId} p={p} end={<span className="tiny muted">대기 {i + 1}번</span>} />)}
+            {m.waiting.map((p: any, i: number) => (
+              <PlayerItem
+                key={p.userId}
+                p={p}
+                end={
+                  <span className="row" style={{ alignItems: 'center', gap: 6 }}>
+                    <span className="tiny muted">대기 {i + 1}번</span>
+                    {canCancel && (
+                      <button className="expand-btn" disabled={busy} onClick={() => cancel(p)}>
+                        취소
+                      </button>
+                    )}
+                  </span>
+                }
+              />
+            ))}
           </div>
         </>
       )}

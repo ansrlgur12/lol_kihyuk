@@ -94,7 +94,15 @@ export default function MatchDetailPage() {
         {(perm.canJoin || perm.canLeave) && (
           <div className="btn-row" style={{ marginTop: 12 }}>
             {perm.canJoin && (
-              <button className="btn primary" disabled={busy} onClick={() => act(() => post(`/matches/${id}/join`), m.joined.length >= m.capacity ? '대기자로 신청했어요' : '참가 신청했어요')}>
+              <button
+                className="btn primary"
+                disabled={busy}
+                onClick={async () => {
+                  // 시작 시간이 정해진 방은 30분 전부터 취소가 안 되므로 신청 전에 확인
+                  if (!m.startWhenFull && !(await askConfirm('30분전 취소는 불가능합니다. 등록하시겠어요?'))) return;
+                  act(() => post(`/matches/${id}/join`), m.joined.length >= m.capacity ? '대기자로 신청했어요' : '참가 신청했어요');
+                }}
+              >
                 {m.joined.length >= m.capacity ? '대기 신청' : '참가 신청'}
               </button>
             )}
