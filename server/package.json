@@ -16,6 +16,7 @@
     "bot:password": "node dist/scripts/bot-password.js",
     "discord:register": "node dist/scripts/discord-register.js",
     "discord:notice": "node dist/scripts/discord-notice.js",
+    "discord:welcome": "node dist/scripts/discord-welcome.js",
     "push:keys": "node dist/scripts/push-keys.js",
     "fix:unranked": "node dist/scripts/fix-unranked-500.js",
     "set:initial": "node dist/scripts/set-initial.js",

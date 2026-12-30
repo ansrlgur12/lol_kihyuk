@@ -5,7 +5,8 @@ import { Public } from '../common/auth';
 import { config } from '../common/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { StatsService } from '../users/stats.service';
-import { kstText } from './discord.service';
+import { DiscordService, kstText } from './discord.service';
+import { RiotService } from '../riot/riot.service';
 
 const NAVY = 0x14213d;
 const GOLD = 0xc8a04e;
@@ -25,7 +26,12 @@ function tierText(tier?: string | null, rank?: string | null, lp?: number | null
 /** 디스코드 슬래시 명령 (/전적, /랭킹). 디스코드가 서명해서 보내므로 공개 키로 확인한다 */
 @Controller('discord')
 export class DiscordController {
-  constructor(private readonly prisma: PrismaService, private readonly stats: StatsService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly stats: StatsService,
+    private readonly discord: DiscordService,
+    private readonly riot: RiotService,
+  ) {}
 
   private key = config.discord.publicKey
     ? createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(config.discord.publicKey, 'hex')]), format: 'der', type: 'spki' })
@@ -49,6 +55,23 @@ export class DiscordController {
     if (!this.verified(req)) throw new ForbiddenException('invalid request signature');
     const body: any = req.body;
     if (body?.type === 1) return { type: 1 }; // PING
+    // 환영 채널 '별명 설정' 버튼 → 라이엇 ID 입력창
+    if (body?.type === 3 && String(body.data?.custom_id || '').startsWith('setnick')) {
+      const role = String(body.data.custom_id).split(':')[1] || '';
+      return {
+        type: 9,
+        data: {
+          custom_id: `setnick_modal:${role}`,
+          title: '별명 설정',
+          components: [{ type: 1, components: [{ type: 4, custom_id: 'riotid', label: '라이엇 ID (이름#태그)', style: 1, min_length: 3, max_length: 40, required: true }] }],
+        },
+      };
+    }
+    // 입력창 제출 → 서버 별명 변경 + 역할 부여 (처리는 뒤에서 하고 결과는 본인에게만 보인다)
+    if (body?.type === 5 && String(body.data?.custom_id || '').startsWith('setnick_modal')) {
+      void this.setNick(body);
+      return { type: 5, data: { flags: 64 } };
+    }
     if (body?.type !== 2) return { type: 4, data: { content: '지원하지 않는 요청이에요', flags: 64 } };
     const name = body.data?.name;
     try {
@@ -61,6 +84,47 @@ export class DiscordController {
       return { type: 4, data: { content: `불러오지 못했어요: ${(e as Error).message}`, flags: 64 } };
     }
     return { type: 4, data: { content: '모르는 명령이에요', flags: 64 } };
+  }
+
+  private async setNick(body: any) {
+    const reply = (content: string) =>
+      this.discord.api('PATCH', `/webhooks/${body.application_id}/${body.token}/messages/@original`, { content }).catch(() => undefined);
+    try {
+      const role = String(body.data.custom_id).split(':')[1] || '';
+      const input = body.data.components?.[0]?.components?.[0]?.value;
+      const raw = String(input || '').trim().replace(/\s*#\s*/, '#');
+      const m = /^(.+)#([^#]+)$/.exec(raw);
+      if (!m) return reply('라이엇 ID를 이름#태그 형식으로 적어 주세요.');
+      let [name, tag] = [m[1].trim(), m[2].trim()];
+      // 라이엇 계정으로 확인해 대소문자를 맞춘다. 라이엇 API가 안 되면 적은 그대로 쓴다
+      const acc = await Promise.race([this.riot.accountByRiotId(name, tag).catch(() => undefined), new Promise<undefined>((ok) => setTimeout(() => ok(undefined), 4000))]);
+      if (acc === null) return reply(`라이엇 ID **${name}#${tag}**를 찾지 못했어요. 다시 확인해 주세요.`);
+      if (acc?.gameName) [name, tag] = [acc.gameName, acc.tagLine];
+      const nick = `${name}#${tag}`.slice(0, 32);
+      const guild = body.guild_id;
+      const userId = body.member?.user?.id;
+      if (!guild || !userId) return reply('서버 안에서만 쓸 수 있어요.');
+      let nickOk = true;
+      try {
+        await this.discord.api('PATCH', `/guilds/${guild}/members/${userId}`, { nick });
+      } catch {
+        nickOk = false;
+      }
+      let roleOk = true;
+      if (role) {
+        try {
+          await this.discord.api('PUT', `/guilds/${guild}/members/${userId}/roles/${role}`);
+        } catch {
+          roleOk = false;
+        }
+      }
+      if (!nickOk && !roleOk) return reply('봇에게 별명·역할을 바꿀 권한이 없어요. 관리자에게 알려 주세요.');
+      if (!nickOk) return reply(`역할은 받았지만 별명은 바꾸지 못했어요. 서버 주인은 봇이 별명을 바꿀 수 없어요. 직접 **${nick}**(으)로 바꿔 주세요.`);
+      if (!roleOk) return reply(`서버 별명을 **${nick}**(으)로 바꿨어요. 역할은 주지 못했어요. 관리자에게 알려 주세요.`);
+      return reply(`서버 별명을 **${nick}**(으)로 바꿨어요.`);
+    } catch (e) {
+      return reply(`처리하지 못했어요: ${(e as Error).message}`);
+    }
   }
 
   private site() {
