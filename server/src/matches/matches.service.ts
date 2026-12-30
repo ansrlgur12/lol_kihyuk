@@ -1,4 +1,4 @@
-import { DiscordService } from '../discord/discord.service';
+import { DiscordService, kstText } from '../discord/discord.service';
 import { PushService } from '../push/push.service';
 import { riotIdKey, type ReplayInfo } from '../domain/replay';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -305,6 +305,15 @@ export class MatchesService {
         }
       }
     });
+    // 시작 시간이 바뀌면 참가자·대기자에게 알림 (바꾼 사람 제외)
+    const newAsap = data.startWhenFull ?? m.startWhenFull;
+    const timeChanged = newAsap !== m.startWhenFull || (!newAsap && data.scheduledAt && data.scheduledAt.getTime() !== m.scheduledAt.getTime());
+    if (timeChanged) {
+      const when = newAsap ? '모바시 (모이면 바로 시작)' : kstText(data.scheduledAt ?? m.scheduledAt);
+      const to = m.participants.filter((p) => (p.entryStatus === 'JOINED' || p.entryStatus === 'WAITING') && p.userId !== user.id).map((p) => p.userId);
+      this.push.toUsers(to, { title: '내전 시간 변경', body: `${data.title ?? m.title} · ${when}`, url: `/matches/${m.id}`, tag: `match-time-${m.id}` });
+      this.discord.scheduleChanged(m.id, when);
+    }
     return this.detail(id, user);
   }
 

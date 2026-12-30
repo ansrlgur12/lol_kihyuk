@@ -208,6 +208,22 @@ export class DiscordService {
     }
   }
 
+  /** 시작 시간이 바뀌면 모집 카드가 있는 채널에 참가자를 불러 알린다 */
+  scheduleChanged(id: bigint, when: string) {
+    this.fire('시간 변경 알림', async () => {
+      const m = await this.prisma.match.findUnique({
+        where: { id },
+        include: { participants: { where: { entryStatus: { in: ['JOINED', 'WAITING'] } }, orderBy: { joinedAt: 'asc' }, include: { user: { select: { id: true, nickname: true, riotGameName: true, riotTagLine: true } } } } },
+      });
+      if (!m || m.parentId || m.kind === 'TOURNAMENT' || !m.discordNotify || !m.discordMessageId) return;
+      const calls = await Promise.all(m.participants.map((p) => this.mention(p.user)));
+      await this.api('POST', `/channels/${channelFor(m)}/messages`, {
+        content: `**${m.title}** 시작 시간이 바뀌었어요: **${when}**${calls.length ? `\n${calls.join(' ')}` : ''}\n${this.site}/matches/${m.id}`,
+        allowed_mentions: { parse: ['users'] },
+      });
+    });
+  }
+
   /**
    * 디스코드 서버에서 라이엇 게임 이름과 같은 별명·이름을 가진 사람을 찾아 멘션한다.
    * 한 명만 맞을 때만 멘션하고, 못 찾으면 라이엇 ID를 굵게 쓴다. (서버 멤버 인텐트 필요)
