@@ -29,7 +29,8 @@ SET @body = '<h2>새 기능</h2>
 <li>전적 탭: 경기마다 양 팀 챔피언·라이엇 ID·KDA를 한 줄씩 표시, 이긴 팀 파란색·진 팀 빨간색 배경.</li>
 <li>팀 확정 화면: 팀원 칸 사이 간격 넓힘.</li>
 <li>모집 신청 취소: 시작 30분 전부터 신청 취소 불가(관리자 제외, 모바시 방 제외). 신청할 때 확인 창 표시.</li>
-<li>공지사항을 디스코드 공지 채널에 자동 게시. 공지 수정·삭제 시 디스코드 글도 함께 수정·삭제.</li>
+<li>공지사항을 공지·패치노트로 구분. 패치노트는 공지사항 탭의 ‘패치노트’에서 확인.</li>
+<li>공지사항(패치노트 제외)을 디스코드 공지 채널에 자동 게시. 공지 수정·삭제 시 디스코드 글도 함께 수정·삭제.</li>
 <li>모집 탭: ‘참가 신청 중’ 버튼을 맨 왼쪽에 두고 기본 선택으로 변경.</li>
 <li>라이트·다크 모드 추가. 상단 해·달 버튼으로 전환.</li>
 <li>홈 화면에 추가한 앱에서 맨 위로 당기면 새로고침.</li>
@@ -52,8 +53,8 @@ SET @body = '<h2>새 기능</h2>
 <li>PC 결과 화면에 표가 두 번 보이던 문제 수정.</li>
 <li>늦게 가입한 멤버의 레이팅 그래프 순서가 뒤섞이던 문제 수정.</li>
 </ul>';
-UPDATE notices SET body = @body, updated_at = NOW(3) WHERE title = '[패치노트] 12월 29일 업데이트';
-INSERT INTO notices (title, body, pinned, views, author_id, created_at, updated_at)
-SELECT '[패치노트] 12월 29일 업데이트', @body, 0, 0, (SELECT id FROM users WHERE role = 'ADMIN' ORDER BY id LIMIT 1), NOW(3), NOW(3)
+UPDATE notices SET body = @body, category = 'PATCH', updated_at = NOW(3) WHERE title = '[패치노트] 12월 29일 업데이트';
+INSERT INTO notices (title, body, category, pinned, views, author_id, created_at, updated_at)
+SELECT '[패치노트] 12월 29일 업데이트', @body, 'PATCH', 0, 0, (SELECT id FROM users WHERE role = 'ADMIN' ORDER BY id LIMIT 1), NOW(3), NOW(3)
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM notices WHERE title = '[패치노트] 12월 29일 업데이트');

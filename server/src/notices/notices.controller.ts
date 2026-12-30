@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import type { User } from '@prisma/client';
-import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { AdminOnly, CurrentUser, Public } from '../common/auth';
 import sanitizeHtml from 'sanitize-html';
 import { PrismaService } from '../prisma/prisma.service';
@@ -35,6 +35,10 @@ export class NoticeDto {
   @IsOptional()
   @IsBoolean()
   pinned?: boolean;
+
+  @IsOptional()
+  @IsIn(['NOTICE', 'PATCH'])
+  category?: 'NOTICE' | 'PATCH';
 }
 
 export class NoticeUpdateDto {
@@ -51,6 +55,10 @@ export class NoticeUpdateDto {
   @IsOptional()
   @IsBoolean()
   pinned?: boolean;
+
+  @IsOptional()
+  @IsIn(['NOTICE', 'PATCH'])
+  category?: 'NOTICE' | 'PATCH';
 }
 
 const big = (id: string) => {
@@ -62,6 +70,7 @@ const row = (n: any) => ({
   id: n.id.toString(),
   title: n.title,
   pinned: n.pinned,
+  category: n.category,
   views: n.views,
   author: n.author?.nickname ?? null,
   createdAt: n.createdAt,
@@ -78,9 +87,10 @@ export class NoticesController {
 
   @Public()
   @Get()
-  async list(@Query('limit') limit?: string) {
+  async list(@Query('limit') limit?: string, @Query('category') category?: string) {
     const take = Math.min(Math.max(Number(limit) || 100, 1), 100);
     const list = await this.prisma.notice.findMany({
+      where: category === 'NOTICE' || category === 'PATCH' ? { category } : undefined,
       orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }],
       take,
       include: { author: { select: { nickname: true } } },
@@ -101,7 +111,7 @@ export class NoticesController {
   @AdminOnly()
   @Post()
   async create(@Body() dto: NoticeDto, @CurrentUser() user: User) {
-    const n = await this.prisma.notice.create({ data: { title: dto.title.trim(), body: cleanNoticeHtml(dto.body), pinned: !!dto.pinned, authorId: user.id } });
+    const n = await this.prisma.notice.create({ data: { title: dto.title.trim(), body: cleanNoticeHtml(dto.body), pinned: !!dto.pinned, category: dto.category ?? 'NOTICE', authorId: user.id } });
     await adminLog(this.prisma, user, '공지 작성', `${n.title}${n.pinned ? ' · 상단 고정' : ''}`);
     this.discord.noticeChanged(n.id);
     return { id: n.id.toString() };
@@ -114,11 +124,12 @@ export class NoticesController {
     if (dto.title !== undefined) data.title = dto.title.trim();
     if (dto.body !== undefined) data.body = cleanNoticeHtml(dto.body);
     if (dto.pinned !== undefined) data.pinned = dto.pinned;
+    if (dto.category !== undefined) data.category = dto.category;
     const n = await this.prisma.notice.update({ where: { id: big(id) }, data }).catch(() => null);
     if (!n) throw new NotFoundException('공지를 찾을 수 없어요');
-    const what = [dto.title !== undefined && '제목', dto.body !== undefined && '내용', dto.pinned !== undefined && (dto.pinned ? '상단 고정' : '고정 해제')].filter(Boolean).join('·');
+    const what = [dto.title !== undefined && '제목', dto.body !== undefined && '내용', dto.pinned !== undefined && (dto.pinned ? '상단 고정' : '고정 해제'), dto.category !== undefined && (dto.category === 'PATCH' ? '패치노트' : '공지')].filter(Boolean).join('·');
     await adminLog(this.prisma, user, '공지 수정', `${n.title}${what ? ` · ${what}` : ''}`);
-    if (dto.title !== undefined || dto.body !== undefined) this.discord.noticeChanged(n.id);
+    if (dto.title !== undefined || dto.body !== undefined || dto.category !== undefined) this.discord.noticeChanged(n.id);
     return { ok: true };
   }
 

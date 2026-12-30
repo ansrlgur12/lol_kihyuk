@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { del, get, patch, post } from '../api';
 import { useAuth } from '../auth';
 import { useFetch } from '../hooks';
@@ -9,6 +9,11 @@ import { dateOnly, dateTime } from '../format';
 import Hero from '../components/Hero';
 import RichEditor, { plainToHtml } from '../components/RichEditor';
 import { askConfirm, askText } from '../dialog';
+
+const CATEGORIES: ['NOTICE' | 'PATCH', string][] = [
+  ['NOTICE', '공지'],
+  ['PATCH', '패치노트'],
+];
 
 function NoticeRow({ n }: { n: any }) {
   return (
@@ -23,9 +28,9 @@ function NoticeRow({ n }: { n: any }) {
 }
 
 /** 공지 쓰기·고치기 (관리자) */
-function NoticeForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (id: string) => void; onCancel: () => void }) {
+function NoticeForm({ initial, defaultCategory, onSaved, onCancel }: { initial?: any; defaultCategory?: 'NOTICE' | 'PATCH'; onSaved: (id: string) => void; onCancel: () => void }) {
   const toast = useToast();
-  const [f, setF] = useState({ title: initial?.title ?? '', body: initial?.body ?? '', pinned: !!initial?.pinned });
+  const [f, setF] = useState({ title: initial?.title ?? '', body: initial?.body ?? '', pinned: !!initial?.pinned, category: (initial?.category ?? defaultCategory ?? 'NOTICE') as 'NOTICE' | 'PATCH' });
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -50,6 +55,16 @@ function NoticeForm({ initial, onSaved, onCancel }: { initial?: any; onSaved: (i
   return (
     <Card title={initial ? '공지 수정하기' : '새 공지'}>
       <form className="form" onSubmit={submit}>
+        <div>
+          <div className="field-label">분류</div>
+          <div className="seg">
+            {CATEGORIES.map(([k, label]) => (
+              <button type="button" key={k} className={f.category === k ? 'active' : ''} onClick={() => setF({ ...f, category: k })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label>
           제목
           <input value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} required />
@@ -79,7 +94,9 @@ export function NoticesPage() {
   const { me } = useAuth();
   const nav = useNavigate();
   const isAdmin = me?.role === 'ADMIN';
-  const { data, error, loading } = useFetch<any[]>('/notices');
+  const [params, setParams] = useSearchParams();
+  const category = params.get('tab') === 'patch' ? 'PATCH' : 'NOTICE';
+  const { data, error, loading } = useFetch<any[]>(`/notices?category=${category}`);
   const [writing, setWriting] = useState(false);
   return (
     <div className="stack">
@@ -90,13 +107,20 @@ export function NoticesPage() {
           </button>
         )}
       </Hero>
-      {writing && isAdmin && <NoticeForm onSaved={(id) => nav(`/notices/${id}`)} onCancel={() => setWriting(false)} />}
+      {writing && isAdmin && <NoticeForm defaultCategory={category} onSaved={(id) => nav(`/notices/${id}`)} onCancel={() => setWriting(false)} />}
+      <div className="seg">
+        {CATEGORIES.map(([k, label]) => (
+          <button key={k} className={category === k ? 'active' : ''} onClick={() => setParams(k === 'PATCH' ? { tab: 'patch' } : {}, { replace: true })}>
+            {label}
+          </button>
+        ))}
+      </div>
       {loading && !data ? (
         <Loading />
       ) : error ? (
         <ErrorBox error={error} />
       ) : (
-        <Card>{data?.length ? <div className="notice-list">{data.map((n) => <NoticeRow key={n.id} n={n} />)}</div> : <Empty>공지가 없어요.</Empty>}</Card>
+        <Card>{data?.length ? <div className="notice-list">{data.map((n) => <NoticeRow key={n.id} n={n} />)}</div> : <Empty>{category === 'PATCH' ? '패치노트가 없어요.' : '공지가 없어요.'}</Empty>}</Card>
       )}
     </div>
   );
@@ -124,7 +148,7 @@ export function NoticeDetailPage() {
   };
   return (
     <div className="stack">
-      <Link to="/notices" className="small">‹ 공지 목록</Link>
+      <Link to={n?.category === 'PATCH' ? '/notices?tab=patch' : '/notices'} className="small">‹ {n?.category === 'PATCH' ? '패치노트 목록' : '공지 목록'}</Link>
       {editing ? (
         <NoticeForm initial={n} onSaved={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />
       ) : (
@@ -159,7 +183,7 @@ export function NoticeDetailPage() {
 export function HomeNotices() {
   const [list, setList] = useState<any[] | null>(null);
   useEffect(() => {
-    get('/notices?limit=3').then(setList).catch(() => setList([]));
+    get('/notices?limit=3&category=NOTICE').then(setList).catch(() => setList([]));
   }, []);
   if (!list?.length) return null;
   return (

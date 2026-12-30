@@ -329,6 +329,11 @@ model AppSetting {
 }
 
 /// 공지사항. 쓰기·수정·삭제·고정은 관리자만
+enum NoticeCategory {
+  NOTICE
+  PATCH
+}
+
 model Notice {
   id        BigInt   @id @default(autoincrement())
   title     String   @db.VarChar(200)
@@ -340,10 +345,13 @@ model Notice {
   updatedAt DateTime @updatedAt @map("updated_at")
   /// 디스코드 공지 채널에 올린 메시지 (수정·삭제 때 같이 바꾼다)
   discordMessageId String? @map("discord_message_id") @db.VarChar(32)
+  /// 공지(NOTICE)와 패치노트(PATCH) 구분. 패치노트는 디스코드 공지 채널에 안 올린다
+  category  NoticeCategory @default(NOTICE)
 
   author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([pinned, createdAt])
+  @@index([category, pinned, createdAt])
   @@map("notices")
 }
 

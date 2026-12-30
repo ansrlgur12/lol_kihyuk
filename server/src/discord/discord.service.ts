@@ -89,6 +89,14 @@ export class DiscordService {
     if (!this.noticeEnabled) return null;
     const n = await this.prisma.notice.findUnique({ where: { id }, include: { author: { select: { nickname: true } } } });
     if (!n) return null;
+    const ch = config.discord.noticeChannelId;
+    // 패치노트는 공지 채널에 올리지 않는다. 이미 올라가 있으면 지운다
+    if (n.category === 'PATCH') {
+      if (!n.discordMessageId) return 'skipped';
+      await this.api('DELETE', `/channels/${ch}/messages/${n.discordMessageId}`);
+      await this.prisma.notice.update({ where: { id }, data: { discordMessageId: null }, select: { id: true } });
+      return 'removed';
+    }
     const url = `${this.site}/notices/${n.id}`;
     let text = noticeToMarkdown(n.body);
     if (text.length > 4000) text = text.slice(0, 3900).replace(/\n[^\n]*$/, '') + `\n\n… [전체 보기](${url})`;
@@ -100,7 +108,6 @@ export class DiscordService {
       footer: { text: `JUYEOP.LOL 공지사항${n.author ? ` · ${n.author.nickname}` : ''}` },
       timestamp: n.createdAt.toISOString(),
     };
-    const ch = config.discord.noticeChannelId;
     let msgId = n.discordMessageId;
     if (msgId) {
       const edited = await this.api('PATCH', `/channels/${ch}/messages/${msgId}`, { embeds: [embed] });
