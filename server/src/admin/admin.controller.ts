@@ -12,7 +12,8 @@ import { PeakTierDto, peakTierData } from '../auth/auth.dto';
 import { claimGuestPlays } from '../matches/guest-plays';
 import { StatsService } from '../users/stats.service';
 import { adminLog } from '../common/admin-log';
-import { ApproveDto, MmrAdjustDto, OptionalReasonDto, ReasonDto, RoleDto } from './admin.dto';
+import { ApproveDto, MmrAdjustDto, OptionalReasonDto, PositionsDto, ReasonDto, RoleDto } from './admin.dto';
+import { POSITION_LABEL } from '../domain/positions';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
 
@@ -281,6 +282,18 @@ export class AdminController {
     const who = await this.prisma.user.findUnique({ where: { id: req.userId } });
     await adminLog(this.prisma, admin, '최고 티어 신청 거절', `${who ? riotIdOf(who) : req.userId.toString()} · ${tierLabel(req.peakTier, req.peakRank, req.peakLp)} 신청 · 사유: ${dto.reason}`);
     return { ok: true };
+  }
+
+  /** 관리자가 멤버의 주·부 포지션을 바꾼다 */
+  @Post('users/:id/positions')
+  @HttpCode(200)
+  async positions(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: PositionsDto) {
+    if (dto.mainPosition === dto.subPosition && dto.mainPosition !== 'FILL') throw new BadRequestException('주 포지션과 부 포지션을 다르게 골라 주세요');
+    const u = await this.user(id);
+    const updated = await this.prisma.user.update({ where: { id: u.id }, data: { mainPosition: dto.mainPosition as any, subPosition: dto.subPosition as any } });
+    const label = (p: string) => POSITION_LABEL[p as keyof typeof POSITION_LABEL] ?? p;
+    await adminLog(this.prisma, admin, '포지션 변경', `${riotIdOf(u)} · ${label(u.mainPosition)}/${label(u.subPosition)} → ${label(dto.mainPosition)}/${label(dto.subPosition)}`);
+    return publicUser(updated);
   }
 
   @Post('users/:id/mmr-adjust')

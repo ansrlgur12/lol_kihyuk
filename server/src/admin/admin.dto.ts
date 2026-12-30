@@ -1,3 +1,4 @@
+import { POSITIONS, SUB_POSITIONS } from '../domain/positions';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 
 export class ApproveDto {
@@ -34,4 +35,12 @@ export class MmrAdjustDto {
   @IsString()
   @Length(1, 300)
   reason: string;
+}
+
+export class PositionsDto {
+  @IsIn(POSITIONS)
+  mainPosition: string;
+
+  @IsIn(SUB_POSITIONS)
+  subPosition: string;
 }

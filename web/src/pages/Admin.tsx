@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { useToast } from '../toast';
 import { useFetch } from '../hooks';
 import { Card, Champ, Delta, Empty, ErrorBox, Icon, Loading, PlayerTags, Pos, TierBadge } from '../components/ui';
-import { dateOnly, dateTime, kdaText, POSITION_LABEL, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
+import { dateOnly, dateTime, kdaText, POSITION_LABEL, POSITIONS, SUB_POSITIONS, STATUS_LABEL, RATING, RATING_SHORT, tierPoints } from '../format';
 import TierSelect, { APEX, peakPayload, type PeakValue } from '../components/TierSelect';
 import { askConfirm, askText } from '../dialog';
 
@@ -103,6 +103,41 @@ function PeakEdit({ u, onDone }: { u: any; onDone: () => void }) {
           try {
             const r = await post(`/admin/users/${u.id}/peak-tier`, peakPayload(v));
             toast.success(r.mmrDelta ? `최고 티어를 수정했어요 (${RATING} ${r.mmrDelta > 0 ? '+' : ''}${r.mmrDelta})` : '최고 티어를 수정했어요');
+            onDone();
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        저장
+      </button>
+    </div>
+  );
+}
+
+function PosEdit({ u, onDone }: { u: any; onDone: () => void }) {
+  const toast = useToast();
+  const [main, setMain] = useState(u.mainPosition);
+  const [sub, setSub] = useState(u.subPosition);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="peak-edit pos-edit">
+      <select value={main} onChange={(e) => setMain(e.target.value)}>
+        {POSITIONS.map((p) => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}
+      </select>
+      <select value={sub} onChange={(e) => setSub(e.target.value)}>
+        {SUB_POSITIONS.map((p) => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}
+      </select>
+      <button
+        className="btn small primary"
+        disabled={busy || (main === u.mainPosition && sub === u.subPosition)}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await post(`/admin/users/${u.id}/positions`, { mainPosition: main, subPosition: sub });
+            toast.success('포지션을 바꿨어요');
             onDone();
           } catch (e) {
             toast.error((e as Error).message);
@@ -230,6 +265,7 @@ function Members() {
   const a = useAction(reload);
   const [open, setOpen] = useState<string | null>(null);
   const [peakOpen, setPeakOpen] = useState<string | null>(null);
+  const [posOpen, setPosOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<'joined' | 'rating' | 'tier' | 'winRate' | 'played'>('rating');
   const [asc, setAsc] = useState(false);
   const pick = (k: typeof sort) => {
@@ -327,6 +363,9 @@ function Members() {
                       <button className="btn small" disabled={a.busy} onClick={() => setPeakOpen(peakOpen === u.id ? null : u.id)}>
                         최고 티어 수정
                       </button>
+                      <button className="btn small" disabled={a.busy} onClick={() => setPosOpen(posOpen === u.id ? null : u.id)}>
+                        포지션 변경
+                      </button>
                       {u.status === 'ACTIVE' && u.id !== me?.id && (
                         <button className="btn small" disabled={a.busy} onClick={() => a.run(() => post(`/admin/users/${u.id}/role`, { role: u.role === 'ADMIN' ? 'MEMBER' : 'ADMIN' }), '권한을 바꿨어요')}>
                           {u.role === 'ADMIN' ? '관리자 해제' : '관리자 지정'}
@@ -355,6 +394,15 @@ function Members() {
                         u={u}
                         onDone={() => {
                           setPeakOpen(null);
+                          reload();
+                        }}
+                      />
+                    )}
+                    {posOpen === u.id && (
+                      <PosEdit
+                        u={u}
+                        onDone={() => {
+                          setPosOpen(null);
                           reload();
                         }}
                       />
