@@ -230,19 +230,30 @@ function Members() {
   const a = useAction(reload);
   const [open, setOpen] = useState<string | null>(null);
   const [peakOpen, setPeakOpen] = useState<string | null>(null);
-  const [sort, setSort] = useState<'recent' | 'rating' | 'tier'>('rating');
+  const [sort, setSort] = useState<'joined' | 'rating' | 'tier' | 'winRate' | 'played'>('rating');
+  const [asc, setAsc] = useState(false);
+  const pick = (k: typeof sort) => {
+    if (k === sort) setAsc(!asc);
+    else {
+      setSort(k);
+      setAsc(false);
+    }
+  };
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
   const tierScore = (u: any) => (u.soloTier ? tierPoints(u.soloTier, u.soloRank, u.soloLp) : -1);
+  const rate = (u: any) => (u.games ? u.wins / u.games : -1);
+  const time = (v: string | null) => (v ? new Date(v).getTime() : 0);
+  const key = (u: any) =>
+    sort === 'joined' ? time(u.createdAt) : sort === 'tier' ? tierScore(u) : sort === 'winRate' ? rate(u) : sort === 'played' ? time(u.lastPlayedAt) : u.mmr;
   const list = [...(data || [])]
     .filter((u) => !q || u.nickname.toLowerCase().includes(q.toLowerCase()) || u.loginId.includes(q))
-    .sort((x, y) =>
-      sort === 'recent'
-        ? new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime()
-        : sort === 'tier'
-          ? tierScore(y) - tierScore(x) || y.mmr - x.mmr
-          : y.mmr - x.mmr,
-    );
+    .sort((x, y) => {
+      // 승률·최근 경기 정렬에서 기록 없는 회원은 어느 쪽이든 맨 아래
+      if (sort === 'winRate' && !x.games !== !y.games) return x.games ? -1 : 1;
+      if (sort === 'played' && !x.lastPlayedAt !== !y.lastPlayedAt) return x.lastPlayedAt ? -1 : 1;
+      return (asc ? 1 : -1) * (key(x) - key(y)) || y.mmr - x.mmr;
+    });
   return (
     <div className="stack">
       <div className="seg">
@@ -255,13 +266,16 @@ function Members() {
       <div className="seg">
         {(
           [
-            ['recent', '최신순'],
-            ['rating', '레이팅순'],
-            ['tier', '티어순'],
+            ['joined', '가입일순'],
+            ['rating', '레이팅'],
+            ['tier', '티어'],
+            ['winRate', '승률'],
+            ['played', '최근 경기'],
           ] as const
         ).map(([k, label]) => (
-          <button key={k} className={sort === k ? 'active' : ''} onClick={() => setSort(k)}>
+          <button key={k} className={sort === k ? 'active' : ''} onClick={() => pick(k)}>
             {label}
+            {sort === k ? (asc ? ' ▲' : ' ▼') : ''}
           </button>
         ))}
       </div>
