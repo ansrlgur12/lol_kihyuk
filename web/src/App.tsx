@@ -118,6 +118,25 @@ function PushBell() {
   );
 }
 
+/** 라이트·다크 모드 전환 (브라우저에 저장, 처음은 라이트) */
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+  const flip = () => {
+    const next = !dark;
+    setDark(next);
+    if (next) document.documentElement.dataset.theme = 'dark';
+    else delete document.documentElement.dataset.theme;
+    try {
+      localStorage.setItem('theme', next ? 'dark' : 'light');
+    } catch {}
+  };
+  return (
+    <button className="icon-btn" onClick={flip} aria-label={dark ? '라이트 모드' : '다크 모드'} title={dark ? '라이트 모드' : '다크 모드'}>
+      <Icon name={dark ? 'sun' : 'moon'} />
+    </button>
+  );
+}
+
 function TopBar({ active }: { active: boolean; }) {
   const { me, logout } = useAuth();
   const alert = useAdminAlert(active && me?.role === 'ADMIN');
@@ -144,6 +163,7 @@ function TopBar({ active }: { active: boolean; }) {
           </nav>
         )}
         <div className="topbar-right">
+          <ThemeToggle />
           {active && me?.status === 'ACTIVE' && <PushBell />}
           {active && me?.role === 'ADMIN' && (
             <NavLink to="/admin" className={({ isActive }) => `icon-btn${isActive ? ' active' : ''}`} title="관리자" aria-label="관리자">

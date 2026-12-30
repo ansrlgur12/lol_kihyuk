@@ -1101,3 +1101,54 @@ img.img-broken { background-color: rgba(0, 0, 0, 0.08); }
 .ptr-ic.ready { color: var(--primary); }
 .ptr-ic.spin { animation: ptr-spin 0.8s linear infinite; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 다크 모드 (html[data-theme='dark']) ---------- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0d1118;
+  --surface: #161b25;
+  --surface2: #1c2230;
+  --line: #2a3142;
+  --text: #e6e9ef;
+  --muted: #98a0b2;
+  --primary: #7aa6e6;
+  --primary-soft: #1b2940;
+  --navy-2: #2b4c80;
+  --gold-soft: #2e2716;
+  --gold-ink: #e2c27a;
+  --blue: #5b9bf0;
+  --blue-soft: #162438;
+  --red: #f0646a;
+  --red-soft: #3a1d22;
+  --up: #34c78f;
+  --down: #f0646a;
+  --warn-soft: #362a10;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+[data-theme='dark'] .tabbar { background: rgba(18, 23, 32, 0.96); }
+[data-theme='dark'] .tabbar a { color: #7d8597; }
+[data-theme='dark'] .tabbar a.active { color: var(--gold-2); }
+[data-theme='dark'] .pool-group-head, [data-theme='dark'] .br-head { color: var(--text); }
+[data-theme='dark'] .board-team-head b { color: var(--text) !important; }
+[data-theme='dark'] .seg-choice button.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+[data-theme='dark'] .error, [data-theme='dark'] .verify-msg { color: #ff9a9e; }
+[data-theme='dark'] .st-open { background: #143628; }
+[data-theme='dark'] .podium a.p1 { background: linear-gradient(180deg, var(--gold-soft), var(--surface) 70%); }
+[data-theme='dark'] .skill-grid td { background: var(--surface2); }
+[data-theme='dark'] .infotip-bubble, [data-theme='dark'] .infotip-bubble::before { background: var(--surface2); border-color: var(--line); }
+[data-theme='dark'] .account-pick.selected { background: var(--primary-soft); }
+[data-theme='dark'] .post-author-noimg { background: var(--surface2); }
+[data-theme='dark'] .like-btn:not(.small) { background: var(--surface); }
+[data-theme='dark'] .like-btn:not(.small).on { background: var(--red-soft); border-color: #6b2c33; }
+[data-theme='dark'] .sb-team.win, [data-theme='dark'] .mb-team.win { background: var(--blue-soft); }
+[data-theme='dark'] .sb-team.lose, [data-theme='dark'] .mb-team.lose { background: var(--red-soft); }
+[data-theme='dark'] .sb-head, [data-theme='dark'] .mb-head { border-bottom-color: rgba(255, 255, 255, 0.07); }
+[data-theme='dark'] .sb-player, [data-theme='dark'] .mb-row { border-top-color: rgba(255, 255, 255, 0.06); }
+[data-theme='dark'] .sb-player.clickable:hover, [data-theme='dark'] .sb-player.open, [data-theme='dark'] .mb-row.open { background: rgba(255, 255, 255, 0.04); }
+[data-theme='dark'] .sb-bar, [data-theme='dark'] .mb-dmg, [data-theme='dark'] .ta-track { background: rgba(255, 255, 255, 0.08); }
+[data-theme='dark'] .noimg, [data-theme='dark'] .sb-ic, [data-theme='dark'] .sb-item, [data-theme='dark'] .sb-item.noimg, [data-theme='dark'] .mb-items img, [data-theme='dark'] .mb-items .noimg,
+[data-theme='dark'] img.img-broken, [data-theme='dark'] .pn-portrait, [data-theme='dark'] .pn-skill { background-color: rgba(255, 255, 255, 0.07); }
+[data-theme='dark'] .draft-member.empty, [data-theme='dark'] .board-slot.empty { background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.12); }
+[data-theme='dark'] .menu-sheet { box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5); }
+/* 글에서 고른 검정 글자는 다크에서 밝게 */
+[data-theme='dark'] .notice-body [style*='#111827'], [data-theme='dark'] .notice-body [style*='rgb(17, 24, 39)'] { color: var(--text) !important; }
