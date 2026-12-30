@@ -47,6 +47,8 @@ export const config = {
     scrimChannelId: str('DISCORD_CHANNEL_SCRIM'),
     flexChannelId: str('DISCORD_CHANNEL_FLEX'),
     aramChannelId: str('DISCORD_CHANNEL_ARAM'),
+    /** 공지사항 채널 (비우면 공지는 디스코드에 안 올림) */
+    noticeChannelId: str('DISCORD_CHANNEL_NOTICE'),
   },
   riot: {
     apiKey: str('RIOT_API_KEY'),

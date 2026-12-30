@@ -5,6 +5,7 @@ import { AdminOnly, CurrentUser, Public } from '../common/auth';
 import sanitizeHtml from 'sanitize-html';
 import { PrismaService } from '../prisma/prisma.service';
 import { adminLog } from '../common/admin-log';
+import { DiscordService } from '../discord/discord.service';
 
 /** 편집기에서 쓰는 서식만 남기고 나머지(스크립트, 이벤트 속성 등)는 지운다 */
 export function cleanNoticeHtml(html: string) {
@@ -70,7 +71,10 @@ const row = (n: any) => ({
 /** 공지사항: 읽기는 누구나(가입 전·승인 대기 포함), 쓰기·수정·삭제·고정은 관리자만 */
 @Controller('notices')
 export class NoticesController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discord: DiscordService,
+  ) {}
 
   @Public()
   @Get()
@@ -99,6 +103,7 @@ export class NoticesController {
   async create(@Body() dto: NoticeDto, @CurrentUser() user: User) {
     const n = await this.prisma.notice.create({ data: { title: dto.title.trim(), body: cleanNoticeHtml(dto.body), pinned: !!dto.pinned, authorId: user.id } });
     await adminLog(this.prisma, user, '공지 작성', `${n.title}${n.pinned ? ' · 상단 고정' : ''}`);
+    this.discord.noticeChanged(n.id);
     return { id: n.id.toString() };
   }
 
@@ -113,6 +118,7 @@ export class NoticesController {
     if (!n) throw new NotFoundException('공지를 찾을 수 없어요');
     const what = [dto.title !== undefined && '제목', dto.body !== undefined && '내용', dto.pinned !== undefined && (dto.pinned ? '상단 고정' : '고정 해제')].filter(Boolean).join('·');
     await adminLog(this.prisma, user, '공지 수정', `${n.title}${what ? ` · ${what}` : ''}`);
+    if (dto.title !== undefined || dto.body !== undefined) this.discord.noticeChanged(n.id);
     return { ok: true };
   }
 
@@ -124,6 +130,7 @@ export class NoticesController {
       throw new NotFoundException('공지를 찾을 수 없어요');
     });
     await adminLog(this.prisma, user, '공지 삭제', n.title);
+    this.discord.noticeDeleted(n.discordMessageId);
     return { ok: true };
   }
 }

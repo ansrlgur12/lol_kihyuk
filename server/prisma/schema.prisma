@@ -338,6 +338,8 @@ model Notice {
   authorId  BigInt?  @map("author_id")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  /// 디스코드 공지 채널에 올린 메시지 (수정·삭제 때 같이 바꾼다)
+  discordMessageId String? @map("discord_message_id") @db.VarChar(32)
 
   author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
 

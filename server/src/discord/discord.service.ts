@@ -3,6 +3,7 @@ import { config } from '../common/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiotCacheService } from '../riot/riot-cache.service';
 import { POSITION_LABEL } from '../domain/positions';
+import { noticeToMarkdown } from './notice-markdown';
 
 const API = process.env.DISCORD_API_BASE || 'https://discord.com/api/v10';
 const NAVY = 0x14213d;
@@ -75,6 +76,52 @@ export class DiscordService {
   fire(what: string, fn: () => Promise<unknown>) {
     if (!this.enabled) return;
     fn().catch((e) => this.log.warn(`${what} 실패: ${(e as Error).message}`));
+  }
+
+  // ---------- 공지사항 ----------
+
+  get noticeEnabled() {
+    return !!(config.discord.botToken && config.discord.noticeChannelId);
+  }
+
+  /** 사이트 공지를 공지 채널에 올리거나(처음) 고친다(이미 올린 글). 지워진 메시지면 새로 올린다 */
+  async syncNotice(id: bigint) {
+    if (!this.noticeEnabled) return null;
+    const n = await this.prisma.notice.findUnique({ where: { id }, include: { author: { select: { nickname: true } } } });
+    if (!n) return null;
+    const url = `${this.site}/notices/${n.id}`;
+    let text = noticeToMarkdown(n.body);
+    if (text.length > 4000) text = text.slice(0, 3900).replace(/\n[^\n]*$/, '') + `\n\n… [전체 보기](${url})`;
+    const embed = {
+      title: n.title.slice(0, 256),
+      url,
+      description: text || undefined,
+      color: GOLD,
+      footer: { text: `JUYEOP.LOL 공지사항${n.author ? ` · ${n.author.nickname}` : ''}` },
+      timestamp: n.createdAt.toISOString(),
+    };
+    const ch = config.discord.noticeChannelId;
+    let msgId = n.discordMessageId;
+    if (msgId) {
+      const edited = await this.api('PATCH', `/channels/${ch}/messages/${msgId}`, { embeds: [embed] });
+      if (!edited) msgId = null;
+    }
+    if (!msgId) {
+      const sent = await this.api<{ id: string }>('POST', `/channels/${ch}/messages`, { embeds: [embed] });
+      if (sent?.id) await this.prisma.notice.update({ where: { id }, data: { discordMessageId: sent.id }, select: { id: true } });
+      return sent?.id ? 'posted' : null;
+    }
+    return 'edited';
+  }
+
+  noticeChanged(id: bigint) {
+    if (!this.noticeEnabled) return;
+    this.syncNotice(id).catch((e) => this.log.warn(`공지 게시 실패: ${(e as Error).message}`));
+  }
+
+  noticeDeleted(messageId: string | null) {
+    if (!this.noticeEnabled || !messageId) return;
+    this.api('DELETE', `/channels/${config.discord.noticeChannelId}/messages/${messageId}`).catch((e) => this.log.warn(`공지 삭제 실패: ${(e as Error).message}`));
   }
 
   // ---------- 1·2. 모집 카드와 인원 마감 호출 ----------
