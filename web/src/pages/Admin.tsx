@@ -279,7 +279,7 @@ function Members() {
                       {u.nickname} {u.role === 'ADMIN' && <span className="badge primary">관리자</span>}
                     </span>
                     <span className="item-sub">
-                      {u.loginId} · {STATUS_LABEL[u.status]} · 최근 {u.lastPlayedAt ? dateOnly(u.lastPlayedAt) : '-'}
+                      {u.loginId} · {STATUS_LABEL[u.status]} · 가입 {dateOnly(u.createdAt)} · 최근 {u.lastPlayedAt ? dateOnly(u.lastPlayedAt) : '-'}
                       <PlayerTags p={u} />
                     </span>
                   </div>
