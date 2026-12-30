@@ -178,7 +178,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
   const { me } = useAuth();
   const toast = useToast();
   const canCreate = !tourney || me?.role === 'ADMIN';
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(tourney ? '' : 'OPEN');
   const { data, error, loading, reload } = useFetch<any[]>(`/matches?kind=${kind}${status ? `&status=${status}` : ''}`);
   const [open, setOpen] = useState(false);
   return (
@@ -192,7 +192,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
       </Hero>
       {open && canCreate && <CreateForm kind={kind} onDone={() => { setOpen(false); reload(); }} />}
       <div className="seg">
-        {['', 'OPEN', 'LOCKED', 'COMPLETED', 'CANCELED'].map((s) => (
+        {(tourney ? ['', 'OPEN', 'LOCKED', 'COMPLETED', 'CANCELED'] : ['OPEN', '', 'LOCKED', 'COMPLETED', 'CANCELED']).map((s) => (
           <button key={s} className={status === s ? 'active' : ''} onClick={() => setStatus(s)}>
             {s ? STATUS_LABEL[s] : '전체'}
           </button>
