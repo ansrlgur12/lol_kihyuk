@@ -69,7 +69,7 @@ export class AdminController {
     ]);
     const lastPlayed = await this.prisma.matchParticipant.groupBy({
       by: ['userId'],
-      where: { match: { status: 'COMPLETED' }, entryStatus: 'JOINED' },
+      where: { match: { status: 'COMPLETED', kind: { not: 'PARTY' } }, entryStatus: 'JOINED' },
       _max: { matchId: true },
     });
     const lastMatchIds = lastPlayed.map((l) => l._max.matchId).filter((x): x is bigint => x !== null);

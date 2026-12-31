@@ -130,6 +130,12 @@ export class MatchesController {
     return this.matches.reissueCode(id, user);
   }
 
+  @Post(':id/finish')
+  @HttpCode(200)
+  finish(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.matches.finish(id, user);
+  }
+
   @Post(':id/cancel')
   @HttpCode(200)
   cancel(@Param('id') id: string, @CurrentUser() user: User) {

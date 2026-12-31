@@ -165,7 +165,7 @@ export class DiscordService {
     const joined = m.participants.filter((p) => p.entryStatus === 'JOINED');
     const waiting = m.participants.length - joined.length;
     const full = joined.length >= m.capacity;
-    const status = m.status === 'OPEN' && full ? '모집 완료' : STATUS_TEXT[m.status] || m.status;
+    const status = m.status === 'OPEN' && full ? '모집 완료' : m.kind === 'PARTY' && m.status === 'COMPLETED' ? '종료' : STATUS_TEXT[m.status] || m.status;
     const names = joined.map((p) => p.user.nickname).join('\n');
     const embed = {
       title: `[${roomLabel(m)}] ${m.title}`.slice(0, 256),

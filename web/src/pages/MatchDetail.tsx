@@ -64,7 +64,7 @@ export default function MatchDetailPage() {
       )}
       <Card>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          {party && m.status === 'OPEN' && m.joined.length >= m.capacity ? <span className="badge">모집 완료</span> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}
+          {party && m.status === 'OPEN' && m.joined.length >= m.capacity ? <span className="badge">모집 완료</span> : <StatusBadge status={m.status} label={party && m.status === 'COMPLETED' ? '종료' : STATUS_LABEL[m.status]} />}
           <span className="muted small">{startText(m)}</span>
         </div>
         <h2 style={{ margin: '8px 0 4px' }}>{m.title}</h2>
@@ -124,6 +124,11 @@ export default function MatchDetailPage() {
               {m.status === 'LOCKED' && (
                 <button className="btn small" disabled={busy} onClick={async () => await askConfirm('팀 확정을 풀까요? 대회 코드도 다시 만들어야 해요.') && act(() => post(`/matches/${id}/unlock`), '팀 확정을 풀었어요')}>
                   팀 확정 풀기
+                </button>
+              )}
+              {party && m.status === 'OPEN' && (
+                <button className="btn small" disabled={busy} onClick={async () => await askConfirm('이 모집을 종료할까요?') && act(() => post(`/matches/${id}/finish`), '모집을 종료했어요')}>
+                  종료
                 </button>
               )}
               <button className="btn small danger" disabled={busy} onClick={async () => await askConfirm(`이 ${noun}을 취소할까요?`) && act(() => post(`/matches/${id}/cancel`), `${noun}을 취소했어요`)}>

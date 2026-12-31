@@ -208,7 +208,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
             <Link key={m.id} to={`${base}/${m.id}`} className="match-card">
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <div className="row tight">
-                  {m.kind === 'PARTY' && m.status === 'OPEN' && m.joined >= m.capacity ? <span className="badge">모집 완료</span> : <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} />}
+                  {m.kind === 'PARTY' && m.status === 'OPEN' && m.joined >= m.capacity ? <span className="badge">모집 완료</span> : <StatusBadge status={m.status} label={m.kind === 'PARTY' && m.status === 'COMPLETED' ? '종료' : STATUS_LABEL[m.status]} />}
                   {m.kind === 'PARTY' && <span className="badge primary">{partyLabel(m.mapType)}</span>}
                   {m.resultReady && m.status === 'LOCKED' && <span className="badge warn">결과 도착</span>}
                 </div>
@@ -228,7 +228,7 @@ export default function MatchesPage({ kind = 'SCRIM' }: { kind?: 'SCRIM' | 'TOUR
                 </div>
               ) : m.status === 'DRAFTING' ? (
                 <div className="small"><span className="badge warn">팀 뽑는 중</span></div>
-              ) : m.gamesTotal > 0 ? null : m.status === 'COMPLETED' ? (
+              ) : m.gamesTotal > 0 || m.kind === 'PARTY' ? null : m.status === 'COMPLETED' ? (
                 <div className="small">
                   <span className={m.winnerTeam === 'BLUE' ? 'blue' : 'red'}>{m.winnerTeam === 'BLUE' ? '블루 승리' : '레드 승리'}</span>
                   <span className="muted"> · {RATING_SHORT} 합 {m.blueMmrSum} : {m.redMmrSum}</span>

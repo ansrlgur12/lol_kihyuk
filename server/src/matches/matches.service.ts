@@ -135,7 +135,7 @@ export class MatchesService {
       winnerTeam: m.winnerTeam,
       createdBy: m.createdBy.nickname,
       createdById: m.createdById.toString(),
-      hasResult: m.status === 'COMPLETED' || m.games.some((g) => g.status === 'COMPLETED'),
+      hasResult: m.kind !== 'PARTY' && (m.status === 'COMPLETED' || m.games.some((g) => g.status === 'COMPLETED')),
       joined: m.participants.filter((p) => p.entryStatus === 'JOINED').length,
       waiting: m.participants.filter((p) => p.entryStatus === 'WAITING').length,
       blueMmrSum: m.blueMmrSum,
@@ -454,7 +454,7 @@ export class MatchesService {
       me: me ? { entryStatus: me.entryStatus } : null,
       permissions: {
         canManage: manage,
-        canDelete: !m.parentId && (viewer.role === 'ADMIN' || (manage && m.status !== 'COMPLETED' && !m.games.some((g) => g.status === 'COMPLETED'))),
+        canDelete: !m.parentId && (viewer.role === 'ADMIN' || (manage && (m.kind === 'PARTY' || (m.status !== 'COMPLETED' && !m.games.some((g) => g.status === 'COMPLETED'))))),
         isAdmin: viewer.role === 'ADMIN',
         canJoin: m.status === 'OPEN' && !m.parentId && (!me || me.entryStatus === 'CANCELED'),
         canLeave: m.status === 'OPEN' && !m.parentId && !!me && me.entryStatus !== 'CANCELED' && !this.cancelLocked(m, viewer),
@@ -1043,6 +1043,17 @@ export class MatchesService {
       this.prisma.matchParticipant.updateMany({ where: { matchId: m.id }, data: { mmrBefore: null, mainPositionAtLock: null, subPositionAtLock: null } }),
     ]);
     return this.detail(id, user);
+  }
+
+  /** 5인 자유랭크·칼바람 모집 종료 (전적·레이팅 없이 끝냄). 방장·관리자 */
+  async finish(id: string, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.kind !== 'PARTY') throw new BadRequestException('5인 모집만 종료할 수 있어요');
+    if (m.status !== 'OPEN') throw new BadRequestException('이미 끝났거나 취소된 모집이에요');
+    await this.prisma.match.update({ where: { id: m.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
+    this.discord.recruitChanged(id);
+    return { ok: true };
   }
 
   async cancel(id: string, user: User) {
