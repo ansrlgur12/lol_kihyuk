@@ -454,16 +454,7 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
 
   return (
     <>
-      <Card
-        title="확정된 팀"
-        right={
-          m.permissions.canManage && (
-            <button className="btn small" disabled={busy} onClick={async () => (await askConfirm('팀은 그대로 두고 블루·레드 진영만 바꿀까요?')) && act(() => post(`/matches/${m.id}/swap-sides`), '블루·레드를 바꿨어요')}>
-              진영 바꾸기
-            </button>
-          )
-        }
-      >
+      <Card title="확정된 팀">
         <TeamsView m={m} />
       </Card>
       <Card title="대회 코드">

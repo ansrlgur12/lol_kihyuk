@@ -1047,19 +1047,6 @@ export class MatchesService {
     return this.detail(id, user);
   }
 
-  /** 팀 확정 뒤 블루·레드 진영만 맞바꾼다 (가위바위보로 진영을 정한 경우). 방장·관리자 */
-  async swapSides(id: string, user: User) {
-    const m = await this.load(id);
-    this.assertManage(m, user);
-    if (m.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 경기만 진영을 바꿀 수 있어요');
-    if (!m.participants.some((p) => p.team)) throw new BadRequestException('팀이 없는 방이에요');
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM matches WHERE id = ${m.id} FOR UPDATE`;
-      await swapSides(tx, m.id);
-    });
-    return this.detail(id, user);
-  }
-
   /** 5인 자유랭크·칼바람 모집 종료 (전적·레이팅 없이 끝냄). 방장·관리자 */
   async finish(id: string, user: User) {
     const m = await this.load(id);
