@@ -123,7 +123,7 @@ const RANK_NUM: Record<string, string> = { I: '1', II: '2', III: '3', IV: '4' };
 export function tierShort(tier?: string | null, rank?: string | null, lp?: number | null) {
   if (!tier) return '언랭';
   const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier);
-  return `${TIER_SHORT[tier] || tier}${apex ? (lp !== undefined && lp !== null ? ` ${lp}` : '') : RANK_NUM[rank || ''] || ''}`;
+  return `${TIER_SHORT[tier] || tier}${apex ? (lp !== undefined && lp !== null ? `${lp}` : '') : RANK_NUM[rank || ''] || ''}`;
 }
 
 /** KDA 점수 (킬+어시)/데스. 데스 0이면 Perfect */

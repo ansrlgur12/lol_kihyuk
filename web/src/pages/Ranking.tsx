@@ -12,8 +12,7 @@ function Row({ u, ranked }: { u: any; ranked: boolean }) {
         <span className="item-title pii">{u.nickname}</span>
         <span className="item-sub pii">
           <PlayerTags p={u} />
-          {u.streak > 1 && <span className="up">{u.streak}연승</span>}
-          {u.streak < -1 && <span className="down">{-u.streak}연패</span>}
+          <span className={`streak${u.streak > 1 ? ' up' : u.streak < -1 ? ' down' : ''}`}>{u.streak > 1 ? `${u.streak}연승` : u.streak < -1 ? `${-u.streak}연패` : ''}</span>
         </span>
       </div>
       <div className="item-end pii">
@@ -49,7 +48,7 @@ export default function RankingPage() {
       )}
       <Card>
         {data.ranked.length ? (
-          <div className="list m-cards">
+          <div className="list m-cards rank-cards">
             {data.ranked.map((u: any) => <Row key={u.id} u={u} ranked />)}
           </div>
         ) : (
@@ -58,7 +57,7 @@ export default function RankingPage() {
       </Card>
       {data.provisional.length > 0 && (
         <Card title={`판수 부족 (${data.minGames}판 미만)`}>
-          <div className="list m-cards">
+          <div className="list m-cards rank-cards">
             {data.provisional.map((u: any) => <Row key={u.id} u={u} ranked={false} />)}
           </div>
         </Card>
