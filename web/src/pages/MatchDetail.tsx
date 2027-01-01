@@ -67,7 +67,7 @@ export default function MatchDetailPage() {
           {party && m.status === 'OPEN' && m.joined.length >= m.capacity ? <span className="badge">모집 완료</span> : <StatusBadge status={m.status} label={party && m.status === 'COMPLETED' ? '종료' : STATUS_LABEL[m.status]} />}
           <span className="muted small">{startText(m)}</span>
         </div>
-        <h2 style={{ margin: '8px 0 4px' }}>{m.title}</h2>
+        <h2 style={{ margin: '8px 0 4px' }}>{m.status === 'COMPLETED' ? m.displayTitle || m.title : m.title}</h2>
         {party ? (
           <div className="meta">
             <span>만든 사람 {m.createdBy.nickname}</span>
@@ -454,7 +454,16 @@ function LockedSection({ m, busy, act, isAdmin }: { m: any; busy: boolean; act: 
 
   return (
     <>
-      <Card title="확정된 팀">
+      <Card
+        title="확정된 팀"
+        right={
+          m.permissions.canManage && (
+            <button className="btn small" disabled={busy} onClick={async () => (await askConfirm('팀은 그대로 두고 블루·레드 진영만 바꿀까요?')) && act(() => post(`/matches/${m.id}/swap-sides`), '블루·레드를 바꿨어요')}>
+              진영 바꾸기
+            </button>
+          )
+        }
+      >
         <TeamsView m={m} />
       </Card>
       <Card title="대회 코드">

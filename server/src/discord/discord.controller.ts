@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StatsService } from '../users/stats.service';
 import { DiscordService, kstText } from './discord.service';
 import { RiotService } from '../riot/riot.service';
+import { seriesTitle, titleSelect } from '../matches/sides';
 
 const NAVY = 0x14213d;
 const GOLD = 0xc8a04e;
@@ -170,14 +171,14 @@ export class DiscordController {
       where: { userId: u.id, result: { not: null }, match: { status: 'COMPLETED' } },
       orderBy: [{ match: { completedAt: 'desc' } }, { matchId: 'desc' }],
       take: 5,
-      include: { match: { select: { title: true, mapType: true, completedAt: true } } },
+      include: { match: { select: { ...titleSelect, mapType: true, completedAt: true } } },
     });
     const recentText = recent
       .map((p) => {
         const kda = p.kills != null ? ` ${p.kills}/${p.deaths}/${p.assists}` : '';
         const d = p.mmrDelta ? ` (${p.mmrDelta > 0 ? '+' : ''}${p.mmrDelta})` : '';
         const when = p.match.completedAt ? `${kstText(p.match.completedAt)} ` : '';
-        return `${p.result === 'WIN' ? '승' : '패'} · ${when}${p.match.title}${p.match.mapType === 'HOWLING_ABYSS' ? ' (칼바람)' : ''}${kda}${d}`;
+        return `${p.result === 'WIN' ? '승' : '패'} · ${when}${seriesTitle(p.match)}${p.match.mapType === 'HOWLING_ABYSS' ? ' (칼바람)' : ''}${kda}${d}`;
       })
       .join('\n');
     return {

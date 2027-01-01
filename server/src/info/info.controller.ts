@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DdragonService } from '../riot/ddragon.service';
 import { RiotCacheService } from '../riot/riot-cache.service';
 import { RiotService } from '../riot/riot.service';
+import { seriesTitle, titleSelect } from '../matches/sides';
 
 /** 홈 화면: 클랜 소식 + 라이엇 정보(패치 버전, 무료 챔피언, 서버 상태, 게임 중인 클랜원) */
 @Controller('info')
@@ -61,7 +62,7 @@ export class InfoController {
         take: 5,
         include: { participants: { where: { entryStatus: 'JOINED' }, select: { userId: true } } },
       }),
-      this.prisma.match.findMany({ where: { status: 'COMPLETED', winnerTeam: { not: null } }, orderBy: { completedAt: 'desc' }, take: 5 }),
+      this.prisma.match.findMany({ where: { status: 'COMPLETED', winnerTeam: { not: null } }, orderBy: { completedAt: 'desc' }, take: 5, include: { parent: { select: { kind: true, capacity: true } }, _count: titleSelect._count } }),
       this.riftTop5(),
       this.prisma.match.findFirst({
         where: { status: { in: ['OPEN', 'DRAFTING', 'LOCKED'] }, parentId: null, kind: { not: 'PARTY' }, participants: { some: { userId: me.id, entryStatus: { in: ['JOINED', 'WAITING'] } } } },
@@ -95,7 +96,7 @@ export class InfoController {
       totalMatches,
       parties: parties.map((m) => ({ id: m.id.toString(), kind: m.kind, title: m.title, memo: m.memo, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, mapType: m.mapType, joined: m.participants.length, capacity: m.capacity })),
       upcoming: upcoming.map((m) => ({ id: m.id.toString(), title: m.title, memo: m.memo, scheduledAt: m.scheduledAt, startWhenFull: m.startWhenFull, status: m.status, joined: m.participants.length, capacity: m.capacity })),
-      recent: recent.map((m) => ({ id: m.id.toString(), title: m.title, scheduledAt: m.scheduledAt, winnerTeam: m.winnerTeam, blueMmrSum: m.blueMmrSum, redMmrSum: m.redMmrSum })),
+      recent: recent.map((m) => ({ id: m.id.toString(), title: seriesTitle(m), scheduledAt: m.scheduledAt, winnerTeam: m.winnerTeam, blueMmrSum: m.blueMmrSum, redMmrSum: m.redMmrSum })),
       top,
       myNext: myNext ? { id: myNext.id.toString(), title: myNext.title, scheduledAt: myNext.scheduledAt, startWhenFull: myNext.startWhenFull, status: myNext.status } : null,
       riot: riotInfo,

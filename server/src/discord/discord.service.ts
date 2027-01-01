@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RiotCacheService } from '../riot/riot-cache.service';
 import { POSITION_LABEL } from '../domain/positions';
 import { noticeToMarkdown } from './notice-markdown';
+import { seriesTitle, titleSelect } from '../matches/sides';
 
 const API = process.env.DISCORD_API_BASE || 'https://discord.com/api/v10';
 const NAVY = 0x14213d;
@@ -297,7 +298,8 @@ export class DiscordService {
     const g = await this.prisma.match.findUnique({
       where: { id },
       include: {
-        parent: { select: { id: true, discordNotify: true } },
+        parent: { select: { id: true, discordNotify: true, kind: true, capacity: true } },
+        _count: titleSelect._count,
         participants: { where: { result: { not: null } }, include: { user: { select: { nickname: true, mmr: true } } } },
         guestPlays: { where: { claimedById: null } },
       },
@@ -319,7 +321,7 @@ export class DiscordService {
     await this.api('POST', `/channels/${channelFor(g)}/messages`, {
       embeds: [
         {
-          title: `결과 · ${g.title} — ${name(win)}팀 승리`.slice(0, 256),
+          title: `결과 · ${seriesTitle(g)} — ${name(win)}팀 승리`.slice(0, 256),
           url: `${this.site}/matches/${g.id}`,
           color: win === 'BLUE' ? BLUE : RED,
           fields: [

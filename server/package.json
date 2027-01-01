@@ -20,6 +20,7 @@
     "push:keys": "node dist/scripts/push-keys.js",
     "fix:unranked": "node dist/scripts/fix-unranked-500.js",
     "set:initial": "node dist/scripts/set-initial.js",
+    "fix:sides": "node dist/scripts/fix-sides.js",
     "postinstall": "prisma generate"
   },
   "engines": {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DdragonService } from '../riot/ddragon.service';
 import { riotIdKey, type ReplayInfo } from '../domain/replay';
+import { seriesTitle, titleSelect } from '../matches/sides';
 
 /** 한 경기에서 한 사람의 상세 수치 (리플레이에서 읽음) */
 interface Detail {
@@ -103,7 +104,7 @@ export class StatsService {
   async memberStats(userId: bigint) {
     const mine = await this.prisma.matchParticipant.findMany({
       where: { userId, result: { not: null }, match: { status: 'COMPLETED' } },
-      include: { match: { select: { id: true, title: true, scheduledAt: true, completedAt: true, winnerTeam: true, riotMatchId: true, mapType: true } } },
+      include: { match: { select: { id: true, ...titleSelect, scheduledAt: true, completedAt: true, winnerTeam: true, riotMatchId: true, mapType: true } } },
       orderBy: [{ match: { completedAt: 'desc' } }, { matchId: 'desc' }],
     });
     // 전적·평균 KDA·포지션·챔피언·팀원 통계는 협곡 내전만 (칼바람 제외)
@@ -196,7 +197,7 @@ export class StatsService {
     const recent = await Promise.all(
       mine.slice(0, 10).map(async (m) => ({
         matchId: m.matchId.toString(),
-        title: m.match.title,
+        title: seriesTitle(m.match),
         scheduledAt: m.match.scheduledAt,
         team: m.team,
         position: m.position,

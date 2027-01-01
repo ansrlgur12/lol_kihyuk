@@ -11,10 +11,15 @@ import { DdragonService } from '../riot/ddragon.service';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
 import { MatchesService } from './matches.service';
+import { swapSides } from './sides';
 import { claimGuestPlays } from './guest-plays';
 
 interface PreviewRow {
   userId: string;
+  /** 연승·연패 가산 전 변동 (없으면 delta) */
+  base?: number;
+  /** 이 경기까지 같은 결과 연속 횟수 (3 이상일 때 가산) */
+  streak?: number;
   nickname: string;
   team: Team;
   assignedPosition: Lane | null;
@@ -32,6 +37,13 @@ interface PreviewRow {
   kills: number | null;
   deaths: number | null;
   assists: number | null;
+}
+
+/** 연승·연패 가산: 이 경기 포함 3연속부터 30%, 5연속부터 50%, 10연속부터 100% (반올림) */
+export function streakBonus(base: number, streak: number) {
+  const rate = streak >= 10 ? 1 : streak >= 5 ? 0.5 : streak >= 3 ? 0.3 : 0;
+  if (!base || !rate) return base;
+  return Math.sign(base) * Math.round(Math.abs(base) * (1 + rate));
 }
 
 /**
@@ -416,6 +428,7 @@ export class ResultsService {
       }),
     );
 
+    await this.withStreaks(m.id, rows);
     return {
       ready: problems.length === 0,
       problems,
@@ -460,7 +473,11 @@ export class ResultsService {
       if (!sideTeam.has(a) && sideTeam.has(b)) sideTeam.set(a, sideTeam.get(b) === 'BLUE' ? 'RED' : 'BLUE');
     }
     const winSide = info.players.find((r) => r.win)?.team;
-    const winnerTeam = (winSide && sideTeam.get(winSide)) || null;
+    // 가위바위보 등으로 진영을 바꿔 들어간 경우: 사이트 팀 색을 실제 진영에 맞춘다 (팀 구성은 그대로)
+    const flip = sideTeam.get(100) === 'RED' && sideTeam.get(200) === 'BLUE';
+    const other = (t: Team) => (t === 'BLUE' ? 'RED' : 'BLUE') as Team;
+    const shown = (t: Team) => (flip ? other(t) : t);
+    const winnerTeam = winSide ? ((flip ? (winSide === 100 ? 'BLUE' : 'RED') : sideTeam.get(winSide)) as Team) || null : null;
 
     const problems: string[] = [];
     if (!inGame.length) problems.push('리플레이에 이 경기 참가자가 한 명도 없어요');
@@ -468,7 +485,7 @@ export class ResultsService {
     const notices: string[] = [];
     const guests = guestsRaw.map((r) => ({
       riotId: r.gameName ? `${r.gameName}#${r.tagLine ?? ''}` : r.name || '이름 없음',
-      team: (sideTeam.get(r.team) || (r.team === 100 ? 'BLUE' : 'RED')) as Team,
+      team: shown((sideTeam.get(r.team) || (r.team === 100 ? 'BLUE' : 'RED')) as Team),
       win: r.win,
       champion: r.champion,
       position: riotTeamPositionToLane(r.position),
@@ -492,7 +509,7 @@ export class ResultsService {
         return {
           userId: p.userId.toString(),
           nickname: p.user.nickname,
-          team: p.team as Team,
+          team: shown(p.team as Team),
           assignedPosition: assigned,
           position,
           riotPosition,
@@ -511,6 +528,7 @@ export class ResultsService {
         };
       }),
     );
+    await this.withStreaks(m.id, rows);
     return {
       ready: problems.length === 0,
       problems,
@@ -518,6 +536,7 @@ export class ResultsService {
       guests,
       reason: problems.length ? '명단이 맞지 않아 반영할 수 없어요' : null,
       source: 'REPLAY',
+      flip,
       winnerTeam,
       gameId: null,
       riotMatchId: null,
@@ -525,7 +544,7 @@ export class ResultsService {
       gameLength: info.gameLength,
       matchDetailLoaded: true,
       rows,
-      replayGuests: guestsRaw.map((r) => ({ ...r, siteTeam: sideTeam.get(r.team) || (r.team === 100 ? 'BLUE' : 'RED') })),
+      replayGuests: guestsRaw.map((r) => ({ ...r, siteTeam: shown((sideTeam.get(r.team) || (r.team === 100 ? 'BLUE' : 'RED')) as Team) })),
     };
   }
 
@@ -551,7 +570,8 @@ export class ResultsService {
         data: { status: 'COMPLETED', winnerTeam: pv.winnerTeam, completedAt: base, riotMatchId: pv.riotMatchId },
       });
       if (res.count !== 1) throw new BadRequestException('이미 반영됐거나 상태가 바뀐 내전이에요');
-      await this.applyRows(tx, BigInt(matchId), rows, admin, true);
+      if (pv.flip) await swapSides(tx, BigInt(matchId));
+      await this.applyRows(tx, BigInt(matchId), rows, admin, true, true);
       await this.saveGuests(tx, BigInt(matchId), pv.replayGuests);
       for (const [i, g] of extra.entries()) {
         // 이 경기 직전 레이팅 (앞 경기 반영 뒤)
@@ -561,12 +581,14 @@ export class ResultsService {
           await tx.matchParticipant.update({ where: { matchId_userId: { matchId: g.id, userId: BigInt(r.userId) } }, data: { mmrBefore: cur.mmr } });
           sums[r.team] += cur.mmr;
         }
+        // 진영을 바꿔 들어간 경기: 팀 색을 먼저 맞춘다 (레이팅 합은 아래에서 실제 진영 기준으로 다시 씀)
+        if (g.pv.flip) await swapSides(tx, g.id);
         const ok = await tx.match.updateMany({
           where: { id: g.id, status: 'LOCKED' },
           data: { status: 'COMPLETED', winnerTeam: g.pv.winnerTeam, completedAt: new Date(base.getTime() + (i + 1) * 1000), blueMmrSum: sums.BLUE, redMmrSum: sums.RED },
         });
         if (ok.count !== 1) throw new BadRequestException(`${g.gameNo}경기가 이미 반영됐어요`);
-        await this.applyRows(tx, g.id, g.pv.rows, admin, true);
+        await this.applyRows(tx, g.id, g.pv.rows, admin, true, true);
         await this.saveGuests(tx, g.id, g.pv.replayGuests);
       }
       // 여러 경기로 나뉜 방: 방 마무리, 토너먼트면 이긴 팀을 다음 라운드로
@@ -612,10 +634,41 @@ export class ResultsService {
   }
 
   /** 참가자 10명의 결과·내전MMR·전적·기록을 한 트랜잭션에서 반영 */
-  private async applyRows(tx: Prisma.TransactionClient, matchId: bigint, rows: PreviewRow[], admin: User, withStats: boolean) {
+  /** 이 경기 결과를 넣었을 때의 연속 횟수 (레이팅이 움직이는 협곡 내전 기준, 이 경기 포함) */
+  private async streakWith(db: Prisma.TransactionClient | PrismaService, userId: bigint, matchId: bigint, result: 'WIN' | 'LOSS') {
+    const prev = await db.matchParticipant.findMany({
+      where: { userId, matchId: { not: matchId }, result: { not: null }, mmrDelta: { not: 0 }, match: { status: 'COMPLETED', mapType: 'SUMMONERS_RIFT' } },
+      orderBy: [{ match: { completedAt: 'desc' } }, { matchId: 'desc' }],
+      take: 9,
+      select: { result: true },
+    });
+    let n = 1;
+    for (const p of prev) {
+      if (p.result !== result) break;
+      n++;
+    }
+    return n;
+  }
+
+  /** 미리 보기 줄에 연승·연패 가산을 붙인다 (반영 때 다시 계산한다) */
+  private async withStreaks(matchId: bigint, rows: PreviewRow[]) {
+    for (const r of rows) {
+      const base = r.base ?? r.delta;
+      r.base = base;
+      if (!base) continue;
+      r.streak = await this.streakWith(this.prisma, BigInt(r.userId), matchId, r.result);
+      r.delta = streakBonus(base, r.streak);
+      r.mmrAfter = r.mmrBefore + r.delta;
+    }
+    return rows;
+  }
+
+  private async applyRows(tx: Prisma.TransactionClient, matchId: bigint, rows: PreviewRow[], admin: User, withStats: boolean, streak = false) {
     for (const r of rows) {
       const uid = BigInt(r.userId);
       const cur = await tx.user.findUniqueOrThrow({ where: { id: uid } });
+      // 연승·연패 가산은 반영하는 순간의 기록으로 다시 센다 (3판 2선은 앞 경기 결과까지 포함)
+      if (streak && (r.base ?? r.delta)) r.delta = streakBonus(r.base ?? r.delta, await this.streakWith(tx, uid, matchId, r.result));
       const after = cur.mmr + r.delta;
       await tx.matchParticipant.update({
         where: { matchId_userId: { matchId, userId: uid } },

@@ -10,6 +10,7 @@ import { PushService } from '../push/push.service';
 import { RiotService } from '../riot/riot.service';
 import { StatsService } from './stats.service';
 import { PeakTierDto, peakTierData } from '../auth/auth.dto';
+import { seriesTitle, titleSelect } from '../matches/sides';
 
 class PositionsDto {
   @IsIn(POSITIONS)
@@ -153,7 +154,7 @@ export class MembersController {
     if (!u || u.status === 'PENDING' || u.status === 'REJECTED') throw new NotFoundException('회원을 찾을 수 없어요');
     const [stats, allHistory, rec, actives] = await Promise.all([
       this.stats.memberStats(u.id),
-      this.prisma.mmrHistory.findMany({ where: { userId: u.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { match: { select: { title: true, mapType: true } } } }),
+      this.prisma.mmrHistory.findMany({ where: { userId: u.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { match: { select: { ...titleSelect, mapType: true } } } }),
       this.stats.riftRecords(),
       this.prisma.user.findMany({ where: { status: 'ACTIVE', isBot: false }, select: { id: true, mmr: true } }),
     ]);
@@ -169,7 +170,7 @@ export class MembersController {
         id: h.id.toString(),
         type: h.type,
         matchId: h.matchId?.toString() ?? null,
-        matchTitle: h.match?.title ?? null,
+        matchTitle: h.match ? seriesTitle(h.match) : null,
         before: h.mmrBefore,
         after: h.mmrAfter,
         delta: h.delta,

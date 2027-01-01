@@ -9,7 +9,7 @@ function shortDate(v: string) {
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return '';
   const md = `${d.getMonth() + 1}. ${d.getDate()}.`;
-  return d.getFullYear() === new Date().getFullYear() ? md : `${String(d.getFullYear()).slice(2)}. ${md}`;
+  return `${String(d.getFullYear()).slice(2)}. ${md}`;
 }
 
 /** 챔피언을 누르면 펼쳐지는 목록: 누가 언제 했는지, 승패, KDA (누르면 그 경기) */

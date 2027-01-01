@@ -1,4 +1,5 @@
 import { DiscordService, kstText } from '../discord/discord.service';
+import { swapSides } from './sides';
 import { PushService } from '../push/push.service';
 import { riotIdKey, type ReplayInfo } from '../domain/replay';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { DdragonService, profileIconUrl } from '../riot/ddragon.service';
 import { RiotService } from '../riot/riot.service';
 import { TournamentService } from '../riot/tournament.service';
 import type { CreateMatchDto, SlotDto, UpdateMatchDto } from './matches.dto';
+import { seriesTitle, titleSelect } from './sides';
 
 type MatchWithParts = Match & {
   participants: (MatchParticipant & { user: User })[];
@@ -165,15 +167,14 @@ export class MatchesService {
         take: size,
         select: {
           id: true,
-          title: true,
+          ...titleSelect,
           completedAt: true,
           scheduledAt: true,
           mapType: true,
-          kind: true,
           winnerTeam: true,
           replayHash: true,
           riotMatchId: true,
-          parent: { select: { id: true, title: true } },
+          parent: { select: { id: true, title: true, kind: true, capacity: true } },
           participants: { where: { result: { not: null } }, select: { team: true, position: true, riotPosition: true, championKey: true, userId: true, kills: true, deaths: true, assists: true, user: { select: { nickname: true } } } },
           // 나중에 가입해 회원 전적에 붙은 게스트 기록은 회원 쪽에 이미 있으니 빼고 센다
           guestPlays: { where: { claimedById: null }, select: { team: true, riotPosition: true, championKey: true, gameName: true, tagLine: true, kills: true, deaths: true, assists: true } },
@@ -196,7 +197,7 @@ export class MatchesService {
           );
         return {
           id: m.id.toString(),
-          title: m.title,
+          title: seriesTitle(m),
           parentTitle: m.parent?.title ?? null,
           playedAt: m.completedAt ?? m.scheduledAt,
           mapType: m.mapType,
@@ -385,6 +386,7 @@ export class MatchesService {
     return {
       id: m.id.toString(),
       title: m.title,
+      displayTitle: seriesTitle({ ...m, _count: { games: m.games.filter((g) => g.status === 'COMPLETED').length } }),
       scheduledAt: m.scheduledAt,
       startWhenFull: m.startWhenFull,
       guests: await Promise.all(
@@ -1042,6 +1044,19 @@ export class MatchesService {
       this.prisma.match.update({ where: { id: m.id }, data: { status: back, lockedAt: null, tournamentCode: null, tournamentId: null } }),
       this.prisma.matchParticipant.updateMany({ where: { matchId: m.id }, data: { mmrBefore: null, mainPositionAtLock: null, subPositionAtLock: null } }),
     ]);
+    return this.detail(id, user);
+  }
+
+  /** 팀 확정 뒤 블루·레드 진영만 맞바꾼다 (가위바위보로 진영을 정한 경우). 방장·관리자 */
+  async swapSides(id: string, user: User) {
+    const m = await this.load(id);
+    this.assertManage(m, user);
+    if (m.status !== 'LOCKED') throw new BadRequestException('팀이 확정된 경기만 진영을 바꿀 수 있어요');
+    if (!m.participants.some((p) => p.team)) throw new BadRequestException('팀이 없는 방이에요');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM matches WHERE id = ${m.id} FOR UPDATE`;
+      await swapSides(tx, m.id);
+    });
     return this.detail(id, user);
   }
 
