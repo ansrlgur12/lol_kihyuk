@@ -12,7 +12,8 @@ import { PeakTierDto, peakTierData } from '../auth/auth.dto';
 import { claimGuestPlays } from '../matches/guest-plays';
 import { StatsService } from '../users/stats.service';
 import { adminLog } from '../common/admin-log';
-import { ApproveDto, MmrAdjustDto, OptionalReasonDto, PositionsDto, ReasonDto, RoleDto } from './admin.dto';
+import { ApproveDto, MmrAdjustDto, OptionalReasonDto, PositionsDto, ReasonDto, ResetPasswordDto, RoleDto } from './admin.dto';
+import bcrypt from 'bcryptjs';
 import { POSITION_LABEL } from '../domain/positions';
 
 const STATUSES: UserStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'LEFT'];
@@ -294,6 +295,18 @@ export class AdminController {
     const label = (p: string) => POSITION_LABEL[p as keyof typeof POSITION_LABEL] ?? p;
     await adminLog(this.prisma, admin, '포지션 변경', `${riotIdOf(u)} · ${label(u.mainPosition)}/${label(u.subPosition)} → ${label(dto.mainPosition)}/${label(dto.subPosition)}`);
     return publicUser(updated);
+  }
+
+  /** 관리자가 회원 비밀번호를 임시 비밀번호로 초기화한다. 그 회원의 로그인은 모두 풀린다 (비밀번호는 기록하지 않음) */
+  @Post('users/:id/password-reset')
+  @HttpCode(200)
+  async resetPassword(@CurrentUser() admin: User, @Param('id') id: string, @Body() dto: ResetPasswordDto) {
+    const u = await this.user(id);
+    if (u.isBot) throw new BadRequestException('봇 계정은 서버에서 npm run bot:password로 바꿔 주세요');
+    await this.prisma.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(dto.password, 10) } });
+    await this.prisma.session.deleteMany({ where: { data: { contains: `"userId":"${u.id}"` } } });
+    await adminLog(this.prisma, admin, '비밀번호 초기화', riotIdOf(u));
+    return { ok: true };
   }
 
   @Post('users/:id/mmr-adjust')

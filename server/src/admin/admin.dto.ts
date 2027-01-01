@@ -44,3 +44,9 @@ export class PositionsDto {
   @IsIn(SUB_POSITIONS)
   subPosition: string;
 }
+
+export class ResetPasswordDto {
+  @IsString()
+  @Length(8, 72, { message: '임시 비밀번호는 8자 이상이에요' })
+  password: string;
+}

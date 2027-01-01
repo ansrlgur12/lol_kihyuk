@@ -366,6 +366,16 @@ function Members() {
                       <button className="btn small" disabled={a.busy} onClick={() => setPosOpen(posOpen === u.id ? null : u.id)}>
                         포지션 변경
                       </button>
+                      <button
+                        className="btn small"
+                        disabled={a.busy}
+                        onClick={async () => {
+                          const pw = await askText(`${u.nickname} 회원의 임시 비밀번호 (8자 이상)`);
+                          if (pw) a.run(() => post(`/admin/users/${u.id}/password-reset`, { password: pw }), '비밀번호를 초기화했어요');
+                        }}
+                      >
+                        비밀번호 초기화
+                      </button>
                       {u.status === 'ACTIVE' && u.id !== me?.id && (
                         <button className="btn small" disabled={a.busy} onClick={() => a.run(() => post(`/admin/users/${u.id}/role`, { role: u.role === 'ADMIN' ? 'MEMBER' : 'ADMIN' }), '권한을 바꿨어요')}>
                           {u.role === 'ADMIN' ? '관리자 해제' : '관리자 지정'}
